@@ -2,7 +2,6 @@
 
 namespace App\Features\Admin\Http\Controllers\Web;
 
-use App\Application\Actions\Campaigns\DecideCampaignOrder;
 use App\Application\Actions\Moderation\DecideAdShare;
 use App\Application\Actions\Moderation\DecideManualDeposit;
 use App\Application\Actions\Moderation\DecideReviewSubmission;
@@ -179,7 +178,7 @@ final class AdminConsoleController
                 ['label' => 'Ad shares', 'url' => route('admin.modules.index', 'share-moderation')],
                 ['label' => 'Manual deposits', 'url' => route('admin.modules.index', 'deposit-moderation')],
                 ['label' => 'Withdrawals', 'url' => route('admin.withdrawals.index')],
-                ['label' => 'Campaign orders', 'url' => route('admin.modules.index', 'campaign-orders')],
+                ['label' => 'Campaign requests', 'url' => route('admin.campaigns.index')],
                 ['label' => 'App reports', 'url' => route('admin.modules.index', 'app-reports')],
             ],
         ]);
@@ -340,7 +339,7 @@ final class AdminConsoleController
         $definition = $this->module($module);
         $this->authorizeModule($module);
         $data = $request->validate([
-            'decision' => ['required', 'string', Rule::in(['approved', 'rejected', 'paid'])],
+            'decision' => ['required', 'string', Rule::in(['approved', 'rejected'])],
             'reason_code' => ['nullable', 'string', 'max:80'],
             'reason' => ['nullable', 'string', 'max:2000'],
             'provider_reference' => ['nullable', 'string', 'max:191'],
@@ -366,12 +365,6 @@ final class AdminConsoleController
                 'deposit-moderation' => app(DecideManualDeposit::class)->handle(
                     $admin,
                     ManualDepositSubmission::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason'] ?? null,
-                ),
-                'campaign-orders' => app(DecideCampaignOrder::class)->handle(
-                    $admin,
-                    UserCampaignOrder::query()->findOrFail($record),
                     $data['decision'],
                     $data['reason'] ?? null,
                 ),
@@ -427,7 +420,7 @@ final class AdminConsoleController
         }
         $allowed = match ($role) {
             'content_admin' => ['apps', 'review-campaigns', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'social-handles', 'app-versions'],
-            'moderator' => ['review-moderation', 'share-moderation', 'social-follow-activity', 'app-reports', 'campaign-orders'],
+            'moderator' => ['review-moderation', 'share-moderation', 'social-follow-activity', 'app-reports'],
             'finance' => ['deposit-moderation', 'payment-options', 'withdrawal-options', 'banks'],
             default => [],
         };

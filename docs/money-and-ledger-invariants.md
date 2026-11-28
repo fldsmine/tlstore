@@ -134,8 +134,14 @@ pending ─────────┤                                │
 A rejected campaign order produces **two** projection rows:
 
 * `campaign-order:{id}` — the original debit, moved to `rejected` by `DecideCampaignOrder`;
-* `campaign-order-refund:{id}` — the credit that returns the money, `completed`, with
+* `campaign-order-refund:{id}` — the credit that returns the task budget, `completed`, with
   `meta.refund = true`.
+
+**The service fee is never refunded.** The credit is the task budget
+(`quantity × unit price`) taken proportionally out of what was actually debited, so
+`refund_minor + retained_service_fee_minor = debited_amount_minor` for every currency
+pair; the split is recorded in the entry's `metadata`. See
+[`admin-campaign-orders.md`](admin-campaign-orders.md).
 
 ## 7. Operational checks
 

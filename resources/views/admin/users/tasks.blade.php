@@ -64,7 +64,7 @@
 </section>
 
 <section class="card" style="margin-bottom:18px">
-    <div class="section-head"><h2>Campaign orders</h2><a class="link" href="{{ route('admin.modules.index', 'campaign-orders') }}">All campaign orders →</a></div>
+    <div class="section-head"><h2>Campaign orders</h2><a class="link" href="{{ route('admin.campaigns.index') }}">Campaign requests workspace →</a></div>
     <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>Campaign</th><th>Platform / action</th><th>Quantity</th><th>Total</th><th>Status</th><th>Created</th></tr></thead>
         <tbody>

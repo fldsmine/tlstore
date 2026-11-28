@@ -17,6 +17,9 @@ dedicated screens modelled on the Flutter admin area.
 
 Withdrawals are no longer a generic module: they have a dedicated queue with
 its own settlement flow, documented in [admin-withdrawals.md](admin-withdrawals.md).
+Campaign orders are no longer a generic module either: they have a review
+queue with an approval/refund flow, documented in
+[admin-campaign-orders.md](admin-campaign-orders.md).
 
 `/admin/modules/{module}` and `/admin/modules/{module}/create` for these eight
 slugs redirect to the matching console, so old bookmarks keep working.

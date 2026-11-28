@@ -27,7 +27,6 @@ use App\Models\SubscriptionGroup;
 use App\Models\SubscriptionPlan;
 use App\Models\SystemSetting;
 use App\Models\Testimonial;
-use App\Models\UserCampaignOrder;
 use App\Models\UserRankLevel;
 use App\Models\WithdrawalOption;
 use App\Models\AdShareEvent;
@@ -186,7 +185,6 @@ return [
         'share-moderation' => $module('Ad share moderation', AdShareEvent::class, ['id', 'task.user.username', 'task.ad.title', 'channel', 'evidence', 'status', 'shared_at'], [], ['deletable' => false, 'with' => ['task.user:id,username', 'task.ad:id,title'], 'search' => ['id', 'channel']]),
         'social-follow-activity' => $module('Social follow rewards', UserSocialFollow::class, ['id', 'user.username', 'socialHandle.name', 'status', 'reward_amount_minor', 'currency', 'followed_at'], [], ['deletable' => false, 'search' => ['user_id', 'social_handle_id'], 'with' => ['user:id,username', 'socialHandle:id,name']]),
         'deposit-moderation' => $module('Manual deposit approvals', ManualDepositSubmission::class, ['id', 'user.username', 'amount_minor', 'currency', 'bank_reference', 'status', 'submitted_at'], [], ['deletable' => false, 'with' => ['user:id,username'], 'search' => ['bank_reference']]),
-        'campaign-orders' => $module('User campaign approvals', UserCampaignOrder::class, ['id', 'user.username', 'campaign_name', 'platform', 'quantity', 'total_minor', 'currency', 'status', 'created_at'], [], ['deletable' => false, 'with' => ['user:id,username'], 'search' => ['campaign_name', 'platform']]),
         'audit-logs' => $module('Audit log', AuditLog::class, ['id', 'adminActor.full_name', 'action', 'entity_type', 'entity_id', 'created_at'], [], ['deletable' => false, 'with' => ['adminActor:id,full_name,email']]),
         'system-settings' => $module('System settings', SystemSetting::class, ['id', 'setting_key', 'value', 'is_public', 'updated_at'], [
             $field('setting_key', 'Setting key', 'text', true), $field('value', 'JSON value', 'json'), $field('is_public', 'Public', 'boolean'),

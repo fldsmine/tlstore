@@ -5,6 +5,7 @@ use App\Features\System\Http\Controllers\Web\LegalDocumentPageController;
 use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
 use App\Features\Admin\Http\Controllers\Web\ModuleConsoleController;
+use App\Features\Admin\Http\Controllers\Web\CampaignOrderAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
 use App\Features\Admin\Http\Controllers\Web\UserAdminController;
 use App\Features\Admin\Http\Controllers\Web\GatewayPaymentAdminController;
@@ -153,6 +154,14 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::post('/withdrawals/{withdrawal}/settle', [WithdrawalAdminController::class, 'settle'])
             ->whereNumber('withdrawal')->middleware('throttle:30,1')->name('withdrawals.settle');
         Route::get('/modules/withdrawal-moderation', fn () => redirect()->route('admin.withdrawals.index'))->name('modules.withdrawals');
+
+        // Dedicated campaign-request workspace (replaces /admin/modules/campaign-orders).
+        Route::get('/campaigns', [CampaignOrderAdminController::class, 'index'])->name('campaigns.index');
+        Route::get('/campaigns/data', [CampaignOrderAdminController::class, 'data'])->name('campaigns.data');
+        Route::get('/campaigns/{order}', [CampaignOrderAdminController::class, 'show'])->whereNumber('order')->name('campaigns.show');
+        Route::post('/campaigns/{order}/decide', [CampaignOrderAdminController::class, 'decide'])
+            ->whereNumber('order')->middleware('throttle:30,1')->name('campaigns.decide');
+        Route::get('/modules/campaign-orders', fn () => redirect()->route('admin.campaigns.index'))->name('modules.campaign-orders');
 
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.
