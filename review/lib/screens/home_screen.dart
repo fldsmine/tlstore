@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:review/screens/addons_screen.dart';
 import 'package:review/features/vas/presentation/screens/vas_screens.dart';
@@ -77,6 +81,14 @@ class _HomeScreenState extends State<HomeScreen>
   bool _currencyUpdating = false;
   int _selectedTab = 1;
   int _selectedNav = 0;
+
+  /// How long a first back press stays "armed" before the dashboard forgets it
+  /// and asks again. Two presses inside this window exit the app.
+  static const Duration _exitPromptWindow = Duration(seconds: 2);
+
+  /// When the "Press back again to exit" prompt was last shown, if it is still
+  /// armed.
+  DateTime? _exitPromptArmedAt;
   AppDrawerDestination? _activeDrawerDestination;
   StreamSubscription<void>? _notificationTapSubscription;
   StreamSubscription<void>? _notificationReceivedSubscription;
@@ -751,7 +763,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    return GestureDetector(
+    final dashboard = GestureDetector(
       onHorizontalDragUpdate: _onDrawerDragUpdate,
       onHorizontalDragEnd: _onDrawerDragEnd,
       child: AnimatedBuilder(
@@ -809,6 +821,18 @@ class _HomeScreenState extends State<HomeScreen>
         },
       ),
     );
+
+    if (!_interceptsSystemBack) {
+      return dashboard;
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_handleSystemBack());
+      },
+      child: dashboard,
+    );
   }
 
   Widget _buildHomeScaffold() => Scaffold(
@@ -817,6 +841,7 @@ class _HomeScreenState extends State<HomeScreen>
       child: Column(
         children: [
           _buildHeader(),
+          if (widget.api.isImpersonating) _buildImpersonationBanner(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refreshHome,
@@ -850,6 +875,68 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     ),
   );
+
+  Widget _buildImpersonationBanner() {
+    final info = widget.api.impersonationInfo ?? const <String, dynamic>{};
+    final rawAdmin = info['admin'];
+    final admin = rawAdmin is Map ? rawAdmin : const <String, dynamic>{};
+    final adminName = (admin['full_name'] ?? admin['email'] ?? 'an administrator')
+        .toString();
+    return Material(
+      color: const Color(0xFFFFF4D9),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.visibility_outlined,
+              size: 18,
+              color: Color(0xFF855E00),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Impersonation session — you are signed in as $_displayName, started by $adminName.',
+                style: const TextStyle(
+                  color: Color(0xFF6B4B00),
+                  fontSize: 12,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _exitImpersonation,
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF855E00),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('Exit'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exitImpersonation() async {
+    final restored = await widget.api.exitImpersonation();
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (restored == null) {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    } else {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => HomeScreen(result: restored, api: AuthApi()),
+        ),
+        (_) => false,
+      );
+    }
+  }
 
   Widget _buildQuickAccess() {
     final scheme = Theme.of(context).colorScheme;
@@ -1026,6 +1113,58 @@ class _HomeScreenState extends State<HomeScreen>
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
+  }
+
+  /// The dashboard is the root of the signed-in experience, so a stray back
+  /// press used to kill the app with no confirmation. System back is intercepted
+  /// here: it closes the drawer, returns to the home tab, and only exits after a
+  /// second press inside [_exitPromptWindow].
+  ///
+  /// Web is left alone on purpose — blocking the browser's back button would
+  /// trap people inside the app, and `SystemNavigator.pop()` cannot close a tab.
+  bool get _interceptsSystemBack =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _handleSystemBack() async {
+    if (_drawerController.value > 0) {
+      await _drawerController.reverse();
+      return;
+    }
+
+    if (_selectedTab != 1) {
+      // Wallets/Tasks opened from the drawer are views inside this screen, so
+      // back returns to the home tab (and re-highlights Home in the drawer)
+      // before back starts meaning "leave the app".
+      setState(() {
+        _selectedTab = 1;
+        _activeDrawerDestination = AppDrawerDestination.home;
+      });
+      return;
+    }
+
+    final now = DateTime.now();
+    final armedAt = _exitPromptArmedAt;
+
+    if (armedAt != null && now.difference(armedAt) < _exitPromptWindow) {
+      _exitPromptArmedAt = null;
+      await SystemNavigator.pop();
+      return;
+    }
+
+    _exitPromptArmedAt = now;
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: _exitPromptWindow,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   void _toggleDrawer() {
@@ -1398,10 +1537,10 @@ class _HomeScreenState extends State<HomeScreen>
     final avatar = _sessionUser['avatar']?.toString();
     return ClipOval(
       child: avatar != null && avatar.isNotEmpty
-          ? Image.network(
-              avatar,
+          ? CachedNetworkImage(
+              imageUrl: avatar,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _avatarPlaceholder(),
+              errorWidget: (_, _, _) => _avatarPlaceholder(),
             )
           : _avatarPlaceholder(),
     );
