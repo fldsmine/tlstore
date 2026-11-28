@@ -42,7 +42,7 @@ trait ProvidesDemoAccountPassword
 
     private function isAcceptableDemoPassword(string $password): bool
     {
-        if (mb_strlen($password) < 12) {
+        if (mb_strlen($password) < 10) {
             return false;
         }
 
