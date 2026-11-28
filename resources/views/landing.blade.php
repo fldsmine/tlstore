@@ -92,7 +92,7 @@
             radial-gradient(760px 520px at 8% 92%,rgba(201,242,106,.14),transparent 60%),
             linear-gradient(165deg,#071f17 0%,#08301f 52%,#061a13 100%);
             color:#fff;overflow:hidden;isolation:isolate}
-        .hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse 75% 60% at 50% 40%,#000 30%,transparent 78%);opacity:.55;z-index:-1}
+        .hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:64px 64px;-webkit-mask-image:radial-gradient(ellipse 75% 60% at 50% 40%,#000 30%,transparent 78%);mask-image:radial-gradient(ellipse 75% 60% at 50% 40%,#000 30%,transparent 78%);opacity:.55;z-index:-1}
         .hero-grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:clamp(30px,4vw,60px);align-items:center}
         .hero-title{font-size:clamp(38px,5.4vw,68px);margin:24px 0 20px;color:#fff}
         .hero-title em{font-style:normal;display:inline-block;background:linear-gradient(100deg,var(--lime) 10%,#8df0c2 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1295,6 +1295,7 @@
 </footer>
 
 <style>
+    main [id]{scroll-margin-top:92px}
     .pulse-soft{animation:pulse 5.5s ease-in-out infinite}
     @keyframes bobBack{0%,100%{transform:rotate(6deg) scale(.94)}50%{transform:translate3d(0,-10px,0) rotate(6deg) scale(.94)}}
     .device--back{animation:bobBack 10s ease-in-out infinite}
