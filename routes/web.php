@@ -4,6 +4,7 @@ use App\Features\System\Http\Controllers\Web\LandingPageController;
 use App\Features\System\Http\Controllers\Web\LegalDocumentPageController;
 use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
+use App\Features\Admin\Http\Controllers\Web\CatalogAdminController;
 use App\Features\Admin\Http\Controllers\Web\UserAdminController;
 use App\Features\Admin\Http\Controllers\Web\GatewayPaymentAdminController;
 use App\Features\Admin\Http\Controllers\Web\AdminSupportTicketController;
@@ -138,6 +139,26 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::patch('/users/{user}/profile', [UserAdminController::class, 'updateProfile'])->whereNumber('user')->name('users.profile.update');
         Route::post('/users/{user}/impersonate', [UserAdminController::class, 'impersonate'])->whereNumber('user')->middleware('throttle:12,1')->name('users.impersonate');
         Route::post('/users/{user}/actions/{action}', [UserAdminController::class, 'action'])->whereNumber('user')->name('users.action');
+        // Dedicated catalog consoles (apps, ads, subscription plans, package add-ons).
+        // Every interaction is JSON; the index only renders the shell.
+        Route::get('/catalog/{resource}', [CatalogAdminController::class, 'index'])
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.index');
+        Route::get('/catalog/{resource}/data', [CatalogAdminController::class, 'data'])
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.data');
+        Route::post('/catalog/{resource}', [CatalogAdminController::class, 'store'])
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.store');
+        Route::patch('/catalog/{resource}/{record}', [CatalogAdminController::class, 'update'])->whereNumber('record')
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.update');
+        Route::post('/catalog/{resource}/{record}/toggle', [CatalogAdminController::class, 'toggle'])->whereNumber('record')
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.toggle');
+        Route::delete('/catalog/{resource}/{record}', [CatalogAdminController::class, 'destroy'])->whereNumber('record')
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.destroy');
+
+        // The old generic module URLs keep working by forwarding to the consoles.
+        Route::get('/modules/{resource}', fn (string $resource) => redirect()->route('admin.catalog.index', $resource))
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('modules.catalog');
+        Route::get('/modules/{resource}/create', fn (string $resource) => redirect()->route('admin.catalog.index', $resource))
+            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('modules.catalog.create');
         Route::get('/modules/{module}', [AdminConsoleController::class, 'index'])->name('modules.index');
         Route::get('/modules/{module}/create', [AdminConsoleController::class, 'create'])->name('modules.create');
         Route::post('/modules/{module}', [AdminConsoleController::class, 'store'])->name('modules.store');

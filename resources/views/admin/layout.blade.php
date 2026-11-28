@@ -10,6 +10,7 @@
         @media(max-width:1100px){.shell{grid-template-columns:220px minmax(0,1fr)}.content{padding:22px}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:760px){.shell{display:block}.sidebar{position:fixed;left:-285px;top:0;width:260px;z-index:20;transition:left .2s;box-shadow:var(--shadow)}.sidebar.open{left:0}.mobile-menu{display:inline-grid;place-items:center;width:36px;height:36px;background:#edf4ef;border:0;border-radius:10px;margin-right:10px;color:var(--green)}.topbar{height:62px;padding:0 14px}.topbar h1{font-size:15px}.topbar .who span{display:none}.content{padding:18px 13px 35px}.page-title{font-size:23px}.metric-grid{gap:9px}.metric-card{padding:13px;gap:9px}.metric-value{font-size:21px}.metric-icon{width:35px;height:35px}.quick-grid,.detail-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.toolbar{align-items:stretch;flex-direction:column}.search{max-width:none}.card{padding:14px}}
     </style>
+    @stack('head')
 </head>
 <body>
 @php
@@ -59,6 +60,8 @@
                             <a class="nav-link {{ request()->routeIs('admin.gateway-payments.*') ? 'active' : '' }}" href="{{ route('admin.gateway-payments.index') }}"><span class="nav-icon">₦</span>{{ $label }}</a>
                         @elseif($key === 'admin.gateway-balances.index')
                             <a class="nav-link {{ request()->routeIs('admin.gateway-balances.*') ? 'active' : '' }}" href="{{ route('admin.gateway-balances.index') }}"><span class="nav-icon">◫</span>{{ $label }}</a>
+                        @elseif(in_array($key, ['apps', 'ads', 'subscription-plans', 'package-addons'], true))
+                            <a class="nav-link {{ request()->routeIs('admin.catalog.*') && request()->route('resource') === $key ? 'active' : '' }}" href="{{ route('admin.catalog.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','subscription-plans'=>'◫','package-addons'=>'◧'} }}</span>{{ $label }}</a>
                         @else
                             <a class="nav-link {{ $module === $key ? 'active' : '' }}" href="{{ route('admin.modules.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','review-moderation'=>'✓','share-moderation'=>'↗','deposit-moderation'=>'＋','withdrawal-moderation'=>'↙','system-settings'=>'⚙','audit-logs'=>'☷',default=>'·'} }}</span>{{ $label }}</a>
                         @endif
@@ -80,5 +83,6 @@
         </section>
     </main>
 </div>
+@stack('scripts')
 </body>
 </html>
