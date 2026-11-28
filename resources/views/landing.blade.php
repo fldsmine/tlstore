@@ -1,91 +1,10 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#071f17">
-    <title>{{ $appName }} — Review apps, share campaigns, get paid</title>
-    <meta name="description" content="TLStore turns honest app reviews, sponsored social campaigns and referrals into simple, trackable tasks — with a wallet and ledger that show exactly where every reward comes from.">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="{{ $appName }}">
-    <meta property="og:title" content="{{ $appName }} — Review apps, share campaigns, get paid">
-    <meta property="og:description" content="Discover apps, complete simple tasks and track every reward in one clear wallet. Available on Android, iOS and the web.">
-    <meta property="og:url" content="{{ url('/') }}">
-    <meta property="og:image" content="{{ asset('images/logo-long.png') }}">
-    <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" href="{{ asset('images/logo.png') }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+@extends('frontend.layout')
+
+@section('title', $appName.' — Review apps, share campaigns, get paid')
+@section('description', 'Turn honest app reviews, sponsored social campaigns and referrals into simple, trackable tasks — with a wallet and ledger that show exactly where every reward comes from.')
+
+@push('head')
     <style>
-        :root{
-            --ink:#071f17;--ink-2:#0b2a1f;--forest:#0b3b2c;--emerald:#0f8a5f;--emerald-2:#16b981;
-            --lime:#c9f26a;--lime-soft:#e6f9b8;--mint:#eaf7f0;--paper:#fbfdfb;--wash:#f3f8f4;
-            --line:#e1ebe4;--muted:#5d7168;--muted-2:#82958b;--white:#fff;
-            --shadow-sm:0 6px 20px -10px rgba(7,31,23,.35);
-            --shadow-md:0 24px 60px -28px rgba(7,31,23,.45);
-            --shadow-lg:0 50px 110px -45px rgba(4,20,14,.65);
-            --r-sm:12px;--r-md:18px;--r-lg:26px;--r-xl:34px;
-            --font:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-            --display:"Manrope","DM Sans",system-ui,sans-serif;
-            --ease:cubic-bezier(.22,1,.36,1);
-        }
-        *,*::before,*::after{box-sizing:border-box}
-        html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-        body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.6;overflow-x:hidden}
-        h1,h2,h3,h4{font-family:var(--display);line-height:1.08;letter-spacing:-.035em;margin:0}
-        p{margin:0}
-        a{color:inherit;text-decoration:none}
-        img{max-width:100%;height:auto;display:block}
-        button{font:inherit;color:inherit}
-        ::selection{background:var(--lime);color:var(--ink)}
-        :focus-visible{outline:3px solid var(--emerald-2);outline-offset:3px;border-radius:6px}
-        .skip{position:absolute;left:-9999px;top:0;z-index:100;background:var(--lime);color:var(--ink);padding:12px 18px;border-radius:0 0 12px 0;font-weight:700}
-        .skip:focus{left:0}
-        .wrap{width:min(1180px,calc(100% - 40px));margin-inline:auto}
-        .section{padding:clamp(64px,8vw,112px) 0;position:relative}
-        .eyebrow{display:inline-flex;align-items:center;gap:9px;padding:7px 14px 7px 10px;border-radius:99px;border:1px solid rgba(15,138,95,.22);background:rgba(15,138,95,.07);color:#0b6b49;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
-        .eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--emerald-2);box-shadow:0 0 0 4px rgba(22,185,129,.16);animation:pulseDot 2.6s ease-in-out infinite}
-        .eyebrow--on-dark{border-color:rgba(201,242,106,.28);background:rgba(201,242,106,.1);color:var(--lime-soft)}
-        .section-head{max-width:680px;margin:0 auto clamp(38px,5vw,58px);text-align:center}
-        .section-head h2{font-size:clamp(30px,4.2vw,48px);margin:18px 0 14px;color:var(--ink)}
-        .section-head p{color:var(--muted);font-size:17px}
-        .on-dark h2,.on-dark .section-head h2{color:#fff}
-        .on-dark .section-head p{color:#a9c4b7}
-
-        /* ---------- buttons ---------- */
-        .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:15px 24px;border-radius:14px;border:1px solid transparent;font-family:var(--display);font-weight:800;font-size:14.5px;letter-spacing:-.01em;cursor:pointer;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .2s,color .2s,border-color .2s;white-space:nowrap}
-        .btn svg{width:17px;height:17px;flex:none;transition:transform .25s var(--ease)}
-        .btn:hover{transform:translateY(-2px)}
-        .btn:hover svg{transform:translateX(3px)}
-        .btn--primary{background:linear-gradient(140deg,var(--emerald-2),var(--emerald));color:#04231a;box-shadow:0 16px 34px -16px rgba(15,138,95,.85)}
-        .btn--primary:hover{box-shadow:0 22px 44px -18px rgba(22,185,129,.9)}
-        .btn--lime{background:var(--lime);color:#0b2a1f;box-shadow:0 16px 34px -18px rgba(201,242,106,.85)}
-        .btn--lime:hover{background:var(--lime-soft)}
-        .btn--ghost{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.22);color:#eafff4}
-        .btn--ghost:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.36)}
-        .btn--outline{background:#fff;border-color:#cfdfd5;color:var(--forest);box-shadow:var(--shadow-sm)}
-        .btn--outline:hover{border-color:var(--emerald);color:var(--emerald)}
-        .btn--sm{padding:11px 17px;font-size:13.5px;border-radius:11px}
-        .link-arrow{display:inline-flex;align-items:center;gap:7px;font-weight:700;color:var(--emerald);font-size:14px}
-        .link-arrow span{transition:transform .25s var(--ease)}
-        .link-arrow:hover span{transform:translateX(4px)}
-
-        /* ---------- header ---------- */
-        .site-header{position:fixed;inset:0 0 auto;z-index:60;transition:background .3s,box-shadow .3s,backdrop-filter .3s}
-        .site-header.is-stuck{background:rgba(7,31,23,.82);backdrop-filter:blur(18px);box-shadow:0 1px 0 rgba(255,255,255,.08),0 18px 40px -30px rgba(0,0,0,.8)}
-        .hdr{display:flex;align-items:center;justify-content:space-between;gap:22px;height:76px}
-        .brand{display:flex;align-items:center;gap:11px;color:#fff;font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:-.02em}
-        .brand img{width:150px;filter:brightness(0) invert(1)}
-        .nav-links{display:flex;align-items:center;gap:30px}
-        .nav-links a{color:#c3d8cd;font-size:14px;font-weight:600;transition:color .2s}
-        .nav-links a:hover{color:#fff}
-        .hdr-actions{display:flex;align-items:center;gap:10px}
-        .hdr-actions .login{color:#e7f4ec;font-size:14px;font-weight:700;padding:10px 8px}
-        .menu-btn{display:none;width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;cursor:pointer}
-        .menu-btn span{display:block;width:17px;height:2px;background:currentColor;margin:3px auto;border-radius:2px;transition:.25s}
-        .mobile-menu{display:none}
-
         /* ---------- hero ---------- */
         .hero{position:relative;padding:clamp(120px,15vw,168px) 0 clamp(70px,9vw,110px);background:
             radial-gradient(1000px 620px at 78% 8%,rgba(22,185,129,.24),transparent 62%),
@@ -374,38 +293,7 @@
         .final p{color:#aec9bc;font-size:17px;max-width:560px;margin:0 auto}
         .final-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:30px}
 
-        /* ---------- footer ---------- */
-        .site-footer{background:#04140f;color:#a9c4b7;padding:56px 0 26px;font-size:13.5px}
-        .footer-grid{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,.7fr));gap:34px;padding-bottom:34px;border-bottom:1px solid rgba(255,255,255,.1)}
-        .footer-brand img{width:150px;filter:brightness(0) invert(1);margin-bottom:16px}
-        .footer-brand p{max-width:320px;color:#8aa79a;font-size:13px}
-        .footer-col h4{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#e4f2ea;margin-bottom:14px;font-family:var(--display)}
-        .footer-col a{display:block;padding:5px 0;color:#9fbcae;transition:color .2s}
-        .footer-col a:hover{color:var(--lime)}
-        .footer-bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:22px;color:#7d9a8c;font-size:12.5px}
-        .footer-social{display:flex;gap:8px}
-        .footer-social a{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);transition:.25s}
-        .footer-social a:hover{background:rgba(201,242,106,.15);border-color:rgba(201,242,106,.35);color:var(--lime)}
-        .footer-social svg{width:15px;height:15px}
-
-        /* ---------- reveal + motion ---------- */
-        .js .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
-        .js .reveal.in{opacity:1;transform:none}
-        @keyframes floaty{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-26px,0)}}
-        @keyframes bob{0%,100%{transform:translate3d(0,0,0) rotate(var(--tilt,-3.5deg))}50%{transform:translate3d(0,-12px,0) rotate(var(--tilt,-3.5deg))}}
-        @keyframes spin{to{transform:rotate(360deg)}}
-        @keyframes pulse{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.15);opacity:.85}}
-        @keyframes pulseDot{0%,100%{box-shadow:0 0 0 4px rgba(22,185,129,.16)}50%{box-shadow:0 0 0 8px rgba(22,185,129,.05)}}
-        @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-        @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-        @keyframes draw{to{stroke-dashoffset:0}}
-        @keyframes grow{from{transform:scaleY(.08)}to{transform:scaleY(1)}}
-        @keyframes march{to{stroke-dashoffset:-40}}
-        @keyframes blip{0%,100%{opacity:.25;transform:scale(.9)}45%{opacity:1;transform:scale(1)}}
-        @keyframes toastIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-        @keyframes toastOut{to{opacity:0;transform:translateY(10px);visibility:hidden}}
-
-        /* ---------- responsive ---------- */
+        /* ---------- page responsive ---------- */
         @media (max-width:1080px){
             .feature-grid{grid-template-columns:repeat(2,1fr)}
             .safety-grid{grid-template-columns:repeat(2,1fr)}
@@ -413,13 +301,6 @@
             .hero-art{min-height:560px;transform:scale(.94)}
         }
         @media (max-width:940px){
-            .nav-links{display:none}
-            .menu-btn{display:block}
-            .hdr-actions .login{display:none}
-            .mobile-menu.open{display:grid;position:absolute;top:76px;left:16px;right:16px;gap:4px;padding:14px;border-radius:18px;background:rgba(7,31,23,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 60px -30px rgba(0,0,0,.9);backdrop-filter:blur(18px)}
-            .mobile-menu a{padding:12px 14px;border-radius:11px;color:#dcefe4;font-weight:600;font-size:15px}
-            .mobile-menu a:hover{background:rgba(255,255,255,.07)}
-            .mobile-menu .btn{margin-top:6px;width:100%}
             .hero-grid{grid-template-columns:1fr;gap:16px}
             .hero-art{min-height:590px;margin-top:10px}
             .hero-sub{max-width:none}
@@ -429,11 +310,8 @@
             .download-grid .app-tile{order:-1;margin-bottom:8px}
             .steps{grid-template-columns:1fr;gap:14px}
             .steps::before{display:none}
-            .footer-grid{grid-template-columns:1fr 1fr;gap:26px}
         }
         @media (max-width:620px){
-            .wrap{width:calc(100% - 32px)}
-            .section{padding:60px 0}
             .hero{padding-top:112px}
             .hero-cta .btn{flex:1 1 100%}
             .hero-proof{gap:8px 16px}
@@ -444,80 +322,27 @@
             .chip--b{right:-6px;bottom:70px}
             .feature-grid,.safety-grid{grid-template-columns:1fr}
             .trust-inner{grid-template-columns:1fr}
-            .section-head h2{font-size:30px}
             .store-badge{flex:1}
             .store-badge img{max-height:30px}
-            .footer-grid{grid-template-columns:1fr;gap:22px}
             .ledger-card{padding:16px}
             .ledger-top{flex-direction:column;align-items:flex-start;gap:8px}
             .download-card{padding:26px 20px}
             .app-tile .phone-mini{width:178px}
         }
+        /* ---------- page motion extras ---------- */
+        .pulse-soft{animation:pulse 5.5s ease-in-out infinite}
+        @keyframes bobBack{0%,100%{transform:rotate(6deg) scale(.94)}50%{transform:translate3d(0,-10px,0) rotate(6deg) scale(.94)}}
+        .device--back{animation:bobBack 10s ease-in-out infinite}
         @media (prefers-reduced-motion:reduce){
-            html{scroll-behavior:auto}
-            *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-            .js .reveal{opacity:1;transform:none}
             .toast{animation:none!important;opacity:1}
             .bars span{animation:none!important}
             .ledger-row{opacity:1;animation:none}
+            .device--back{animation:none}
         }
     </style>
-</head>
-<body>
-<script>document.documentElement.classList.add('js');</script>
-<a class="skip" href="#main">Skip to content</a>
-<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
-    <symbol id="i-arrow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></g></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></g></symbol>
-    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.4l2.6 5.4 5.9.8-4.3 4.2 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.6l5.9-.8z"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-2.9 7.9-7 9.5-4.1-1.6-7-5.1-7-9.5V6z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.4"/></g></symbol>
-    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2.5L5 13.2h5l-1.5 8.3L18 10.4h-5.2z"/></symbol>
-    <symbol id="i-wallet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="13" rx="3.2"/><path d="M3 10.5h18M16.5 15h1.8"/><path d="M6.5 6.5V5a2 2 0 012-2h6"/></g></symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10M8 10.5l4 4 4-4M5 19.5h14"/></g></symbol>
-    <symbol id="i-google-play" viewBox="0 0 24 24"><path fill="currentColor" d="M4.2 2.6a1.4 1.4 0 00-.6 1.2v16.4a1.4 1.4 0 00.6 1.2l9.1-9.4zM15 10.4l-2.3-2.3-8-4.4 10.3 6.7zM15 13.6l-10.3 6.7 8-4.4 2.3-2.3zM20.2 10.9l-3.4-1.8-2.5 2.9 2.5 2.9 3.4-1.8a1.6 1.6 0 000-2.2z"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></g></symbol>
-    <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V4.5M4 19.5h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/></g></symbol>
-    <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8.5" r="3.4"/><path d="M3.5 19.5c0-3.1 2.7-5.2 6-5.2s6 2.1 6 5.2"/><path d="M16.5 6.2a3.2 3.2 0 010 6M18 14.6c2 .6 3.4 2.3 3.4 4.9"/></g></symbol>
-    <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="6" r="2.6"/><circle cx="17.5" cy="18" r="2.6"/><path d="M8.3 10.8l7-3.5M8.3 13.2l7 3.5"/></g></symbol>
-    <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5s1.2-6.2 3.6-8.5z"/></g></symbol>
-    <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10.5a6 6 0 1112 0c0 3.4 1.2 4.6 1.2 4.6H4.8S6 13.9 6 10.5z"/><path d="M10 18.5a2.2 2.2 0 004 0"/></g></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24"><path fill="currentColor" d="M17.2 3h3.2l-7 8 8.2 10h-6.4l-5-6.1L4 21H.8l7.5-8.6L.4 3h6.6l4.5 5.6zM16 19.1h1.8L6.1 4.8H4.2z"/></symbol>
-    <symbol id="i-instagram" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="1.1" fill="currentColor" stroke="none"/></g></symbol>
-    <symbol id="i-linkedin" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 3a2 2 0 110 4 2 2 0 010-4zM2.9 9h3.2v12H2.9zM9 9h3v1.7c.6-1 1.8-2 3.7-2 2.7 0 4.4 1.7 4.4 5V21h-3.2v-6.4c0-1.6-.6-2.6-2-2.6-1.2 0-1.9.8-2.2 1.6-.1.3-.1.7-.1 1.1V21H9z"/></symbol>
-</svg>
+@endpush
 
-<header class="site-header" id="siteHeader">
-    <div class="wrap hdr">
-        <a class="brand" href="{{ url('/') }}" aria-label="{{ $appName }} home">
-            <img src="{{ asset('images/logo-long.png') }}" alt="{{ $appName }}" width="150" height="34">
-        </a>
-        <nav class="nav-links" aria-label="Primary">
-            <a href="#features">Features</a>
-            <a href="#app-tour">The app</a>
-            <a href="#how">How it works</a>
-            <a href="#wallet">Rewards</a>
-            <a href="#faq">FAQ</a>
-        </nav>
-        <div class="hdr-actions">
-            <a class="login" href="{{ $webAppUrl }}/login">Sign in</a>
-            <a class="btn btn--lime btn--sm" href="{{ $webAppUrl }}/register">Get started <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-            <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="mobileMenu" aria-label="Toggle menu">
-                <span></span><span></span><span></span>
-            </button>
-        </div>
-    </div>
-    <div class="mobile-menu" id="mobileMenu">
-        <a href="#features">Features</a>
-        <a href="#app-tour">The app</a>
-        <a href="#how">How it works</a>
-        <a href="#wallet">Rewards</a>
-        <a href="#download">Download</a>
-        <a href="#faq">FAQ</a>
-        <a href="{{ $webAppUrl }}/login">Sign in</a>
-        <a class="btn btn--lime" href="{{ $webAppUrl }}/register">Create free account</a>
-    </div>
-</header>
-
+@section('content')
 <main id="main">
     <section class="hero" aria-labelledby="heroTitle">
         <div class="wrap hero-grid">
@@ -1254,96 +1079,12 @@
         </div>
     </section>
 </main>
+@endsection
 
-<footer class="site-footer">
-    <div class="wrap">
-        <div class="footer-grid">
-            <div class="footer-brand">
-                <img src="{{ asset('images/logo-long.png') }}" alt="{{ $appName }}" width="150" height="34">
-                <p>The rewards platform for honest app reviews, sponsored campaigns and referrals — with a wallet you can audit line by line.</p>
-            </div>
-            <div class="footer-col">
-                <h4>Platform</h4>
-                <a href="#features">Features</a>
-                <a href="#app-tour">App tour</a>
-                <a href="#wallet">Rewards</a>
-                <a href="#download">Download</a>
-            </div>
-            <div class="footer-col">
-                <h4>Account</h4>
-                <a href="{{ $webAppUrl }}/register">Create account</a>
-                <a href="{{ $webAppUrl }}/login">Sign in</a>
-                <a href="{{ $webAppUrl }}/help">Help centre</a>
-                <a href="{{ url('/contact') }}">Contact us</a>
-            </div>
-            <div class="footer-col">
-                <h4>Legal</h4>
-                <a href="{{ $webAppUrl }}/privacy">Privacy policy</a>
-                <a href="{{ $webAppUrl }}/terms">Terms of service</a>
-                <a href="{{ $webAppUrl }}/help">Support</a>
-            </div>
-        </div>
-        <div class="footer-bottom">
-            <span>&copy; {{ date('Y') }} {{ $appName }}. All rights reserved.</span>
-            <div class="footer-social">
-                <a href="{{ $webAppUrl }}/help" aria-label="{{ $appName }} on X"><svg aria-hidden="true"><use href="#i-x"/></svg></a>
-                <a href="{{ $webAppUrl }}/help" aria-label="{{ $appName }} on Instagram"><svg aria-hidden="true"><use href="#i-instagram"/></svg></a>
-                <a href="{{ $webAppUrl }}/help" aria-label="{{ $appName }} on LinkedIn"><svg aria-hidden="true"><use href="#i-linkedin"/></svg></a>
-            </div>
-        </div>
-    </div>
-</footer>
-
-<style>
-    main [id]{scroll-margin-top:92px}
-    .pulse-soft{animation:pulse 5.5s ease-in-out infinite}
-    @keyframes bobBack{0%,100%{transform:rotate(6deg) scale(.94)}50%{transform:translate3d(0,-10px,0) rotate(6deg) scale(.94)}}
-    .device--back{animation:bobBack 10s ease-in-out infinite}
-    @media (prefers-reduced-motion:reduce){.device--back{animation:none}}
-</style>
-
+@push('scripts')
 <script>
     (function () {
-        var header = document.getElementById('siteHeader');
-        var onScroll = function () {
-            header.classList.toggle('is-stuck', window.scrollY > 12);
-        };
-        onScroll();
-        window.addEventListener('scroll', onScroll, { passive: true });
-
-        var menuBtn = document.getElementById('menuBtn');
-        var mobileMenu = document.getElementById('mobileMenu');
-        if (menuBtn && mobileMenu) {
-            var setMenu = function (open) {
-                mobileMenu.classList.toggle('open', open);
-                menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-            };
-            menuBtn.addEventListener('click', function () {
-                setMenu(!mobileMenu.classList.contains('open'));
-            });
-            mobileMenu.addEventListener('click', function (event) {
-                if (event.target.closest('a')) { setMenu(false); }
-            });
-            document.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape') { setMenu(false); }
-            });
-        }
-
         var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var reveals = document.querySelectorAll('.reveal');
-        if (reduce || !('IntersectionObserver' in window)) {
-            for (var i = 0; i < reveals.length; i++) { reveals[i].classList.add('in'); }
-        } else {
-            var observer = new IntersectionObserver(function (entries) {
-                entries.forEach(function (entry) {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('in');
-                        observer.unobserve(entry.target);
-                    }
-                });
-            }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
-            for (var j = 0; j < reveals.length; j++) { observer.observe(reveals[j]); }
-        }
 
         var counters = document.querySelectorAll('[data-count-to]');
         if (!reduce) {
@@ -1375,7 +1116,7 @@
 
         var buttons = document.querySelectorAll('[data-screen]');
         var slots = document.querySelectorAll('[data-slot]');
-        var panels = document.querySelectorAll('.panel');
+        var panels = document.querySelectorAll('#app-tour .panel');
         for (var k = 0; k < buttons.length; k++) {
             buttons[k].addEventListener('click', function () {
                 var target = this.getAttribute('data-screen');
@@ -1392,5 +1133,4 @@
         }
     })();
 </script>
-</body>
-</html>
+@endpush

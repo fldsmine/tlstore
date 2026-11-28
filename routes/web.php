@@ -1,6 +1,7 @@
 <?php
 
 use App\Features\System\Http\Controllers\Web\LandingPageController;
+use App\Features\System\Http\Controllers\Web\LegalDocumentPageController;
 use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
 use App\Features\Admin\Http\Controllers\Web\UserAdminController;
@@ -54,6 +55,14 @@ foreach (['login', 'register'] as $appPath) {
         return redirect()->away($destination.($query ? '?'.$query : ''));
     })->name('frontend.'.$appPath);
 }
+
+// Legal pages rendered from the administrator-managed `legal_documents` table.
+Route::get('/privacy', [LegalDocumentPageController::class, 'show'])
+    ->defaults('slug', 'privacy')
+    ->name('legal.privacy');
+Route::get('/terms', [LegalDocumentPageController::class, 'show'])
+    ->defaults('slug', 'terms')
+    ->name('legal.terms');
 
 Route::get('/contact', [ContactController::class, 'show'])->name('contact.show');
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:guest-support')->name('contact.store');
