@@ -60,8 +60,8 @@
                             <a class="nav-link {{ request()->routeIs('admin.gateway-payments.*') ? 'active' : '' }}" href="{{ route('admin.gateway-payments.index') }}"><span class="nav-icon">₦</span>{{ $label }}</a>
                         @elseif($key === 'admin.gateway-balances.index')
                             <a class="nav-link {{ request()->routeIs('admin.gateway-balances.*') ? 'active' : '' }}" href="{{ route('admin.gateway-balances.index') }}"><span class="nav-icon">◫</span>{{ $label }}</a>
-                        @elseif(in_array($key, ['apps', 'ads', 'subscription-plans', 'package-addons'], true))
-                            <a class="nav-link {{ request()->routeIs('admin.catalog.*') && request()->route('resource') === $key ? 'active' : '' }}" href="{{ route('admin.catalog.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','subscription-plans'=>'◫','package-addons'=>'◧'} }}</span>{{ $label }}</a>
+                        @elseif(in_array($key, ['apps', 'ads', 'subscription-plans', 'package-addons', 'review-templates', 'review-questions', 'app-versions', 'rank-levels'], true))
+                            <a class="nav-link {{ request()->routeIs('admin.console.*') && request()->route('resource') === $key ? 'active' : '' }}" href="{{ route('admin.console.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','subscription-plans'=>'◫','package-addons'=>'◧','review-templates'=>'☰','review-questions'=>'☑','app-versions'=>'⇪','rank-levels'=>'★'} }}</span>{{ $label }}</a>
                         @else
                             <a class="nav-link {{ $module === $key ? 'active' : '' }}" href="{{ route('admin.modules.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','review-moderation'=>'✓','share-moderation'=>'↗','deposit-moderation'=>'＋','withdrawal-moderation'=>'↙','system-settings'=>'⚙','audit-logs'=>'☷',default=>'·'} }}</span>{{ $label }}</a>
                         @endif

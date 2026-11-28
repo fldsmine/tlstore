@@ -5,12 +5,19 @@ namespace App\Features\Admin\Support;
 use App\Application\Money\CurrencyMinorUnits;
 use App\Enums\BillingInterval;
 use App\Enums\CampaignStatus;
+use App\Enums\ReviewQuestionType;
 use App\Models\Ad;
 use App\Models\App as StoreApp;
+use App\Models\AppVersion;
 use App\Models\PackageAddon;
+use App\Models\ReviewQuestion;
+use App\Models\ReviewTemplate;
+use App\Models\ReviewTemplateVersion;
+use App\Models\ReviewTemplateVersionQuestion;
 use App\Models\SubscriptionGroup;
 use App\Models\SubscriptionPlan;
 use App\Models\UserPackageAddon;
+use App\Models\UserRankLevel;
 use App\Models\UserSubscription;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,18 +25,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
- * Definitions for the four marketplace/package consoles that replace the
- * generic `/admin/modules/{module}` CRUD screens (apps, ads, subscription
- * plans and package add-ons).
+ * Definitions for the module consoles that replace the generic
+ * `/admin/modules/{module}` CRUD screens: the marketplace catalog (apps, ads),
+ * packages (subscription plans, add-ons, ranking levels) and platform content
+ * (question templates, the question bank, app releases).
  *
  * Each definition drives the same Blade shell and jQuery layer: the query and
  * filters, the card the console renders, the stat strip, and the fields of the
  * slide-over editor (which double as the server-side validation rules).
  */
-final class CatalogModules
+final class ModuleConsoles
 {
     /** Resources that have a dedicated console. */
-    public const RESOURCES = ['apps', 'ads', 'subscription-plans', 'package-addons'];
+    public const RESOURCES = [
+        'apps', 'ads', 'subscription-plans', 'package-addons',
+        'review-templates', 'review-questions', 'app-versions', 'rank-levels',
+    ];
 
     /** Roles that may open any of these consoles. */
     public const ROLES = ['super_admin', 'admin', 'content_admin'];
@@ -49,6 +60,10 @@ final class CatalogModules
             'ads' => self::ads(),
             'subscription-plans' => self::plans(),
             'package-addons' => self::addons(),
+            'review-templates' => self::reviewTemplates(),
+            'review-questions' => self::reviewQuestions(),
+            'app-versions' => self::appVersions(),
+            'rank-levels' => self::rankLevels(),
         };
     }
 
@@ -464,6 +479,396 @@ final class CatalogModules
     }
 
     // -----------------------------------------------------------------------
+    // Question templates
+    // -----------------------------------------------------------------------
+
+    private static function reviewTemplates(): array
+    {
+        $status = ['draft' => 'Draft', 'published' => 'Published', 'archived' => 'Archived'];
+
+        return [
+            'key' => 'review-templates',
+            'label' => 'Question templates',
+            'noun' => 'template',
+            'eyebrow' => 'Platform content',
+            'title' => 'Question templates',
+            'subtitle' => 'Questionnaire families, the versions customers answer, and how many questions each published version locks in.',
+            'icon' => '☰',
+            'model' => ReviewTemplate::class,
+            'deletable' => false,
+            'creatable' => true,
+            'search' => ['name', 'template_key', 'description'],
+            'search_placeholder' => 'Search templates by name or key…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest first',
+                'name' => 'Name A → Z',
+                'versions' => 'Most versions',
+            ],
+            'filters' => [
+                ['key' => 'status', 'label' => 'Status', 'options' => $status],
+            ],
+            'query' => static fn (): Builder => ReviewTemplate::query()->withCount([
+                'versions',
+                'versions as published_versions_count' => static fn (Builder $q) => $q->where('status', 'published'),
+            ]),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['status'] ?? '') !== '', fn (Builder $q) => $q->where('status', $f['status']));
+
+                match ($f['sort'] ?? 'newest') {
+                    'name' => $query->orderByRaw('LOWER(name)'),
+                    'versions' => $query->orderByDesc('versions_count'),
+                    default => $query->orderByDesc('created_at')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (ReviewTemplate $template): array {
+                $status = (string) ($template->status ?: 'draft');
+
+                return [
+                    'title' => (string) $template->name,
+                    'subtitle' => trim(
+                        ($template->template_key ?: 'no-key').' · '.($template->description ? Str::limit($template->description, 70) : 'No description'),
+                        ' ·'
+                    ),
+                    'media' => null,
+                    'initials' => Str::upper(Str::substr((string) ($template->template_key ?: $template->name), 0, 2)),
+                    'badge' => ['label' => Str::headline($status), 'tone' => self::toneForStatus($status)],
+                    'facts' => [
+                        ['label' => 'Versions', 'value' => number_format((int) ($template->versions_count ?? 0))],
+                        ['label' => 'Published', 'value' => number_format((int) ($template->published_versions_count ?? 0))],
+                        ['label' => 'Status', 'value' => Str::headline($status)],
+                        ['label' => 'Created', 'value' => $template->created_at?->format('d M Y') ?: '—'],
+                    ],
+                    'progress' => null,
+                    'toggles' => [],
+                    'links' => [
+                        [
+                            'label' => 'Versions & questions',
+                            'href' => route('admin.review-templates.versions', $template->id),
+                        ],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Templates', 'value' => number_format(ReviewTemplate::query()->count()), 'icon' => '☰', 'hint' => 'Questionnaire families'],
+                ['label' => 'Published versions', 'value' => number_format(ReviewTemplateVersion::query()->where('status', 'published')->count()), 'icon' => '✓', 'hint' => 'Answerable by customers'],
+                ['label' => 'Questions', 'value' => number_format(ReviewQuestion::query()->count()), 'icon' => '☑', 'hint' => 'In the shared bank'],
+                ['label' => 'Locked in use', 'value' => number_format(self::lockedQuestionCount()), 'icon' => '⚿', 'hint' => 'Questions in published versions'],
+            ],
+            'fields' => [
+                self::field('name', 'Template name', 'Identity', 'text', ['required', 'string', 'max:180']),
+                self::field('template_key', 'Template key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_templates,template_key,{ignore}'], ['help' => 'Stable key used by the mobile app.']),
+                self::field('description', 'Description', 'Identity', 'textarea', ['nullable', 'string', 'max:2000']),
+                self::field('status', 'Status', 'Visibility', 'select', ['required', 'in:draft,published,archived'], ['options' => $status, 'default' => 'draft']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Review questions
+    // -----------------------------------------------------------------------
+
+    private static function reviewQuestions(): array
+    {
+        $types = [];
+        foreach (ReviewQuestionType::cases() as $case) {
+            $types[$case->value] = Str::headline($case->value);
+        }
+
+        return [
+            'key' => 'review-questions',
+            'label' => 'Review questions',
+            'noun' => 'question',
+            'eyebrow' => 'Platform content',
+            'title' => 'Review questions',
+            'subtitle' => 'The shared question bank — prompt, answer type, options and attention checks — reused by every questionnaire version.',
+            'icon' => '☑',
+            'model' => ReviewQuestion::class,
+            'deletable' => true,
+            'creatable' => true,
+            'search' => ['question_key', 'prompt', 'step_name', 'hint'],
+            'search_placeholder' => 'Search prompts, keys or steps…',
+            'default_sort' => 'step',
+            'sorts' => [
+                'step' => 'Step order',
+                'newest' => 'Newest first',
+                'key' => 'Key A → Z',
+            ],
+            'filters' => [
+                ['key' => 'type', 'label' => 'Type', 'options' => $types],
+                ['key' => 'step', 'label' => 'Step', 'options' => self::distinct(ReviewQuestion::class, 'step_name')],
+                ['key' => 'attention', 'label' => 'Attention', 'options' => ['1' => 'Attention checks', '0' => 'Standard questions']],
+            ],
+            'query' => static fn (): Builder => ReviewQuestion::query()->withCount([
+                'templateVersionLinks as published_links_count' => static fn (Builder $q) => $q->whereHas(
+                    'templateVersion',
+                    static fn (Builder $version) => $version->where('status', 'published'),
+                ),
+            ]),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['type'] ?? '') !== '', fn (Builder $q) => $q->where('type', $f['type']))
+                    ->when(($f['step'] ?? '') !== '', fn (Builder $q) => $q->where('step_name', $f['step']))
+                    ->when(($f['attention'] ?? '') !== '', fn (Builder $q) => $q->where('is_attention_check', $f['attention'] === '1'));
+
+                match ($f['sort'] ?? 'step') {
+                    'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+                    'key' => $query->orderBy('question_key'),
+                    default => $query->orderBy('step_order')->orderBy('question_order')->orderBy('id'),
+                };
+            },
+            'card' => static function (ReviewQuestion $question): array {
+                $type = $question->type instanceof ReviewQuestionType
+                    ? $question->type
+                    : ReviewQuestionType::tryFrom((string) $question->type);
+                $optionCount = is_array($question->options) ? count($question->options) : 0;
+                $locked = (int) ($question->published_links_count ?? 0) > 0;
+
+                return [
+                    'title' => Str::limit((string) ($question->prompt ?: 'Question '.$question->question_key), 96),
+                    'subtitle' => trim(($question->question_key ?: 'no-key').' · '.($question->step_name ?: 'No step'), ' ·'),
+                    'media' => null,
+                    'initials' => Str::upper(Str::substr((string) ($question->question_key ?: 'Q'), 0, 2)),
+                    'badge' => [
+                        'label' => $type ? Str::headline($type->value) : 'Question',
+                        'tone' => $question->is_attention_check ? 'gold' : 'muted',
+                    ],
+                    'facts' => [
+                        ['label' => 'Step', 'value' => (string) ($question->step_name ?: '—')],
+                        ['label' => 'Order', 'value' => (int) $question->step_order.'.'.(int) $question->question_order],
+                        ['label' => 'Options', 'value' => $optionCount > 0 ? number_format($optionCount) : 'None'],
+                        ['label' => 'Public versions', 'value' => $locked ? 'Locked' : 'Free to edit'],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_attention_check', 'label' => 'Attention check', 'on' => (bool) $question->is_attention_check],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Questions', 'value' => number_format(ReviewQuestion::query()->count()), 'icon' => '☑', 'hint' => 'In the shared bank'],
+                ['label' => 'Steps', 'value' => number_format(ReviewQuestion::query()->distinct()->count('step_name')), 'icon' => '≡', 'hint' => 'Sections in use'],
+                ['label' => 'Attention checks', 'value' => number_format(ReviewQuestion::query()->where('is_attention_check', true)->count()), 'icon' => '◉', 'hint' => 'Rushed-answer traps'],
+                ['label' => 'Locked', 'value' => number_format(self::lockedQuestionCount()), 'icon' => '⚿', 'hint' => 'Frozen in a published version'],
+            ],
+            'fields' => [
+                self::field('question_key', 'Question key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_questions,question_key,{ignore}']),
+                self::field('step_name', 'Step / section', 'Identity', 'text', ['required', 'string', 'max:120']),
+                self::field('step_order', 'Step number', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),
+                self::field('question_order', 'Order in step', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),
+                self::field('prompt', 'Question prompt', 'Copy', 'textarea', ['required', 'string', 'max:2000']),
+                self::field('hint', 'Helper text', 'Copy', 'textarea', ['nullable', 'string', 'max:2000']),
+
+                self::field('type', 'Answer type', 'Answers', 'select', ['required', 'in:'.implode(',', array_map(static fn (ReviewQuestionType $case): string => $case->value, ReviewQuestionType::cases()))], ['options' => $types, 'default' => 'single_choice']),
+                self::field('options', 'Answer options', 'Answers', 'list', ['nullable', 'string', 'max:4000'], ['help' => 'One option per line. Used by single and multiple choice questions.']),
+                self::field('settings', 'Advanced settings (JSON)', 'Answers', 'json', ['nullable', 'string'], ['help' => 'Scale limits or risk option indexes, e.g. {"scale":{"min":1,"max":5}}.']),
+
+                self::field('is_attention_check', 'Attention check', 'Quality', 'toggle', ['boolean'], ['help' => 'Marks this question as a rushed-answer trap.']),
+                self::field('attention_check_answer', 'Required answer', 'Quality', 'text', ['nullable', 'string', 'max:255'], ['help' => 'The option the reviewer must pick, e.g. Somewhat.']),
+            ],
+            'update_blocker' => static fn (ReviewQuestion $question): ?string => self::questionLocked($question)
+                ? 'This question is part of a published questionnaire version. Build a new version to change it.'
+                : null,
+            'delete_blocker' => static fn (ReviewQuestion $question): ?string => self::questionLocked($question)
+                ? 'This question is part of a published questionnaire version, so it cannot be deleted.'
+                : null,
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // App versions
+    // -----------------------------------------------------------------------
+
+    private static function appVersions(): array
+    {
+        $platforms = ['android' => 'Android', 'ios' => 'iOS'];
+        $statuses = ['live' => 'Live', 'scheduled' => 'Scheduled', 'draft' => 'Draft', 'inactive' => 'Inactive'];
+
+        return [
+            'key' => 'app-versions',
+            'label' => 'App versions',
+            'noun' => 'release',
+            'eyebrow' => 'Configuration',
+            'title' => 'App versions',
+            'subtitle' => 'Every Android and iOS release, the build the app insists on, and which versions answer update checks.',
+            'icon' => '⇪',
+            'model' => AppVersion::class,
+            'deletable' => true,
+            'creatable' => true,
+            'search' => ['version_name', 'title', 'release_notes'],
+            'search_placeholder' => 'Search releases by version, title or notes…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest build',
+                'oldest' => 'Oldest build',
+                'version' => 'Version name',
+            ],
+            'filters' => [
+                ['key' => 'status', 'label' => 'Status', 'options' => $statuses],
+                ['key' => 'platform', 'label' => 'Platform', 'options' => $platforms],
+            ],
+            'query' => static fn (): Builder => AppVersion::query()->with('creator:id,full_name'),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['platform'] ?? '') !== '', fn (Builder $q) => $q->where('platform', $f['platform']));
+
+                $now = now();
+                match ($f['status'] ?? '') {
+                    'live' => $query->where('is_active', true)->whereNotNull('published_at')->where('published_at', '<=', $now),
+                    'scheduled' => $query->where('is_active', true)->where('published_at', '>', $now),
+                    'draft' => $query->whereNull('published_at'),
+                    'inactive' => $query->where('is_active', false)->whereNotNull('published_at'),
+                    default => null,
+                };
+
+                match ($f['sort'] ?? 'newest') {
+                    'oldest' => $query->orderBy('build_number')->orderBy('id'),
+                    'version' => $query->orderByDesc('version_name')->orderByDesc('build_number'),
+                    default => $query->orderByDesc('build_number')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (AppVersion $version): array {
+                $status = self::versionStatus($version);
+
+                return [
+                    'title' => 'v'.$version->version_name.' · '.Str::headline((string) $version->platform),
+                    'subtitle' => $version->title ?: Str::limit((string) ($version->release_notes ?: 'No release notes'), 70),
+                    'media' => null,
+                    'initials' => (string) $version->platform === 'ios' ? 'iOS' : 'APK',
+                    'badge' => ['label' => Str::headline($status), 'tone' => self::toneForStatus($status)],
+                    'facts' => [
+                        ['label' => 'Build', 'value' => '#'.number_format((int) $version->build_number)],
+                        ['label' => 'Minimum build', 'value' => (int) $version->minimum_supported_build > 0 ? '#'.number_format((int) $version->minimum_supported_build) : 'None'],
+                        ['label' => 'Published', 'value' => $version->published_at?->format('d M Y H:i') ?: 'Not scheduled'],
+                        ['label' => 'Policy', 'value' => $version->force_update ? 'Force update' : 'Optional update'],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_active', 'label' => 'Live', 'on' => (bool) $version->is_active],
+                        ['key' => 'force_update', 'label' => 'Force update', 'on' => (bool) $version->force_update],
+                    ],
+                    'links' => array_values(array_filter([
+                        $version->direct_download_url ? ['label' => 'Download', 'href' => $version->direct_download_url, 'external' => true] : null,
+                        $version->play_store_url ? ['label' => 'Play Store', 'href' => $version->play_store_url, 'external' => true] : null,
+                        $version->app_store_url ? ['label' => 'App Store', 'href' => $version->app_store_url, 'external' => true] : null,
+                    ])),
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Releases', 'value' => number_format(AppVersion::query()->count()), 'icon' => '⇪', 'hint' => 'All platforms'],
+                ['label' => 'Live Android', 'value' => number_format(self::liveVersionQuery('android')->count()), 'icon' => '▶', 'hint' => 'Serving update checks'],
+                ['label' => 'Live iOS', 'value' => number_format(self::liveVersionQuery('ios')->count()), 'icon' => '▶', 'hint' => 'Serving update checks'],
+                ['label' => 'Force update', 'value' => number_format(AppVersion::query()->where('force_update', true)->where('is_active', true)->count()), 'icon' => '!', 'hint' => 'Blocks older builds'],
+            ],
+            'fields' => [
+                self::field('platform', 'Platform', 'Release', 'select', ['required', 'in:android,ios'], ['options' => $platforms, 'default' => 'android']),
+                self::field('version_name', 'Version name', 'Release', 'text', ['required', 'string', 'max:32'], ['default' => '', 'help' => 'Shown to users, e.g. 1.4.0.']),
+                self::field('build_number', 'Build number', 'Release', 'number', ['required', 'integer', 'min:1', 'max:4294967295'], ['help' => 'Must increase with every release for the same platform.']),
+                self::field('minimum_supported_build', 'Minimum supported build', 'Release', 'number', ['required', 'integer', 'min:0', 'max:4294967295'], ['default' => 0, 'help' => 'Older builds are told to update.']),
+                self::field('title', 'Release title', 'Release', 'text', ['nullable', 'string', 'max:180']),
+                self::field('release_notes', 'Release notes', 'Release', 'textarea', ['nullable', 'string', 'max:5000']),
+
+                self::field('direct_download_url', 'Direct download URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
+                self::field('play_store_url', 'Google Play URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
+                self::field('app_store_url', 'App Store URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
+
+                self::field('is_active', 'Active', 'Policy', 'toggle', ['boolean'], ['help' => 'Inactive releases are hidden from update checks.']),
+                self::field('force_update', 'Force update', 'Policy', 'toggle', ['boolean'], ['help' => 'Require builds below the minimum to update before using the app.']),
+                self::field('published_at', 'Publish at', 'Policy', 'datetime', ['nullable', 'date'], ['help' => 'Leave empty for a draft, pick a future time to schedule the rollout.']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Ranking levels
+    // -----------------------------------------------------------------------
+
+    private static function rankLevels(): array
+    {
+        return [
+            'key' => 'rank-levels',
+            'label' => 'Ranking levels',
+            'noun' => 'level',
+            'eyebrow' => 'Packages & rewards',
+            'title' => 'Ranking levels',
+            'subtitle' => 'Referral qualification thresholds and the monthly reward each ranking level pays out.',
+            'icon' => '★',
+            'model' => UserRankLevel::class,
+            'roles' => ['super_admin', 'admin'],
+            'deletable' => false,
+            'creatable' => true,
+            'search' => ['name'],
+            'search_placeholder' => 'Search levels by name…',
+            'default_sort' => 'level',
+            'sorts' => [
+                'level' => 'Level number',
+                'reward' => 'Highest reward',
+                'order' => 'Display order',
+            ],
+            'filters' => [
+                ['key' => 'active', 'label' => 'Availability', 'options' => ['1' => 'Active only', '0' => 'Paused only']],
+            ],
+            'query' => static fn (): Builder => UserRankLevel::query()->withCount('qualifications'),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'));
+
+                match ($f['sort'] ?? 'level') {
+                    'reward' => $query->orderByDesc('monthly_reward_usd'),
+                    'order' => $query->orderBy('sort_order')->orderBy('level'),
+                    default => $query->orderBy('level'),
+                };
+            },
+            'card' => static function (UserRankLevel $level): array {
+                $months = (int) $level->reward_duration_months;
+                $icon = trim((string) $level->icon);
+
+                return [
+                    'title' => 'Level '.$level->level.' · '.$level->name,
+                    'subtitle' => 'Qualifies at '.number_format((int) $level->minimum_subscribed_referrals).' subscribed referrals · $'
+                        .number_format((float) $level->minimum_referral_cash_inflow_usd, 2).' referred inflow',
+                    'media' => null,
+                    'initials' => ($icon !== '' && Str::length($icon) <= 4 && ! Str::startsWith($icon, ['http://', 'https://']))
+                        ? $icon
+                        : Str::upper(Str::substr((string) $level->name, 0, 2)),
+                    'badge' => [
+                        'label' => $level->is_active ? 'Active' : 'Paused',
+                        'tone' => $level->is_active ? 'green' : 'muted',
+                    ],
+                    'facts' => [
+                        ['label' => 'Monthly reward', 'value' => '$'.number_format((float) $level->monthly_reward_usd, 2)],
+                        ['label' => 'Duration', 'value' => number_format($months).' month'.($months === 1 ? '' : 's')],
+                        ['label' => 'Qualified users', 'value' => number_format((int) ($level->qualifications_count ?? 0))],
+                        ['label' => 'Display order', 'value' => number_format((int) $level->sort_order)],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_active', 'label' => 'Active', 'on' => (bool) $level->is_active],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Levels', 'value' => number_format(UserRankLevel::query()->count()), 'icon' => '★', 'hint' => 'Ranking ladder'],
+                ['label' => 'Active', 'value' => number_format(UserRankLevel::query()->where('is_active', true)->count()), 'icon' => '✓', 'hint' => 'Paying rewards'],
+                ['label' => 'Paused', 'value' => number_format(UserRankLevel::query()->where('is_active', false)->count()), 'icon' => '⊘', 'hint' => 'Hidden from qualification'],
+                ['label' => 'Monthly payout', 'value' => '$'.number_format((float) UserRankLevel::query()->where('is_active', true)->sum('monthly_reward_usd'), 2), 'icon' => '$', 'hint' => 'If every active level qualified'],
+            ],
+            'fields' => [
+                self::field('level', 'Level number', 'Identity', 'number', ['required', 'integer', 'min:1', 'max:255', 'unique:user_rank_levels,level,{ignore}'], ['help' => 'Unique position on the ladder.']),
+                self::field('name', 'Level name', 'Identity', 'text', ['required', 'string', 'max:60']),
+                self::field('icon', 'Icon', 'Identity', 'text', ['nullable', 'string', 'max:500'], ['help' => 'Emoji or image URL shown beside the level.']),
+
+                self::field('minimum_subscribed_referrals', 'Minimum subscribed referrals', 'Qualification', 'number', ['required', 'integer', 'min:0'], ['default' => 0]),
+                self::field('minimum_referral_cash_inflow_usd', 'Minimum referred inflow (USD)', 'Qualification', 'decimal', ['required', 'numeric', 'min:0'], ['default' => 0]),
+                self::field('minimum_user_cash_inflow_usd', 'Minimum personal inflow (USD)', 'Qualification', 'decimal', ['required', 'numeric', 'min:0'], ['default' => 0]),
+
+                self::field('monthly_reward_usd', 'Monthly reward (USD)', 'Reward', 'decimal', ['required', 'numeric', 'min:0'], ['default' => 0]),
+                self::field('reward_duration_months', 'Reward duration (months)', 'Reward', 'number', ['required', 'integer', 'min:1', 'max:255'], ['default' => 1]),
+
+                self::field('sort_order', 'Display order', 'Visibility', 'number', ['required', 'integer', 'min:0', 'max:255'], ['default' => 0]),
+                self::field('is_active', 'Active', 'Visibility', 'toggle', ['boolean'], ['help' => 'Paused levels stop qualifying new users and stop paying.']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
@@ -504,11 +909,50 @@ final class CatalogModules
             ->all();
     }
 
+    /** A question is frozen once it belongs to a published questionnaire version. */
+    private static function questionLocked(ReviewQuestion $question): bool
+    {
+        return $question->templateVersionLinks()
+            ->whereHas('templateVersion', static fn (Builder $query) => $query->where('status', 'published'))
+            ->exists();
+    }
+
+    private static function lockedQuestionCount(): int
+    {
+        return ReviewTemplateVersionQuestion::query()
+            ->whereHas('templateVersion', static fn (Builder $query) => $query->where('status', 'published'))
+            ->distinct()
+            ->count('review_question_id');
+    }
+
+    /** live / scheduled / draft / inactive, derived the same way the filters are. */
+    public static function versionStatus(AppVersion $version): string
+    {
+        if ($version->published_at === null) {
+            return 'draft';
+        }
+
+        if (! $version->is_active) {
+            return 'inactive';
+        }
+
+        return $version->published_at->isFuture() ? 'scheduled' : 'live';
+    }
+
+    private static function liveVersionQuery(string $platform): Builder
+    {
+        return AppVersion::query()
+            ->where('platform', $platform)
+            ->where('is_active', true)
+            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now());
+    }
+
     public static function toneForStatus(string $status): string
     {
         return match ($status) {
-            'active', 'available', 'published' => 'green',
-            'paused', 'pending', 'pending_review', 'under_review', 'draft' => 'gold',
+            'active', 'available', 'published', 'live' => 'green',
+            'paused', 'pending', 'pending_review', 'under_review', 'draft', 'scheduled' => 'gold',
             'rejected', 'archived', 'ended', 'exhausted', 'inactive', 'disabled' => 'muted',
             default => 'muted',
         };
@@ -538,7 +982,9 @@ final class CatalogModules
             } elseif ($raw instanceof \DateTimeInterface) {
                 $raw = $raw->format('Y-m-d\TH:i');
             } elseif (is_array($raw)) {
-                $raw = json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $raw = $field['type'] === 'list'
+                    ? implode("\n", array_map(static fn ($item): string => is_scalar($item) ? (string) $item : json_encode($item, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $raw))
+                    : json_encode($raw, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             }
 
             $values[$name] = $raw;
@@ -580,6 +1026,11 @@ final class CatalogModules
             // Toggles always arrive as booleans from the console form.
             if ($field['type'] === 'toggle' && ! in_array('boolean', $fieldRules, true)) {
                 $fieldRules[] = 'boolean';
+            }
+
+            // JSON fields are edited as raw text and validated as JSON.
+            if ($field['type'] === 'json' && ! in_array('json', $fieldRules, true)) {
+                $fieldRules[] = 'json';
             }
 
             if ($fieldRules !== []) {
@@ -636,14 +1087,43 @@ final class CatalogModules
             'fields' => $fields,
             'toggles' => self::togglesFor($definition['fields']),
             'endpoints' => [
-                'data' => route('admin.catalog.data', $resource),
-                'store' => route('admin.catalog.store', $resource),
-                'update' => route('admin.catalog.update', [$resource, '__id__']),
-                'toggle' => route('admin.catalog.toggle', [$resource, '__id__']),
-                'destroy' => route('admin.catalog.destroy', [$resource, '__id__']),
+                'data' => route('admin.console.data', $resource),
+                'store' => route('admin.console.store', $resource),
+                'update' => route('admin.console.update', [$resource, '__id__']),
+                'toggle' => route('admin.console.toggle', [$resource, '__id__']),
+                'destroy' => route('admin.console.destroy', [$resource, '__id__']),
                 'advanced' => route('admin.modules.edit', [$resource, '__id__']),
             ],
         ];
+    }
+
+    /**
+     * Convert validated console input back into column values: `list` fields
+     * are newline separated text, `json` fields are raw JSON text.
+     *
+     * @param  array<string, mixed>  $input
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, mixed>
+     */
+    public static function castValidated(array $input, array $fields): array
+    {
+        foreach ($fields as $field) {
+            $name = (string) $field['name'];
+
+            if (! array_key_exists($name, $input) || ! is_string($input[$name])) {
+                continue;
+            }
+
+            if ($field['type'] === 'list') {
+                $lines = preg_split('/\R/', $input[$name]) ?: [];
+                $lines = array_values(array_filter(array_map('trim', $lines), static fn (string $line): bool => $line !== ''));
+                $input[$name] = $lines === [] ? null : $lines;
+            } elseif ($field['type'] === 'json') {
+                $input[$name] = json_decode($input[$name], true);
+            }
+        }
+
+        return $input;
     }
 
     /**

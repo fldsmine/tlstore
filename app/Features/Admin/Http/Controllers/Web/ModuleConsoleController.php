@@ -3,7 +3,7 @@
 namespace App\Features\Admin\Http\Controllers\Web;
 
 use App\Features\Admin\Support\AdminAuditLogger;
-use App\Features\Admin\Support\CatalogModules;
+use App\Features\Admin\Support\ModuleConsoles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Eloquent\Model;
@@ -20,9 +20,9 @@ use Illuminate\View\View;
  *
  * The index renders a single shell; every table interaction (search, filters,
  * sorting, pagination, inline toggles, create, edit and delete) goes through
- * the JSON endpoints below and is applied by public/js/admin/catalog.js.
+ * the JSON endpoints below and is applied by public/js/admin/consoles.js.
  */
-final class CatalogAdminController
+final class ModuleConsoleController
 {
     private const PER_PAGE = [12, 24, 48];
 
@@ -31,11 +31,11 @@ final class CatalogAdminController
     public function index(Request $request, string $resource): View
     {
         $definition = $this->definition($resource);
-        $this->authorizeAccess();
+        $this->authorizeAccess($definition);
 
-        return view('admin.catalog.index', [
+        return view('admin.consoles.index', [
             'resource' => $resource,
-            'definition' => CatalogModules::publicPayload($resource, $definition),
+            'definition' => ModuleConsoles::publicPayload($resource, $definition),
             'title' => $definition['label'],
             'admin' => Auth::guard('admin')->user(),
             'focus' => max(0, (int) $request->query('focus', 0)),
@@ -45,7 +45,7 @@ final class CatalogAdminController
     public function data(Request $request, string $resource): JsonResponse
     {
         $definition = $this->definition($resource);
-        $this->authorizeAccess();
+        $this->authorizeAccess($definition);
 
         $filters = $this->filters($request, $definition);
         $perPage = (int) $request->query('per_page', self::PER_PAGE[0]);
@@ -91,14 +91,19 @@ final class CatalogAdminController
     public function store(Request $request, string $resource): JsonResponse
     {
         $definition = $this->definition($resource);
-        $this->authorizeAccess();
-        abort_unless((bool) $definition['creatable'], 403, 'This catalog is read-only.');
+        $this->authorizeAccess($definition);
+        abort_unless((bool) $definition['creatable'], 403, 'This console is read-only.');
 
         $data = $this->validated($request, $definition);
 
-        /** @var Model $model */
-        $model = $definition['model']::query()->create($data);
-        $this->audit->log('catalog.'.$resource.'.created', $model, null, $model->only(array_keys($data)));
+        try {
+            /** @var Model $model */
+            $model = $definition['model']::query()->create($data);
+        } catch (QueryException) {
+            return $this->duplicateResponse();
+        }
+
+        $this->audit->log('console.'.$resource.'.created', $model, null, $model->only(array_keys($data)));
 
         return response()->json([
             'message' => $definition['label'].' record created.',
@@ -109,14 +114,25 @@ final class CatalogAdminController
     public function update(Request $request, string $resource, int $record): JsonResponse
     {
         $definition = $this->definition($resource);
-        $this->authorizeAccess();
+        $this->authorizeAccess($definition);
 
         $model = $this->find($definition, $record);
-        $data = $this->validated($request, $definition);
+
+        $blocker = isset($definition['update_blocker']) ? ($definition['update_blocker'])($model) : null;
+        if (is_string($blocker) && $blocker !== '') {
+            return response()->json(['message' => $blocker], 409);
+        }
+
+        $data = $this->validated($request, $definition, (int) $model->getKey());
         $before = $model->only(array_keys($data));
 
-        $model->fill($data)->save();
-        $this->audit->log('catalog.'.$resource.'.updated', $model, $before, $model->only(array_keys($data)));
+        try {
+            $model->fill($data)->save();
+        } catch (QueryException) {
+            return $this->duplicateResponse();
+        }
+
+        $this->audit->log('console.'.$resource.'.updated', $model, $before, $model->only(array_keys($data)));
 
         return response()->json([
             'message' => 'Changes saved.',
@@ -127,10 +143,10 @@ final class CatalogAdminController
     public function toggle(Request $request, string $resource, int $record): JsonResponse
     {
         $definition = $this->definition($resource);
-        $this->authorizeAccess();
+        $this->authorizeAccess($definition);
 
-        $allowed = CatalogModules::togglesFor($definition['fields']);
-        abort_if($allowed === [], 403, 'This catalog has no quick switches.');
+        $allowed = ModuleConsoles::togglesFor($definition['fields']);
+        abort_if($allowed === [], 403, 'This console has no quick switches.');
 
         $payload = $request->validate([
             'attribute' => ['required', 'string', 'in:'.implode(',', $allowed)],
@@ -138,11 +154,17 @@ final class CatalogAdminController
         ]);
 
         $model = $this->find($definition, $record);
+
+        $blocker = isset($definition['update_blocker']) ? ($definition['update_blocker'])($model) : null;
+        if (is_string($blocker) && $blocker !== '') {
+            return response()->json(['message' => $blocker], 409);
+        }
+
         $attribute = (string) $payload['attribute'];
         $before = $model->only([$attribute]);
 
         $model->setAttribute($attribute, (bool) $payload['value'])->save();
-        $this->audit->log('catalog.'.$resource.'.toggled', $model, $before, $model->only([$attribute]));
+        $this->audit->log('console.'.$resource.'.toggled', $model, $before, $model->only([$attribute]));
 
         return response()->json([
             'message' => $attribute === 'featured'
@@ -156,8 +178,8 @@ final class CatalogAdminController
     public function destroy(string $resource, int $record): JsonResponse
     {
         $definition = $this->definition($resource);
-        $this->authorizeAccess();
-        abort_unless((bool) $definition['deletable'], 403, 'This catalog does not allow deletion.');
+        $this->authorizeAccess($definition);
+        abort_unless((bool) $definition['deletable'], 403, 'This console does not allow deletion.');
 
         $model = $this->find($definition, $record);
 
@@ -176,7 +198,7 @@ final class CatalogAdminController
             ], 409);
         }
 
-        $this->audit->log('catalog.'.$resource.'.deleted', $model, $before, null);
+        $this->audit->log('console.'.$resource.'.deleted', $model, $before, null);
 
         return response()->json([
             'message' => 'Record deleted.',
@@ -193,9 +215,9 @@ final class CatalogAdminController
      */
     private function definition(string $resource): array
     {
-        abort_unless(CatalogModules::has($resource), 404);
+        abort_unless(ModuleConsoles::has($resource), 404);
 
-        return CatalogModules::get($resource);
+        return ModuleConsoles::get($resource);
     }
 
     /**
@@ -255,7 +277,7 @@ final class CatalogAdminController
 
         return array_merge($card, [
             'id' => (int) $model->getKey(),
-            'values' => CatalogModules::valuesFor($model, $definition['fields']),
+            'values' => ModuleConsoles::valuesFor($model, $definition['fields']),
         ]);
     }
 
@@ -263,18 +285,31 @@ final class CatalogAdminController
      * @param  array<string, mixed>  $definition
      * @return array<string, mixed>
      */
-    private function validated(Request $request, array $definition): array
+    private function validated(Request $request, array $definition, ?int $ignoreId = null): array
     {
         $fields = (array) $definition['fields'];
-        $input = CatalogModules::normaliseInput($request->all(), $fields);
+        $input = ModuleConsoles::normaliseInput($request->all(), $fields);
 
-        $validator = Validator::make($input, CatalogModules::rulesFor($fields));
+        // Unique rules carry a {ignore} placeholder so an edit ignores itself.
+        $rules = array_map(static fn (array $set): array => array_map(
+            static fn (string $rule): string => str_replace('{ignore}', $ignoreId === null ? 'NULL' : (string) $ignoreId, $rule),
+            $set,
+        ), ModuleConsoles::rulesFor($fields));
+
+        $validator = Validator::make($input, $rules);
 
         if ($validator->fails()) {
             throw new ValidationException($validator);
         }
 
-        return $validator->validated();
+        return ModuleConsoles::castValidated($validator->validated(), $fields);
+    }
+
+    private function duplicateResponse(): JsonResponse
+    {
+        return response()->json([
+            'message' => 'That key, level or build number is already in use. Pick a different value.',
+        ], 422);
     }
 
     /**
@@ -289,9 +324,14 @@ final class CatalogAdminController
         return $model;
     }
 
-    private function authorizeAccess(): void
+    /**
+     * @param  array<string, mixed>|null  $definition
+     */
+    private function authorizeAccess(?array $definition = null): void
     {
         $role = (string) (Auth::guard('admin')->user()?->role ?? '');
-        abort_unless(in_array($role, CatalogModules::ROLES, true), 403);
+        $roles = is_array($definition) && isset($definition['roles']) ? (array) $definition['roles'] : ModuleConsoles::ROLES;
+
+        abort_unless(in_array($role, $roles, true), 403);
     }
 }

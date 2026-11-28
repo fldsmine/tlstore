@@ -1,15 +1,15 @@
 /**
  * TL Store admin — catalog consoles (apps, ads, subscription plans, add-ons).
  *
- * Loads the definition rendered by App\Features\Admin\Support\CatalogModules
- * from window.TL_CATALOG and keeps the page in sync over JSON + jQuery AJAX:
+ * Loads the definition rendered by App\Features\Admin\Support\ModuleConsoles
+ * from window.TL_CONSOLE and keeps the page in sync over JSON + jQuery AJAX:
  * search, filter chips, sorting, pagination, quick toggles, the slide-over
  * editor (create + edit) and delete. Nothing posts a full page reload.
  */
 (function ($) {
     'use strict';
 
-    var cfg = window.TL_CATALOG;
+    var cfg = window.TL_CONSOLE;
 
     if (!cfg || !cfg.endpoints) {
         return;
@@ -22,27 +22,27 @@
     var pending = null;
     var toastTimer = null;
     var searchTimer = null;
-    var focusId = Number(window.TL_CATALOG_FOCUS || 0);
+    var focusId = Number(window.TL_CONSOLE_FOCUS || 0);
 
     cfg.filters.forEach(function (filter) {
         state[filter.key] = '';
     });
 
-    var $stats = $('#catStats'),
-        $grid = $('#catGrid'),
-        $empty = $('#catEmpty'),
-        $pager = $('#catPager'),
-        $count = $('#catCount'),
-        $pageLabel = $('#catPageLabel'),
-        $range = $('#catRange'),
-        $toast = $('#catToast'),
-        $drawer = $('#catDrawer'),
-        $form = $('#catForm'),
-        $fields = $('#catFormFields'),
-        $error = $('#catFormError'),
-        $save = $('#catSave'),
-        $search = $('#catSearch'),
-        $filters = $('#catFilters');
+    var $stats = $('#consoleStats'),
+        $grid = $('#consoleGrid'),
+        $empty = $('#consoleEmpty'),
+        $pager = $('#consolePager'),
+        $count = $('#consoleCount'),
+        $pageLabel = $('#consolePageLabel'),
+        $range = $('#consoleRange'),
+        $toast = $('#consoleToast'),
+        $drawer = $('#consoleDrawer'),
+        $form = $('#consoleForm'),
+        $fields = $('#consoleFormFields'),
+        $error = $('#consoleFormError'),
+        $save = $('#consoleSave'),
+        $search = $('#consoleSearch'),
+        $filters = $('#consoleFilters');
 
     function csrf() {
         return $('meta[name="csrf-token"]').attr('content') || '';
@@ -111,8 +111,8 @@
 
     function cardHtml(item) {
         var media = item.media
-            ? '<span class="cat-media"><img src="' + esc(item.media) + '" alt="" loading="lazy"></span>'
-            : '<span class="cat-media">' + esc(item.initials || '•') + '</span>';
+            ? '<span class="console-media"><img src="' + esc(item.media) + '" alt="" loading="lazy"></span>'
+            : '<span class="console-media">' + esc(item.initials || '•') + '</span>';
 
         var tone = item.badge && item.badge.tone ? item.badge.tone : '';
         var badgeClass = tone === 'green' ? 'badge green'
@@ -120,33 +120,39 @@
                 : tone === 'red' ? 'badge red' : 'badge';
 
         var facts = (item.facts || []).map(function (fact) {
-            return '<div class="cat-fact"><span>' + esc(fact.label) + '</span>'
+            return '<div class="console-fact"><span>' + esc(fact.label) + '</span>'
                 + '<strong title="' + esc(fact.value) + '">' + esc(fact.value) + '</strong></div>';
         }).join('');
 
         var progress = item.progress === null || item.progress === undefined ? ''
-            : '<div><div class="cat-progress"><i style="width:' + Number(item.progress) + '%"></i></div>'
-                + '<div class="cat-progress-label"><span>Slots filled</span><span>' + Number(item.progress) + '%</span></div></div>';
+            : '<div><div class="console-progress"><i style="width:' + Number(item.progress) + '%"></i></div>'
+                + '<div class="console-progress-label"><span>Slots filled</span><span>' + Number(item.progress) + '%</span></div></div>';
 
         var toggles = (item.toggles || []).map(function (toggle) {
-            return '<button type="button" class="cat-toggle' + (toggle.on ? ' is-on' : '') + '"'
-                + ' data-cat-toggle="' + esc(toggle.key) + '"'
+            return '<button type="button" class="console-toggle' + (toggle.on ? ' is-on' : '') + '"'
+                + ' data-console-toggle="' + esc(toggle.key) + '"'
                 + ' data-value="' + (toggle.on ? '0' : '1') + '"'
                 + ' aria-pressed="' + (toggle.on ? 'true' : 'false') + '">'
                 + '<i></i>' + esc(toggle.label) + '</button>';
         }).join('');
 
-        var remove = cfg.deletable
-            ? '<button type="button" class="button danger small" data-cat-delete>Delete</button>' : '';
+        var links = (item.links || []).map(function (link) {
+            return '<a class="button secondary small" href="' + esc(link.href) + '"'
+                + (link.external ? ' target="_blank" rel="noopener"' : '') + '>'
+                + esc(link.label) + (link.external ? ' ↗' : '') + '</a>';
+        }).join('');
 
-        return '<article class="cat-card" data-id="' + Number(item.id) + '" data-title="' + esc(item.title) + '">'
-            + '<div class="cat-card-top">' + media
-            + '<div class="cat-id"><h3>' + esc(item.title) + '</h3><p>' + esc(item.subtitle) + '</p></div>'
+        var remove = cfg.deletable
+            ? '<button type="button" class="button danger small" data-console-delete>Delete</button>' : '';
+
+        return '<article class="console-card" data-id="' + Number(item.id) + '" data-title="' + esc(item.title) + '">'
+            + '<div class="console-card-top">' + media
+            + '<div class="console-id"><h3>' + esc(item.title) + '</h3><p>' + esc(item.subtitle) + '</p></div>'
             + '<span class="' + badgeClass + '">' + esc(item.badge ? item.badge.label : '') + '</span></div>'
-            + '<div class="cat-facts">' + facts + '</div>'
+            + '<div class="console-facts">' + facts + '</div>'
             + progress
-            + '<div class="cat-card-foot"><div class="cat-toggle-group">' + toggles + '</div>'
-            + '<div class="row-actions"><button type="button" class="button secondary small" data-cat-edit>Edit</button>'
+            + '<div class="console-card-foot"><div class="console-toggle-group">' + toggles + '</div>'
+            + '<div class="row-actions">' + links + '<button type="button" class="button secondary small" data-console-edit>Edit</button>'
             + remove + '</div></div>'
             + '</article>';
     }
@@ -169,7 +175,7 @@
 
     function replaceCard(row) {
         itemsById[row.id] = row;
-        var $card = $grid.find('.cat-card[data-id="' + Number(row.id) + '"]');
+        var $card = $grid.find('.console-card[data-id="' + Number(row.id) + '"]');
         if ($card.length) {
             $card.replaceWith(cardHtml(row));
         }
@@ -188,8 +194,8 @@
         $pageLabel.text('Page ' + currentPage + ' of ' + lastPage);
         $range.text(meta.from && meta.to ? 'Showing ' + meta.from + '–' + meta.to : '');
 
-        $pager.find('[data-cat-page="prev"]').prop('disabled', currentPage <= 1);
-        $pager.find('[data-cat-page="next"]').prop('disabled', currentPage >= lastPage);
+        $pager.find('[data-console-page="prev"]').prop('disabled', currentPage <= 1);
+        $pager.find('[data-console-page="next"]').prop('disabled', currentPage >= lastPage);
     }
 
     function renderFilters() {
@@ -201,12 +207,12 @@
                     + esc(filter.options[key]) + '</option>');
             });
 
-            return '<label class="cat-filter' + (state[filter.key] ? ' is-set' : '') + '">'
+            return '<label class="console-filter' + (state[filter.key] ? ' is-set' : '') + '">'
                 + '<span>' + esc(filter.label) + '</span>'
-                + '<select data-cat-filter="' + esc(filter.key) + '">' + options.join('') + '</select></label>';
+                + '<select data-console-filter="' + esc(filter.key) + '">' + options.join('') + '</select></label>';
         });
 
-        html.push('<label class="cat-filter"><span>Sort</span><select data-cat-sort>'
+        html.push('<label class="console-filter"><span>Sort</span><select data-console-sort>'
             + Object.keys(cfg.sorts).map(function (key) {
                 return '<option value="' + esc(key) + '"' + (state.sort === key ? ' selected' : '') + '>'
                     + esc(cfg.sorts[key]) + '</option>';
@@ -214,7 +220,7 @@
 
         var dirty = state.q !== '' || cfg.filters.some(function (filter) { return state[filter.key] !== ''; });
         if (dirty) {
-            html.push('<button type="button" class="button secondary small" data-cat-reset>✕ Clear</button>');
+            html.push('<button type="button" class="button secondary small" data-console-reset>✕ Clear</button>');
         }
 
         $filters.html(html.join(''));
@@ -264,13 +270,13 @@
     // ---------------------------------------------------------------- editor
 
     function fieldHtml(field, value) {
-        var id = 'cat-field-' + field.name;
+        var id = 'console-field-' + field.name;
         var name = esc(field.name);
         var label = '<label for="' + id + '">' + esc(field.label) + (field.required ? ' *' : '') + '</label>';
         var help = field.help ? '<span class="field-help">' + esc(field.help) + '</span>' : '';
 
         if (field.type === 'toggle') {
-            return '<div class="cat-field-full cat-switch">'
+            return '<div class="console-field-full console-switch">'
                 + '<input type="checkbox" id="' + id + '" name="' + name + '"' + (truthy(value) ? ' checked' : '') + '>'
                 + '<label for="' + id + '"><strong>' + esc(field.label) + '</strong>'
                 + (field.help ? '<small>' + esc(field.help) + '</small>' : '') + '</label></div>';
@@ -287,8 +293,10 @@
                     return '<option value="' + esc(key) + '"' + selected + '>' + esc(options[key]) + '</option>';
                 }).join('')
                 + '</select>';
-        } else if (field.type === 'textarea') {
-            control = '<textarea class="textarea" id="' + id + '" name="' + name + '">'
+        } else if (field.type === 'textarea' || field.type === 'json' || field.type === 'list') {
+            control = '<textarea class="textarea' + (field.type === 'json' ? ' console-code' : '') + '"'
+                + ' id="' + id + '" name="' + name + '"'
+                + (field.type === 'json' ? ' spellcheck="false"' : '') + '>'
                 + esc(value === null || value === undefined ? '' : value) + '</textarea>';
         } else {
             var type = field.type === 'number' || field.type === 'decimal' ? 'number'
@@ -302,7 +310,8 @@
                 + ' value="' + esc(inputValue) + '"' + step + '>';
         }
 
-        var full = field.type === 'textarea' ? ' cat-field-full' : '';
+        var full = field.type === 'textarea' || field.type === 'json' || field.type === 'list'
+            ? ' console-field-full' : '';
 
         return '<div class="field' + full + '">' + label + control + help + '</div>';
     }
@@ -321,9 +330,9 @@
         });
 
         $fields.html(groups.map(function (group) {
-            return '<section class="cat-fieldset">'
-                + '<div class="cat-fieldset-title">' + esc(group.title) + '</div>'
-                + '<div class="cat-field-grid">'
+            return '<section class="console-fieldset">'
+                + '<div class="console-fieldset-title">' + esc(group.title) + '</div>'
+                + '<div class="console-field-grid">'
                 + group.fields.map(function (field) { return fieldHtml(field, values[field.name]); }).join('')
                 + '</div></section>';
         }).join(''));
@@ -337,11 +346,11 @@
             values[field.name] = row && row.values ? row.values[field.name] : (field.type === 'toggle' ? false : field.default);
         });
 
-        $('#catDrawerTitle').text(row ? 'Edit ' + cfg.noun : 'New ' + cfg.noun);
-        $('#catDrawerSubtitle').text(row ? (row.title + ' · #' + row.id) : 'Everything saves straight away — no page reloads.');
+        $('#consoleDrawerTitle').text(row ? 'Edit ' + cfg.noun : 'New ' + cfg.noun);
+        $('#consoleDrawerSubtitle').text(row ? (row.title + ' · #' + row.id) : 'Everything saves straight away — no page reloads.');
         $save.text(row ? 'Save changes' : 'Create ' + cfg.noun);
 
-        var $advanced = $('#catAdvanced');
+        var $advanced = $('#consoleAdvanced');
         if (row) {
             $advanced.attr('href', cfg.endpoints.advanced.replace('__id__', row.id)).prop('hidden', false);
         } else {
@@ -399,20 +408,20 @@
         }, 280);
     });
 
-    $filters.on('change', '[data-cat-filter]', function () {
-        state[$(this).data('cat-filter')] = $(this).val() || '';
+    $filters.on('change', '[data-console-filter]', function () {
+        state[$(this).data('console-filter')] = $(this).val() || '';
         state.page = 1;
         renderFilters();
         load();
     });
 
-    $filters.on('change', '[data-cat-sort]', function () {
+    $filters.on('change', '[data-console-sort]', function () {
         state.sort = $(this).val();
         state.page = 1;
         load();
     });
 
-    $filters.on('click', '[data-cat-reset]', function () {
+    $filters.on('click', '[data-console-reset]', function () {
         state.q = '';
         $search.val('');
         cfg.filters.forEach(function (filter) { state[filter.key] = ''; });
@@ -422,17 +431,17 @@
         load();
     });
 
-    $('#catPerPage').on('change', function () {
+    $('#consolePerPage').on('change', function () {
         state.per_page = Number($(this).val()) || 12;
         state.page = 1;
         load();
     });
 
-    $pager.on('click', '[data-cat-page]', function () {
+    $pager.on('click', '[data-console-page]', function () {
         if ($(this).prop('disabled')) {
             return;
         }
-        var direction = $(this).data('cat-page');
+        var direction = $(this).data('console-page');
         if (direction === 'prev' && meta.current_page > 1) {
             state.page = Number(meta.current_page) - 1;
             load();
@@ -442,16 +451,16 @@
         }
     });
 
-    $('[data-cat-refresh]').on('click', function () {
+    $('[data-console-refresh]').on('click', function () {
         load();
         toast('Refreshed.');
     });
 
-    $('[data-cat-create]').on('click', function () {
+    $('[data-console-create]').on('click', function () {
         openEditor(null);
     });
 
-    $('.cat-drawer').on('click', '[data-cat-close]', closeEditor);
+    $('.console-drawer').on('click', '[data-console-close]', closeEditor);
 
     $(document).on('keydown', function (event) {
         if (event.key === 'Escape' && !$drawer.prop('hidden')) {
@@ -459,18 +468,18 @@
         }
     });
 
-    $grid.on('click', '[data-cat-edit]', function () {
-        var id = Number($(this).closest('.cat-card').data('id'));
+    $grid.on('click', '[data-console-edit]', function () {
+        var id = Number($(this).closest('.console-card').data('id'));
         if (itemsById[id]) {
             openEditor(itemsById[id]);
         }
     });
 
-    $grid.on('click', '[data-cat-toggle]', function () {
+    $grid.on('click', '[data-console-toggle]', function () {
         var $button = $(this);
-        var $card = $button.closest('.cat-card');
+        var $card = $button.closest('.console-card');
         var id = Number($card.data('id'));
-        var attribute = $button.data('cat-toggle');
+        var attribute = $button.data('console-toggle');
         var value = Number($button.attr('data-value')) === 1;
 
         $card.addClass('is-busy');
@@ -496,8 +505,8 @@
             });
     });
 
-    $grid.on('click', '[data-cat-delete]', function () {
-        var $card = $(this).closest('.cat-card');
+    $grid.on('click', '[data-console-delete]', function () {
+        var $card = $(this).closest('.console-card');
         var id = Number($card.data('id'));
         var title = String($card.data('title') || 'this record');
 

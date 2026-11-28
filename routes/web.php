@@ -4,7 +4,7 @@ use App\Features\System\Http\Controllers\Web\LandingPageController;
 use App\Features\System\Http\Controllers\Web\LegalDocumentPageController;
 use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
-use App\Features\Admin\Http\Controllers\Web\CatalogAdminController;
+use App\Features\Admin\Http\Controllers\Web\ModuleConsoleController;
 use App\Features\Admin\Http\Controllers\Web\UserAdminController;
 use App\Features\Admin\Http\Controllers\Web\GatewayPaymentAdminController;
 use App\Features\Admin\Http\Controllers\Web\AdminSupportTicketController;
@@ -90,11 +90,17 @@ Route::get('/ref/{code}', function (string $code) use ($webAppUrl) {
     ], 200, ['Cache-Control' => 'no-store, no-cache, must-revalidate']);
 })->name('referral.redirect');
 
-Route::prefix('admin')->name('admin.')->group(function (): void {
+// Modules that have a dedicated console instead of the generic module CRUD.
+$consoleResources = [
+    'apps', 'ads', 'subscription-plans', 'package-addons',
+    'review-templates', 'review-questions', 'app-versions', 'rank-levels',
+];
+
+Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources): void {
     Route::get('/login', [AdminConsoleController::class, 'loginForm'])->name('login');
     Route::post('/login', [AdminConsoleController::class, 'login'])->middleware('throttle:admin-auth')->name('login.submit');
 
-    Route::middleware(EnsureAdminWebAccount::class)->group(function (): void {
+    Route::middleware(EnsureAdminWebAccount::class)->group(function () use ($consoleResources): void {
         Route::post('/logout', [AdminConsoleController::class, 'logout'])->name('logout');
         Route::get('/', [AdminConsoleController::class, 'dashboard'])->name('dashboard');
         Route::get('/gateway-payments', [GatewayPaymentAdminController::class, 'index'])->name('gateway-payments.index');
@@ -139,26 +145,27 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::patch('/users/{user}/profile', [UserAdminController::class, 'updateProfile'])->whereNumber('user')->name('users.profile.update');
         Route::post('/users/{user}/impersonate', [UserAdminController::class, 'impersonate'])->whereNumber('user')->middleware('throttle:12,1')->name('users.impersonate');
         Route::post('/users/{user}/actions/{action}', [UserAdminController::class, 'action'])->whereNumber('user')->name('users.action');
-        // Dedicated catalog consoles (apps, ads, subscription plans, package add-ons).
+        // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.
-        Route::get('/catalog/{resource}', [CatalogAdminController::class, 'index'])
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.index');
-        Route::get('/catalog/{resource}/data', [CatalogAdminController::class, 'data'])
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.data');
-        Route::post('/catalog/{resource}', [CatalogAdminController::class, 'store'])
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.store');
-        Route::patch('/catalog/{resource}/{record}', [CatalogAdminController::class, 'update'])->whereNumber('record')
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.update');
-        Route::post('/catalog/{resource}/{record}/toggle', [CatalogAdminController::class, 'toggle'])->whereNumber('record')
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.toggle');
-        Route::delete('/catalog/{resource}/{record}', [CatalogAdminController::class, 'destroy'])->whereNumber('record')
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('catalog.destroy');
+        Route::get('/console/{resource}', [ModuleConsoleController::class, 'index'])
+            ->whereIn('resource', $consoleResources)->name('console.index');
+        Route::get('/console/{resource}/data', [ModuleConsoleController::class, 'data'])
+            ->whereIn('resource', $consoleResources)->name('console.data');
+        Route::post('/console/{resource}', [ModuleConsoleController::class, 'store'])
+            ->whereIn('resource', $consoleResources)->name('console.store');
+        Route::patch('/console/{resource}/{record}', [ModuleConsoleController::class, 'update'])->whereNumber('record')
+            ->whereIn('resource', $consoleResources)->name('console.update');
+        Route::post('/console/{resource}/{record}/toggle', [ModuleConsoleController::class, 'toggle'])->whereNumber('record')
+            ->whereIn('resource', $consoleResources)->name('console.toggle');
+        Route::delete('/console/{resource}/{record}', [ModuleConsoleController::class, 'destroy'])->whereNumber('record')
+            ->whereIn('resource', $consoleResources)->name('console.destroy');
 
         // The old generic module URLs keep working by forwarding to the consoles.
-        Route::get('/modules/{resource}', fn (string $resource) => redirect()->route('admin.catalog.index', $resource))
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('modules.catalog');
-        Route::get('/modules/{resource}/create', fn (string $resource) => redirect()->route('admin.catalog.index', $resource))
-            ->whereIn('resource', ['apps', 'ads', 'subscription-plans', 'package-addons'])->name('modules.catalog.create');
+        Route::get('/modules/{resource}', fn (string $resource) => redirect()->route('admin.console.index', $resource))
+            ->whereIn('resource', $consoleResources)->name('modules.console');
+        Route::get('/modules/{resource}/create', fn (string $resource) => redirect()->route('admin.console.index', $resource))
+            ->whereIn('resource', $consoleResources)->name('modules.console.create');
+
         Route::get('/modules/{module}', [AdminConsoleController::class, 'index'])->name('modules.index');
         Route::get('/modules/{module}/create', [AdminConsoleController::class, 'create'])->name('modules.create');
         Route::post('/modules/{module}', [AdminConsoleController::class, 'store'])->name('modules.store');
