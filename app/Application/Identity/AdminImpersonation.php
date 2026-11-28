@@ -146,9 +146,32 @@ final class AdminImpersonation
     }
 
     /** The Flutter web app reads the code from `?impersonation=` on the app root. */
+    /**
+     * Origin of the Flutter web app the hand-off link must point at.
+     *
+     * `APP_URL` is the host that serves this console and the API, so deriving
+     * the link from the current request (`url('/')`) sent administrators to the
+     * marketing site on the admin host instead of the user dashboard, where the
+     * `?impersonation=` code is never redeemed. The user-facing app lives on
+     * `WEB_APP_URL` (`config('app.web_url')`); `APP_URL` is only the fallback for
+     * deployments that serve both surfaces from one host.
+     */
+    public function webAppUrl(): string
+    {
+        foreach ([config('app.web_url'), config('app.url')] as $candidate) {
+            $candidate = trim((string) $candidate);
+
+            if ($candidate !== '') {
+                return rtrim($candidate, '/');
+            }
+        }
+
+        return rtrim(url('/'), '/');
+    }
+
     public function handoffUrl(string $code): string
     {
-        return url('/').'?impersonation='.urlencode($code);
+        return $this->webAppUrl().'/?impersonation='.urlencode($code);
     }
 
     private function guardIssuer(Admin $admin, User $account): void

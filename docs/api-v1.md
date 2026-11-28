@@ -116,7 +116,8 @@ Approvals credit wallets transactionally and use unique ledger idempotency keys.
 
 `POST /admin/users/{user}/impersonation` (admin token, **super_admin only**) returns
 `{"data": {"url", "expires_at", "link_ttl_seconds", "session_minutes"}}`. The URL points at the
-Flutter web app root with a one-time `?impersonation=<code>`.
+Flutter web app root on the `WEB_APP_URL` host (`config('app.web_url')`, falling back to `APP_URL`)
+with a one-time `?impersonation=<code>` — never at the host that served the API request.
 
 `POST /auth/impersonation` (no token, 20/minute) exchanges `{"code": "..."}` for
 `{"data": <user>, "token", "token_type": "Bearer", "expires_at", "impersonation": {"admin", "expires_at"}}`.

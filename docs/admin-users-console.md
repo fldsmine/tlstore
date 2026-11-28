@@ -93,7 +93,11 @@ reproduce a bug, walk a user through a flow, or check what they can see. Two ent
   `POST /api/v1/admin/users/{user}/impersonation` with its admin token and opens the returned URL
   with `url_launcher` (`webOnlyWindowName: '_blank'` on web, the system browser on mobile).
 
-Both entry points return a link to `/?impersonation=<code>`. The Flutter web app redeems it once
+Both entry points return a link to **`WEB_APP_URL`** (`config('app.web_url')`) with
+`/?impersonation=<code>` appended — the user dashboard host, *not* `APP_URL`, which serves this
+console and the API. If `WEB_APP_URL` is empty the link falls back to `APP_URL`, and the marketing
+route on any other host forwards an `?impersonation=` request to the web app instead of ignoring
+it. The Flutter web app redeems the code once
 via `POST /api/v1/auth/impersonation`, stores the returned user token as its session, and strips
 the code from the address bar (`history.replaceState`). While that session lasts, the home screen
 shows an **Impersonation session — … started by <admin> · Exit** banner; *Exit* restores the

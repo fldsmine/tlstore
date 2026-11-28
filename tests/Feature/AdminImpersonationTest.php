@@ -70,7 +70,11 @@ class AdminImpersonationTest extends TestCase
 
         $response->assertRedirect();
         $location = (string) $response->headers->get('Location');
-        $this->assertStringContainsString('impersonation=', $location);
+
+        // The hand-off belongs on the Flutter web app (`WEB_APP_URL`), never on
+        // the admin/marketing host that served this request.
+        $this->assertStringStartsWith(rtrim((string) config('app.web_url'), '/').'/?impersonation=', $location);
+        $this->assertStringNotContainsString('localhost', $location);
 
         parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
         $code = (string) ($query['impersonation'] ?? '');
@@ -177,7 +181,66 @@ class AdminImpersonationTest extends TestCase
 
         $response->assertCreated()
             ->assertJsonStructure(['data' => ['url', 'expires_at', 'link_ttl_seconds', 'session_minutes']]);
-        $this->assertStringContainsString('impersonation=', (string) $response->json('data.url'));
+
+        $this->assertStringStartsWith(
+            rtrim((string) config('app.web_url'), '/').'/?impersonation=',
+            (string) $response->json('data.url'),
+        );
+    }
+
+    public function test_the_handoff_link_follows_the_configured_web_app_url(): void
+    {
+        config(['app.web_url' => 'https://dashboard.example.test/']);
+
+        $user = User::factory()->create();
+        $response = $this->actingAs($this->admin('super_admin'), 'admin')
+            ->post(route('admin.users.impersonate', $user->id));
+
+        $location = (string) $response->headers->get('Location');
+
+        $this->assertStringStartsWith('https://dashboard.example.test/?impersonation=', $location);
+        $this->assertStringNotContainsString('localhost', $location);
+    }
+
+    public function test_the_handoff_link_falls_back_to_app_url_when_no_web_app_url_is_configured(): void
+    {
+        config(['app.web_url' => '', 'app.url' => 'https://console.example.test/app']);
+
+        $user = User::factory()->create();
+        $location = (string) $this->actingAs($this->admin('super_admin'), 'admin')
+            ->post(route('admin.users.impersonate', $user->id))
+            ->headers->get('Location');
+
+        $this->assertStringStartsWith('https://console.example.test/app/?impersonation=', $location);
+    }
+
+    public function test_the_account_page_states_the_url_the_button_will_open(): void
+    {
+        config(['app.web_url' => 'https://dashboard.example.test']);
+
+        $user = User::factory()->create();
+
+        $this->actingAs($this->admin('super_admin'), 'admin')
+            ->get(route('admin.users.show', $user->id))
+            ->assertOk()
+            ->assertSee('https://dashboard.example.test', false);
+    }
+
+    public function test_a_handoff_code_that_lands_on_the_marketing_host_is_forwarded_to_the_web_app(): void
+    {
+        $webAppUrl = rtrim((string) config('app.web_url'), '/');
+
+        $this->get('/?impersonation='.str_repeat('a', 64))
+            ->assertRedirect($webAppUrl.'/?impersonation='.str_repeat('a', 64));
+
+        // Without the parameter the marketing page still renders normally.
+        $this->get('/')->assertOk();
+    }
+
+    public function test_arrays_or_blank_values_are_not_forwarded_from_the_marketing_host(): void
+    {
+        $this->get('/?impersonation=')->assertOk();
+        $this->get('/?impersonation[]=x')->assertOk();
     }
 
     public function test_the_admin_api_refuses_roles_other_than_super_admin(): void

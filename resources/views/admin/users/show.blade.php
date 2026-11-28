@@ -11,6 +11,8 @@
     $impersonationLinkTtlLabel = $impersonationLinkTtl >= 120
         ? round($impersonationLinkTtl / 60).' minutes'
         : $impersonationLinkTtl.' seconds';
+    $impersonationTarget = trim((string) config('app.web_url')) ?: (trim((string) config('app.url')) ?: url('/'));
+    $impersonationTarget = rtrim($impersonationTarget, '/');
     $isModerator = in_array($adminRole, ['super_admin', 'admin', 'moderator'], true);
 @endphp
 @include('admin.users._header', ['tab' => 'overview'])
@@ -136,7 +138,7 @@
                     @csrf
                     <button class="button" type="submit" style="width:100%">Impersonate — open the web app as this user</button>
                     <p class="field-help" style="margin:8px 0 0">
-                        Opens <code>{{ url('/') }}</code> in a new tab, already signed in as {{ $account->username ?: 'this user' }}.
+                        Opens <code>{{ $impersonationTarget }}</code> in a new tab, already signed in as {{ $account->username ?: 'this user' }}.
                         The one-time link expires in {{ $impersonationLinkTtlLabel }} and the session ends after
                         {{ $impersonationSessionMinutes }} minutes. Both steps are audited.
                     </p>

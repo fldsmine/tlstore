@@ -34,10 +34,22 @@ Route::get('/.well-known/apple-app-site-association', [WellKnownController::clas
 
 Route::get('/', function (Request $request, LandingPageController $landing) use ($webAppUrl, $flutterWebEntry) {
     $webHost = parse_url($webAppUrl(), PHP_URL_HOST);
-	
-    return $request->getHost() === $webHost
-        ? $flutterWebEntry()
-        : $landing();
+
+    if ($request->getHost() === $webHost) {
+        return $flutterWebEntry();
+    }
+
+    // An impersonation hand-off that reached the marketing host — an older link
+    // built from APP_URL, or a hand-copied URL — belongs on the web app, which is
+    // the only surface that can redeem the single-use code. Forward it there
+    // instead of stranding it on a page that silently ignores the parameter.
+    $code = $request->query('impersonation');
+
+    if (is_string($code) && trim($code) !== '') {
+        return redirect()->away($webAppUrl().'/?impersonation='.urlencode(trim($code)));
+    }
+
+    return $landing();
 })->name('frontend');
 
 foreach (['login', 'register'] as $appPath) {
