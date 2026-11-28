@@ -497,58 +497,6 @@ class DemoPlatformActivitySeeder extends Seeder
                     'updated_at' => $now,
                 ];
             }
-
-            if (in_array($taskStatus, ['approved', 'rejected'], true)) {
-                $decision = $taskStatus === 'approved' ? 'approved' : 'rejected';
-                DB::table('moderation_decisions')->upsert([[
-                    'decision_key' => 'review-decision-'.$submissionId,
-                    'review_submission_id' => $submissionId,
-                    'decided_by' => null,
-                    'decided_by_admin_id' => $adminId,
-                    'decision' => $decision,
-                    'reason_code' => $decision === 'approved' ? 'demo_quality_pass' : 'demo_quality_fail',
-                    'reason' => $decision === 'approved' ? 'Review accepted for workflow testing.' : 'Review rejected for workflow testing.',
-                    'policy_version' => 1,
-                    'decided_at' => $now->copy()->subHours(8),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]], ['decision_key'], ['decided_by', 'decided_by_admin_id', 'decision', 'reason_code', 'reason', 'updated_at']);
-
-                if ($decision === 'rejected') {
-                    DB::table('risk_signals')->upsert([[
-                        'signal_key' => 'review-risk-'.$submissionId,
-                        'review_submission_id' => $submissionId,
-                        'ad_share_event_id' => null,
-                        'signal_type' => 'demo_attention_required',
-                        'severity' => 'medium',
-                        'source' => 'demo_seed',
-                        'rule_version' => 'v1',
-                        'details' => json_encode(['seed' => true], JSON_THROW_ON_ERROR),
-                        'created_at' => $now,
-                    ]], ['signal_key'], ['severity', 'details']);
-                }
-
-                if ($decision === 'approved') {
-                    $walletId = $wallets[$task['user_number']]['review'] ?? null;
-                    if ($walletId) {
-                        DB::table('ledger_entries')->upsert([[
-                            'wallet_id' => $walletId,
-                            'entry_type' => 'review_reward',
-                            'direction' => 'credit',
-                            'amount_minor' => $task['reward_minor'],
-                            'status' => 'posted',
-                            'source_type' => 'review_submission',
-                            'source_id' => $submissionId,
-                            'idempotency_key' => 'review-reward-'.$submissionId,
-                            'description' => 'Approved app review reward',
-                            'available_at' => $now->copy()->subHours(8),
-                            'posted_at' => $now->copy()->subHours(8),
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ]], ['idempotency_key'], ['status', 'available_at', 'posted_at', 'updated_at']);
-                    }
-                }
-            }
         }
 
         if ($answerRows !== []) {
