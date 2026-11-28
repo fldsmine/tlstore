@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:review/screens/addons_screen.dart';
 import 'package:review/features/vas/presentation/screens/vas_screens.dart';
@@ -78,6 +81,14 @@ class _HomeScreenState extends State<HomeScreen>
   bool _currencyUpdating = false;
   int _selectedTab = 1;
   int _selectedNav = 0;
+
+  /// How long a first back press stays "armed" before the dashboard forgets it
+  /// and asks again. Two presses inside this window exit the app.
+  static const Duration _exitPromptWindow = Duration(seconds: 2);
+
+  /// When the "Press back again to exit" prompt was last shown, if it is still
+  /// armed.
+  DateTime? _exitPromptArmedAt;
   AppDrawerDestination? _activeDrawerDestination;
   StreamSubscription<void>? _notificationTapSubscription;
   StreamSubscription<void>? _notificationReceivedSubscription;
@@ -752,7 +763,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    return GestureDetector(
+    final dashboard = GestureDetector(
       onHorizontalDragUpdate: _onDrawerDragUpdate,
       onHorizontalDragEnd: _onDrawerDragEnd,
       child: AnimatedBuilder(
@@ -809,6 +820,18 @@ class _HomeScreenState extends State<HomeScreen>
           );
         },
       ),
+    );
+
+    if (!_interceptsSystemBack) {
+      return dashboard;
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_handleSystemBack());
+      },
+      child: dashboard,
     );
   }
 
@@ -1090,6 +1113,58 @@ class _HomeScreenState extends State<HomeScreen>
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
+  }
+
+  /// The dashboard is the root of the signed-in experience, so a stray back
+  /// press used to kill the app with no confirmation. System back is intercepted
+  /// here: it closes the drawer, returns to the home tab, and only exits after a
+  /// second press inside [_exitPromptWindow].
+  ///
+  /// Web is left alone on purpose — blocking the browser's back button would
+  /// trap people inside the app, and `SystemNavigator.pop()` cannot close a tab.
+  bool get _interceptsSystemBack =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _handleSystemBack() async {
+    if (_drawerController.value > 0) {
+      await _drawerController.reverse();
+      return;
+    }
+
+    if (_selectedTab != 1) {
+      // Wallets/Tasks opened from the drawer are views inside this screen, so
+      // back returns to the home tab (and re-highlights Home in the drawer)
+      // before back starts meaning "leave the app".
+      setState(() {
+        _selectedTab = 1;
+        _activeDrawerDestination = AppDrawerDestination.home;
+      });
+      return;
+    }
+
+    final now = DateTime.now();
+    final armedAt = _exitPromptArmedAt;
+
+    if (armedAt != null && now.difference(armedAt) < _exitPromptWindow) {
+      _exitPromptArmedAt = null;
+      await SystemNavigator.pop();
+      return;
+    }
+
+    _exitPromptArmedAt = now;
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: _exitPromptWindow,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   void _toggleDrawer() {
