@@ -15,6 +15,9 @@ dedicated screens modelled on the Flutter admin area.
 | App versions | `/admin/console/app-versions` | `admin_app_versions_screen.dart` |
 | Ranking levels | `/admin/console/rank-levels` | `admin_user_rankings_screen.dart` |
 
+Withdrawals are no longer a generic module: they have a dedicated queue with
+its own settlement flow, documented in [admin-withdrawals.md](admin-withdrawals.md).
+
 `/admin/modules/{module}` and `/admin/modules/{module}/create` for these eight
 slugs redirect to the matching console, so old bookmarks keep working.
 `/admin/modules/{module}/{record}/edit` is intentionally **not** redirected: the

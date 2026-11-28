@@ -6,11 +6,11 @@ use App\Application\Actions\Campaigns\DecideCampaignOrder;
 use App\Application\Actions\Moderation\DecideAdShare;
 use App\Application\Actions\Moderation\DecideManualDeposit;
 use App\Application\Actions\Moderation\DecideReviewSubmission;
-use App\Application\Actions\Moderation\SettleWithdrawal;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Models\AdShareEvent;
 use App\Models\Admin;
 use App\Models\AppReport;
+use App\Models\AuditLog;
 use App\Models\ManualDepositSubmission;
 use App\Models\ReviewSubmission;
 use App\Models\ReviewQuestion;
@@ -175,8 +175,12 @@ final class AdminConsoleController
             'metrics' => $metrics,
             'recentAudit' => $recentAudit,
             'pendingModules' => [
-                'review-moderation', 'share-moderation', 'deposit-moderation',
-                'withdrawal-moderation', 'campaign-orders', 'app-reports',
+                ['label' => 'App reviews', 'url' => route('admin.modules.index', 'review-moderation')],
+                ['label' => 'Ad shares', 'url' => route('admin.modules.index', 'share-moderation')],
+                ['label' => 'Manual deposits', 'url' => route('admin.modules.index', 'deposit-moderation')],
+                ['label' => 'Withdrawals', 'url' => route('admin.withdrawals.index')],
+                ['label' => 'Campaign orders', 'url' => route('admin.modules.index', 'campaign-orders')],
+                ['label' => 'App reports', 'url' => route('admin.modules.index', 'app-reports')],
             ],
         ]);
     }
@@ -365,13 +369,6 @@ final class AdminConsoleController
                     $data['decision'],
                     $data['reason'] ?? null,
                 ),
-                'withdrawal-moderation' => app(SettleWithdrawal::class)->handle(
-                    $admin,
-                    WithdrawalRequest::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['provider_reference'] ?? null,
-                    $data['reason'] ?? null,
-                ),
                 'campaign-orders' => app(DecideCampaignOrder::class)->handle(
                     $admin,
                     UserCampaignOrder::query()->findOrFail($record),
@@ -431,7 +428,7 @@ final class AdminConsoleController
         $allowed = match ($role) {
             'content_admin' => ['apps', 'review-campaigns', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'social-handles', 'app-versions'],
             'moderator' => ['review-moderation', 'share-moderation', 'social-follow-activity', 'app-reports', 'campaign-orders'],
-            'finance' => ['deposit-moderation', 'withdrawal-moderation', 'payment-options', 'withdrawal-options', 'banks'],
+            'finance' => ['deposit-moderation', 'payment-options', 'withdrawal-options', 'banks'],
             default => [],
         };
         abort_unless(in_array($module, $allowed, true), 403);

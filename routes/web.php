@@ -5,6 +5,7 @@ use App\Features\System\Http\Controllers\Web\LegalDocumentPageController;
 use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
 use App\Features\Admin\Http\Controllers\Web\ModuleConsoleController;
+use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
 use App\Features\Admin\Http\Controllers\Web\UserAdminController;
 use App\Features\Admin\Http\Controllers\Web\GatewayPaymentAdminController;
 use App\Features\Admin\Http\Controllers\Web\AdminSupportTicketController;
@@ -145,6 +146,14 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::patch('/users/{user}/profile', [UserAdminController::class, 'updateProfile'])->whereNumber('user')->name('users.profile.update');
         Route::post('/users/{user}/impersonate', [UserAdminController::class, 'impersonate'])->whereNumber('user')->middleware('throttle:12,1')->name('users.impersonate');
         Route::post('/users/{user}/actions/{action}', [UserAdminController::class, 'action'])->whereNumber('user')->name('users.action');
+        // Dedicated withdrawals workspace (replaces /admin/modules/withdrawal-moderation).
+        Route::get('/withdrawals', [WithdrawalAdminController::class, 'index'])->name('withdrawals.index');
+        Route::get('/withdrawals/data', [WithdrawalAdminController::class, 'data'])->name('withdrawals.data');
+        Route::get('/withdrawals/{withdrawal}', [WithdrawalAdminController::class, 'show'])->whereNumber('withdrawal')->name('withdrawals.show');
+        Route::post('/withdrawals/{withdrawal}/settle', [WithdrawalAdminController::class, 'settle'])
+            ->whereNumber('withdrawal')->middleware('throttle:30,1')->name('withdrawals.settle');
+        Route::get('/modules/withdrawal-moderation', fn () => redirect()->route('admin.withdrawals.index'))->name('modules.withdrawals');
+
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.
         Route::get('/console/{resource}', [ModuleConsoleController::class, 'index'])

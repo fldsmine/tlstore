@@ -36,7 +36,7 @@
 </div>
 
 <section class="card" style="margin-top:18px">
-    <div class="section-head"><h2>Withdrawal requests</h2><a class="link" href="{{ route('admin.modules.index', 'withdrawal-moderation') }}">Withdrawal moderation →</a></div>
+    <div class="section-head"><h2>Withdrawal requests</h2><a class="link" href="{{ route('admin.withdrawals.index') }}">Withdrawals workspace →</a></div>
     <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>Wallet</th><th>Amount</th><th>Fee</th><th>Method</th><th>Status</th><th>Requested</th><th>Processed</th><th>Note</th></tr></thead>
         <tbody>
