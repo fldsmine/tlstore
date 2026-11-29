@@ -6,6 +6,8 @@ use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
 use App\Features\Admin\Http\Controllers\Web\ModuleConsoleController;
 use App\Features\Admin\Http\Controllers\Web\CampaignOrderAdminController;
+use App\Features\Admin\Http\Controllers\Web\AdminAccountAdminController;
+use App\Features\Admin\Http\Controllers\Web\SocialPlatformAdminController;
 use App\Features\Admin\Http\Controllers\Web\PaymentOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
@@ -192,6 +194,34 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::get('/modules/withdrawal-options/create', fn () => redirect()->route('admin.withdrawal-options.index'))->name('modules.withdrawal-options.create');
         Route::get('/modules/withdrawal-options/{record}/edit', fn (string $record) => redirect()->route('admin.withdrawal-options.index', ['edit' => $record]))
             ->whereNumber('record')->name('modules.withdrawal-options.edit');
+
+        // Standalone social-platform + administrator-account pages (replace the
+        // generic /admin/modules/{social-handles,admins} CRUD).
+        Route::get('/social-platforms', [SocialPlatformAdminController::class, 'index'])->name('social-platforms.index');
+        Route::get('/social-platforms/data', [SocialPlatformAdminController::class, 'data'])->name('social-platforms.data');
+        Route::get('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'show'])->whereNumber('platform')->name('social-platforms.show');
+        Route::post('/social-platforms', [SocialPlatformAdminController::class, 'store'])->middleware('throttle:30,1')->name('social-platforms.store');
+        Route::patch('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'update'])->whereNumber('platform')->name('social-platforms.update');
+        Route::post('/social-platforms/{platform}/toggle', [SocialPlatformAdminController::class, 'toggle'])->whereNumber('platform')->name('social-platforms.toggle');
+        Route::delete('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'destroy'])->whereNumber('platform')->name('social-platforms.destroy');
+
+        Route::get('/admins', [AdminAccountAdminController::class, 'index'])->name('admins.index');
+        Route::get('/admins/data', [AdminAccountAdminController::class, 'data'])->name('admins.data');
+        Route::get('/admins/{account}', [AdminAccountAdminController::class, 'show'])->whereNumber('account')->name('admins.show');
+        Route::post('/admins', [AdminAccountAdminController::class, 'store'])->middleware('throttle:20,1')->name('admins.store');
+        Route::patch('/admins/{account}', [AdminAccountAdminController::class, 'update'])->whereNumber('account')->name('admins.update');
+        Route::post('/admins/{account}/toggle', [AdminAccountAdminController::class, 'toggle'])->whereNumber('account')->middleware('throttle:20,1')->name('admins.toggle');
+        Route::delete('/admins/{account}', [AdminAccountAdminController::class, 'destroy'])->whereNumber('account')->name('admins.destroy');
+
+        Route::get('/modules/social-handles', fn () => redirect()->route('admin.social-platforms.index'))->name('modules.social-handles');
+        Route::get('/modules/social-handles/create', fn () => redirect()->route('admin.social-platforms.index'))->name('modules.social-handles.create');
+        Route::get('/modules/social-handles/{record}/edit', fn (string $record) => redirect()->route('admin.social-platforms.index', ['edit' => $record]))
+            ->whereNumber('record')->name('modules.social-handles.edit');
+
+        Route::get('/modules/admins', fn () => redirect()->route('admin.admins.index'))->name('modules.admins');
+        Route::get('/modules/admins/create', fn () => redirect()->route('admin.admins.index'))->name('modules.admins.create');
+        Route::get('/modules/admins/{record}/edit', fn (string $record) => redirect()->route('admin.admins.index', ['edit' => $record]))
+            ->whereNumber('record')->name('modules.admins.edit');
 
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.

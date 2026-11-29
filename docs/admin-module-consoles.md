@@ -23,6 +23,11 @@ queue with an approval/refund flow, documented in
 Payment options and withdrawal options left the module system too: they are
 stand-alone catalogs with structured editors for their JSON columns, documented
 in [admin-option-catalogs.md](admin-option-catalogs.md).
+Social platforms and administrator accounts left as well. Social platforms got a
+card grid where the reward is entered in major units and the currency comes from
+a picker — [admin-social-platforms.md](admin-social-platforms.md). Administrator
+accounts got their own page with password rules, token revocation and lockout
+guards — [admin-accounts.md](admin-accounts.md).
 
 `/admin/modules/{module}` and `/admin/modules/{module}/create` for these eight
 slugs redirect to the matching console, so old bookmarks keep working.

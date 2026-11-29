@@ -414,12 +414,12 @@ final class AdminConsoleController
             return;
         }
         if ($role === 'admin') {
-            abort_unless(! in_array($module, ['admins', 'system-settings'], true), 403);
+            abort_unless($module !== 'system-settings', 403);
 
             return;
         }
         $allowed = match ($role) {
-            'content_admin' => ['apps', 'review-campaigns', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'social-handles', 'app-versions'],
+            'content_admin' => ['apps', 'review-campaigns', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'app-versions'],
             'moderator' => ['review-moderation', 'share-moderation', 'social-follow-activity', 'app-reports'],
             'finance' => ['deposit-moderation', 'banks'],
             default => [],

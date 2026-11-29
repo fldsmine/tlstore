@@ -1,7 +1,7 @@
 @extends('admin.layout', ['title' => 'Deposit methods'])
 
 @push('head')
-@include('admin.options._styles')
+@include('admin.partials.card-catalog-styles')
 @endpush
 
 @section('content')

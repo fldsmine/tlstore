@@ -21,14 +21,12 @@ use App\Models\ReviewSubmission;
 use App\Models\ReviewTemplate;
 use App\Models\ReviewTemplateVersion;
 use App\Models\ReviewTemplateVersionQuestion;
-use App\Models\SocialHandle;
 use App\Models\SubscriptionGroup;
 use App\Models\SubscriptionPlan;
 use App\Models\SystemSetting;
 use App\Models\Testimonial;
 use App\Models\UserRankLevel;
 use App\Models\AdShareEvent;
-use App\Models\Admin;
 use App\Models\RegionCountry;
 use App\Models\UserSocialFollow;
 use App\Models\VtuOrder;
@@ -47,12 +45,6 @@ $module = static fn (string $label, string $model, array $columns, array $fields
 
 return [
     'modules' => [
-        'admins' => $module('Admin accounts', Admin::class, ['id', 'full_name', 'email', 'role', 'status', 'last_login_at'], [
-            $field('full_name', 'Full name', 'text', true), $field('email', 'Email', 'email', true),
-            $field('password', 'Password (minimum 14 characters)', 'password'),
-            $field('role', 'Role', 'select', true, ['super_admin' => 'Super administrator', 'admin' => 'Administrator', 'content_admin' => 'Content administrator', 'moderator' => 'Moderator', 'finance' => 'Finance']),
-            $field('status', 'Status', 'select', true, ['active' => 'Active', 'inactive' => 'Inactive']),
-        ], ['deletable' => false, 'search' => ['full_name', 'email']]),
         'apps' => $module('App catalog', StoreApp::class, ['id', 'name', 'store', 'developer', 'status', 'featured', 'maximum_review'], [
             $field('name', 'App name', 'text', true), $field('short_code', 'Short code', 'text', true),
             $field('store', 'Store', 'select', true, ['Google Play' => 'Google Play', 'Apple App Store' => 'Apple App Store', 'Samsung Galaxy Store' => 'Samsung Galaxy Store']),
@@ -156,10 +148,6 @@ return [
         'banks' => $module('Banks', Bank::class, ['id', 'country', 'name', 'code', 'type', 'is_active'], [
             $field('country', 'Country code', 'text', true), $field('name', 'Bank name', 'text', true), $field('code', 'Bank code', 'text', true), $field('paystack_code', 'Paystack code'),
             $field('flutterwave_code', 'Flutterwave code'), $field('institution_code', 'Institution code'), $field('tag', 'Tag'), $field('type', 'Type'), $field('is_active', 'Active', 'boolean'),
-        ], ['deletable' => false]),
-        'social-handles' => $module('Social platforms', SocialHandle::class, ['id', 'handle_key', 'name', 'reward_amount_minor', 'currency', 'is_active'], [
-            $field('handle_key', 'Platform key', 'text', true), $field('name', 'Name', 'text', true), $field('channel_url', 'Channel URL', 'url'), $field('icon', 'Icon'),
-            $field('reward_amount_minor', 'Reward amount (minor)', 'integer'), $field('currency', 'Currency'), $field('is_active', 'Active', 'boolean'), $field('sort_order', 'Order', 'integer'),
         ], ['deletable' => false]),
         'app-versions' => $module('App versions', AppVersion::class, ['id', 'platform', 'version_name', 'build_number', 'minimum_supported_build', 'force_update', 'is_active'], [
             $field('platform', 'Platform', 'text', true), $field('version_name', 'Version', 'text', true), $field('build_number', 'Build number', 'integer'),
