@@ -28,6 +28,12 @@ card grid where the reward is entered in major units and the currency comes from
 a picker — [admin-social-platforms.md](admin-social-platforms.md). Administrator
 accounts got their own page with password rules, token revocation and lockout
 guards — [admin-accounts.md](admin-accounts.md).
+Review campaigns were the last module whose editor asked for raw ids: the
+questionnaire was a `Published question version ID` and the location a free-text
+box. They now have a card grid with a full per-campaign report and a create/edit
+page whose pickers load live apps, registered users, published questionnaire
+versions, supported currencies and countries/regions —
+[admin-review-campaigns.md](admin-review-campaigns.md).
 
 `/admin/modules/{module}` and `/admin/modules/{module}/create` for these eight
 slugs redirect to the matching console, so old bookmarks keep working.

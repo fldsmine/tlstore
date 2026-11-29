@@ -8,6 +8,7 @@ use App\Features\Admin\Http\Controllers\Web\ModuleConsoleController;
 use App\Features\Admin\Http\Controllers\Web\CampaignOrderAdminController;
 use App\Features\Admin\Http\Controllers\Web\AdminAccountAdminController;
 use App\Features\Admin\Http\Controllers\Web\SocialPlatformAdminController;
+use App\Features\Admin\Http\Controllers\Web\ReviewCampaignAdminController;
 use App\Features\Admin\Http\Controllers\Web\PaymentOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
@@ -222,6 +223,27 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::get('/modules/admins/create', fn () => redirect()->route('admin.admins.index'))->name('modules.admins.create');
         Route::get('/modules/admins/{record}/edit', fn (string $record) => redirect()->route('admin.admins.index', ['edit' => $record]))
             ->whereNumber('record')->name('modules.admins.edit');
+
+        // Standalone review-campaign workspace (replaces the generic
+        // /admin/modules/review-campaigns CRUD). Create and edit are real pages;
+        // the campaign report and each review report open as AJAX dialogs.
+        Route::get('/review-campaigns', [ReviewCampaignAdminController::class, 'index'])->name('review-campaigns.index');
+        Route::get('/review-campaigns/data', [ReviewCampaignAdminController::class, 'data'])->name('review-campaigns.data');
+        Route::get('/review-campaigns/create', [ReviewCampaignAdminController::class, 'create'])->name('review-campaigns.create');
+        Route::post('/review-campaigns', [ReviewCampaignAdminController::class, 'store'])->middleware('throttle:30,1')->name('review-campaigns.store');
+        Route::get('/review-campaigns/lookups/apps', [ReviewCampaignAdminController::class, 'lookupApps'])->middleware('throttle:120,1')->name('review-campaigns.lookup.apps');
+        Route::get('/review-campaigns/lookups/owners', [ReviewCampaignAdminController::class, 'lookupOwners'])->middleware('throttle:120,1')->name('review-campaigns.lookup.owners');
+        Route::get('/review-campaigns/{campaign}/edit', [ReviewCampaignAdminController::class, 'edit'])->whereNumber('campaign')->name('review-campaigns.edit');
+        Route::patch('/review-campaigns/{campaign}', [ReviewCampaignAdminController::class, 'update'])->whereNumber('campaign')->middleware('throttle:30,1')->name('review-campaigns.update');
+        Route::post('/review-campaigns/{campaign}/toggle', [ReviewCampaignAdminController::class, 'toggle'])->whereNumber('campaign')->middleware('throttle:30,1')->name('review-campaigns.toggle');
+        Route::get('/review-campaigns/{campaign}/report', [ReviewCampaignAdminController::class, 'report'])->whereNumber('campaign')->name('review-campaigns.report');
+        Route::get('/review-campaigns/{campaign}/reviews/{submission}', [ReviewCampaignAdminController::class, 'review'])
+            ->whereNumber('campaign')->whereNumber('submission')->name('review-campaigns.review');
+
+        Route::get('/modules/review-campaigns', fn () => redirect()->route('admin.review-campaigns.index'))->name('modules.review-campaigns');
+        Route::get('/modules/review-campaigns/create', fn () => redirect()->route('admin.review-campaigns.create'))->name('modules.review-campaigns.create');
+        Route::get('/modules/review-campaigns/{record}/edit', fn (string $record) => redirect()->route('admin.review-campaigns.edit', ['campaign' => $record]))
+            ->whereNumber('record')->name('modules.review-campaigns.edit');
 
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.

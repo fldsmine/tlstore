@@ -3,7 +3,6 @@
 use App\Models\Ad;
 use App\Models\Announcement;
 use App\Models\App as StoreApp;
-use App\Models\AppReviewCampaign;
 use App\Models\AppReport;
 use App\Models\AppVersion;
 use App\Models\AuditLog;
@@ -55,13 +54,6 @@ return [
             $field('currency', 'Currency'), $field('rating', 'Store rating', 'decimal'), $field('total_reviews', 'Store review count', 'integer'),
             $field('review_reward', 'Campaign display reward', 'decimal'), $field('maximum_review', 'Maximum reviews', 'integer'),
         ], ['deletable' => false, 'search' => ['name', 'developer', 'store', 'category']]),
-        'review-campaigns' => $module('Review campaigns', AppReviewCampaign::class, ['id', 'campaign_key', 'app_id', 'currency', 'maximum_review', 'completed_reviews', 'status'], [
-            $field('campaign_key', 'Campaign key', 'text', true), $field('app_id', 'App ID', 'integer', true), $field('owner_id', 'Owner ID', 'integer'), $field('review_template_version_id', 'Published question version ID', 'integer'),
-            $field('paid_amount_minor', 'Budget (minor units)', 'integer', true), $field('currency', 'Currency', 'text', true),
-            $field('location', 'Location'), $field('review_reward_minor', 'Listing reward (minor units)', 'integer', true),
-            $field('maximum_review', 'Maximum reviews', 'integer'), $field('status', 'Status', 'select', true, $status),
-            $field('starts_at', 'Starts at', 'datetime'), $field('ends_at', 'Ends at', 'datetime'),
-        ], ['deletable' => false, 'search' => ['campaign_key', 'currency', 'status']]),
         'ads' => $module('Ads listings', Ad::class, ['id', 'title', 'type', 'currency', 'share_reward', 'maximum_share', 'status', 'featured'], [
             $field('campaign_key', 'Campaign key', 'text', true), $field('title', 'Title', 'text', true),
             $field('type', 'Platform / type', 'text', true), $field('description', 'Instructions', 'textarea'),

@@ -419,7 +419,7 @@ final class AdminConsoleController
             return;
         }
         $allowed = match ($role) {
-            'content_admin' => ['apps', 'review-campaigns', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'app-versions'],
+            'content_admin' => ['apps', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'app-versions'],
             'moderator' => ['review-moderation', 'share-moderation', 'social-follow-activity', 'app-reports'],
             'finance' => ['deposit-moderation', 'banks'],
             default => [],
