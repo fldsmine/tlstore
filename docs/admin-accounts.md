@@ -49,7 +49,8 @@ the guards would reject anyway.
 `super_admin`, `admin`, `content_admin`, `moderator` and `finance` are the five
 values in `AdminAccountAdminController::ACCOUNT_ROLES`. Status is `active` or
 `inactive`. New accounts default to the `admin` role and the `active` status in
-the drawer.
+the drawer. What each role may actually open and change — and where that is (and
+is not) enforced — is mapped in [admin-roles.md](admin-roles.md).
 
 Emails are lowercased and trimmed, and must be unique across `admins`.
 Passwords are hashed by the model's `hashed` cast; the page never sends a

@@ -44,6 +44,9 @@ to it as *Advanced fields & uploads*.
 
 ## Roles
 
+The full role → area matrix (console, money queues, users, settings and the
+admin API) lives in [admin-roles.md](admin-roles.md).
+
 `super_admin` and `admin` may open every console. `content_admin` may open all of
 them except ranking levels (which the role never had). `moderator` and `finance`
 get a 403, and guests are sent to the admin login. The allowed set lives on the
