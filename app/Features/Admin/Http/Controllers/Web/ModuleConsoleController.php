@@ -9,6 +9,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -329,9 +330,9 @@ final class ModuleConsoleController
      */
     private function authorizeAccess(?array $definition = null): void
     {
-        $role = (string) (Auth::guard('admin')->user()?->role ?? '');
-        $roles = is_array($definition) && isset($definition['roles']) ? (array) $definition['roles'] : ModuleConsoles::ROLES;
+        $role = Auth::guard('admin')->user()?->role;
+        $area = is_array($definition) && isset($definition['area']) ? (string) $definition['area'] : 'content';
 
-        abort_unless(in_array($role, $roles, true), 403);
+        abort_unless(AdminPermissions::allows($role, $area), 403);
     }
 }

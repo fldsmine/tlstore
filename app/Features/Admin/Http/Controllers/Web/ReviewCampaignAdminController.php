@@ -18,6 +18,7 @@ use App\Models\ReviewTemplateVersion;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ use Illuminate\View\View;
 final class ReviewCampaignAdminController
 {
     /** Content staff run the review programme; moderators and finance never did. */
-    private const ROLES = ['super_admin', 'admin', 'content_admin'];
+    private const AREA = 'review-campaigns';
 
     private const PER_PAGE = [12, 24, 48];
 
@@ -1260,7 +1261,7 @@ final class ReviewCampaignAdminController
 
     private function authorizeAccess(): void
     {
-        $role = (string) (Auth::guard('admin')->user()?->role ?? '');
-        abort_unless(in_array($role, self::ROLES, true), 403);
+        $role = Auth::guard('admin')->user()?->role;
+        abort_unless(AdminPermissions::allows($role, self::AREA), 403);
     }
 }

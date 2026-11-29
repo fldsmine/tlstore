@@ -4,7 +4,7 @@
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
 @php
-    $isStaffEditor = in_array($adminRole, ['super_admin', 'admin'], true);
+    $isStaffEditor = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.manage');
 @endphp
 @include('admin.users._header', ['tab' => 'activity'])
 

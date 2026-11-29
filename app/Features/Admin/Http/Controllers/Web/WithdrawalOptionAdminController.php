@@ -9,6 +9,7 @@ use App\Models\WithdrawalOption;
 use App\Models\WithdrawalRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -25,7 +26,7 @@ use Illuminate\View\View;
 final class WithdrawalOptionAdminController
 {
     /** Withdrawal methods answer to finance, like the rest of the money settings. */
-    private const ROLES = ['super_admin', 'admin', 'finance'];
+    private const AREA = 'withdrawal-options';
 
     public function index(): View
     {
@@ -438,7 +439,7 @@ final class WithdrawalOptionAdminController
 
     private function authorizeAccess(): void
     {
-        $role = (string) (Auth::guard('admin')->user()?->role ?? '');
-        abort_unless(in_array($role, self::ROLES, true), 403);
+        $role = Auth::guard('admin')->user()?->role;
+        abort_unless(AdminPermissions::allows($role, self::AREA), 403);
     }
 }

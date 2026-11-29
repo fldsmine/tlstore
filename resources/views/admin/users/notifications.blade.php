@@ -4,7 +4,7 @@
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
 @php
-    $isModerator = in_array($adminRole, ['super_admin', 'admin', 'moderator'], true);
+    $isModerator = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.sanctions');
 @endphp
 @include('admin.users._header', ['tab' => 'notifications'])
 

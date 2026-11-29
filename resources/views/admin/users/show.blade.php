@@ -5,7 +5,7 @@
 @endphp
 @php
     $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
-    $isStaffEditor = in_array($adminRole, ['super_admin', 'admin'], true);
+    $isStaffEditor = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.manage');
     $impersonationLinkTtl = (int) config('impersonation.link_ttl_seconds', 120);
     $impersonationSessionMinutes = (int) config('impersonation.session_minutes', 60);
     $impersonationLinkTtlLabel = $impersonationLinkTtl >= 120
@@ -13,7 +13,7 @@
         : $impersonationLinkTtl.' seconds';
     $impersonationTarget = trim((string) config('app.web_url')) ?: (trim((string) config('app.url')) ?: url('/'));
     $impersonationTarget = rtrim($impersonationTarget, '/');
-    $isModerator = in_array($adminRole, ['super_admin', 'admin', 'moderator'], true);
+    $isModerator = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.sanctions');
 @endphp
 @include('admin.users._header', ['tab' => 'overview'])
 
@@ -133,7 +133,7 @@
     <div class="stack">
         <section class="card">
             <div class="section-head"><h2>Account actions</h2><span class="badge">{{ str($adminRole)->replace('_', ' ')->title() }}</span></div>
-            @if($adminRole === 'super_admin' && ! $account->trashed() && ! $account->is_banned && ($account->status?->value ?? $account->status) === 'active')
+            @if(\App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.impersonate') && ! $account->trashed() && ! $account->is_banned && ($account->status?->value ?? $account->status) === 'active')
                 <form method="POST" action="{{ route('admin.users.impersonate', $account->id) }}" target="_blank" rel="noopener" style="margin-bottom:14px">
                     @csrf
                     <button class="button" type="submit" style="width:100%">Impersonate — open the web app as this user</button>
@@ -143,7 +143,7 @@
                         {{ $impersonationSessionMinutes }} minutes. Both steps are audited.
                     </p>
                 </form>
-            @elseif($adminRole === 'super_admin' && ! $account->trashed())
+            @elseif(\App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.impersonate') && ! $account->trashed())
                 <p class="field-help" style="margin:0 0 12px">Activate the account (and lift any ban) to impersonate it — the app only accepts active sessions.</p>
             @endif
             <div class="action-grid">

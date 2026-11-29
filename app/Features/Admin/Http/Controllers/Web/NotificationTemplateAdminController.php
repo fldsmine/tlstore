@@ -8,6 +8,7 @@ use App\Models\SystemSetting;
 use App\Features\Notifications\Services\NotificationTemplateService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -121,7 +122,7 @@ final class NotificationTemplateAdminController
 
     private function authorizeAccess(): void
     {
-        abort_unless(in_array(Auth::guard('admin')->user()?->role, ['super_admin', 'admin'], true), 403);
+        abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, 'notifications'), 403);
     }
 
     private function mailerStatus(): array

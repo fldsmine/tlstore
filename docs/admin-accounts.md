@@ -28,7 +28,8 @@ stylesheet comes from `resources/views/admin/partials/card-catalog-styles.blade.
 GET    /admin/admins/data            rows, meta, stats, status_counts, filters, roles, me
 GET    /admin/admins/{id}            one record for the editor
 POST   /admin/admins                 create                (throttle 20/min)
-PATCH  /admin/admins/{id}            update
+PATCH  /admin/admins/{id}            update (role changes revoke tokens)
+PATCH  /admin/admins/{id}/role        change the role only (super administrators)
 POST   /admin/admins/{id}/toggle     activate / deactivate (throttle 20/min)
 DELETE /admin/admins/{id}            delete, or 422 when the guards refuse
 ```
@@ -43,6 +44,29 @@ created_at, can_delete, can_deactivate`; the editor record adds the `roles` and
 `statuses` maps so the drawer can build its selects. `me` is the signed-in
 administrator's id, which is how the UI marks *You* and hides the actions that
 the guards would reject anyway.
+
+## Managing roles
+
+Every card carries a role selector and an **Apply** button. Applying posts
+`PATCH /admin/admins/{account}/role` with `{role}`:
+
+* the role must be one of `AdminRole::values()` (`422` otherwise);
+* the lockout guards run first — you cannot change your own role, and the last
+  active super administrator cannot be demoted;
+* the account's **API tokens are revoked** (the response says so), because the
+  token kept its access after the role changed before this;
+* an `admin_account.role_changed` audit row records the before/after role and
+  how many tokens were revoked;
+* picking the current role is a no-op — nothing is revoked, no audit row.
+
+The drawer editor changes the role as part of a full edit and now also revokes
+tokens when the role differs from the stored one.
+
+The **Roles & permissions** button opens a read-only panel generated from
+`config/admin_permissions.php`: a card per role (label, summary, how many
+accounts hold it), the capability matrix and the module-screen matrix. The deep
+link `?view=roles` opens it directly. The whole policy is documented in
+[admin-roles.md](admin-roles.md).
 
 ## Roles and statuses
 

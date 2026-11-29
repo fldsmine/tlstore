@@ -43,6 +43,14 @@ $module = static fn (string $label, string $model, array $columns, array $fields
 ], $options);
 
 return [
+
+    /*
+    | How long an administrator's API token stays valid. Tokens are also revoked
+    | when the account's role changes, its password is reset, or it is
+    | deactivated or deleted.
+    */
+    'api_token_days' => (int) env('ADMIN_API_TOKEN_DAYS', 30),
+
     'modules' => [
         'apps' => $module('App catalog', StoreApp::class, ['id', 'name', 'store', 'developer', 'status', 'featured', 'maximum_review'], [
             $field('name', 'App name', 'text', true), $field('short_code', 'Short code', 'text', true),

@@ -29,18 +29,55 @@
                 'Platform content' => ['review-questions' => 'Review questions', 'review-templates' => 'Question templates', 'announcements' => 'Announcements', 'faqs' => 'FAQs', 'testimonials' => 'Testimonials', 'legal-documents' => 'Privacy & terms', 'admin.notifications.index' => 'Email & notification templates', 'admin.telegram.index' => 'Telegram messaging'],
                 'Configuration' => ['admin.settings.index' => 'System settings', 'admin.payment-options.index' => 'Deposit methods', 'admin.withdrawal-options.index' => 'Withdrawal methods', 'banks' => 'Banks', 'countries' => 'Countries', 'regions' => 'Regions', 'region-countries' => 'Region coverage', 'admin.social-platforms.index' => 'Social platforms', 'app-versions' => 'App versions', 'exchange-rates' => 'Exchange rates', 'vtu-orders' => 'VAS orders', 'audit-logs' => 'Audit log'],
             ];
-            $roleModules = match ($role) {
-                'super_admin' => [...array_keys(config('admin.modules')), 'admin.admins.index', 'admin.social-platforms.index', 'admin.review-campaigns.index', 'admin.users.index', 'admin.withdrawals.index', 'admin.campaigns.index', 'admin.payment-options.index', 'admin.withdrawal-options.index', 'admin.settings.index', 'admin.support-tickets.index', 'admin.notifications.index', 'admin.telegram.index', 'admin.gateway-payments.index', 'admin.gateway-balances.index'],
-                'admin' => [...array_values(array_diff(array_keys(config('admin.modules')), ['system-settings'])), 'admin.social-platforms.index', 'admin.review-campaigns.index', 'admin.users.index', 'admin.withdrawals.index', 'admin.campaigns.index', 'admin.payment-options.index', 'admin.withdrawal-options.index', 'admin.support-tickets.index', 'admin.notifications.index', 'admin.telegram.index', 'admin.gateway-payments.index'],
-                'content_admin' => ['apps','admin.review-campaigns.index','ads','subscription-groups','subscription-plans','package-addons','review-questions','review-templates','announcements','faqs','testimonials','legal-documents','countries','regions','region-countries','admin.social-platforms.index','app-versions'],
-                'moderator' => ['review-moderation','share-moderation','social-follow-activity','app-reports','admin.campaigns.index','admin.users.index','admin.support-tickets.index'],
-                'finance' => ['deposit-moderation','admin.gateway-payments.index','admin.withdrawals.index','admin.payment-options.index','admin.withdrawal-options.index','banks','admin.users.index'],
-                default => [],
-            };
+            // Which sidebar link needs which capability. The rules themselves
+            // live in config/admin_permissions.php, shared with the routes.
+            $navAreas = [
+                'admin.dashboard' => 'dashboard',
+                'admin.users.index' => 'users',
+                'admin.admins.index' => 'admins',
+                'apps' => 'content',
+                'ads' => 'content',
+                'subscription-groups' => 'content',
+                'subscription-plans' => 'content',
+                'package-addons' => 'content',
+                'review-questions' => 'content',
+                'review-templates' => 'content',
+                'announcements' => 'content',
+                'faqs' => 'content',
+                'testimonials' => 'content',
+                'legal-documents' => 'content',
+                'countries' => 'content',
+                'regions' => 'content',
+                'region-countries' => 'content',
+                'app-versions' => 'content',
+                'rank-levels' => 'content.rank-levels',
+                'referrals' => 'operations',
+                'audit-logs' => 'operations',
+                'vtu-orders' => 'operations',
+                'exchange-rates' => 'operations',
+                'review-moderation' => 'moderation.reviews',
+                'share-moderation' => 'moderation.social',
+                'social-follow-activity' => 'moderation.social',
+                'app-reports' => 'moderation.reports',
+                'deposit-moderation' => 'moderation.deposits',
+                'banks' => 'payment-options',
+                'admin.gateway-payments.index' => 'gateway-payments',
+                'admin.gateway-balances.index' => 'gateway-balances',
+                'admin.withdrawals.index' => 'withdrawals',
+                'admin.campaigns.index' => 'campaigns',
+                'admin.support-tickets.index' => 'support',
+                'admin.notifications.index' => 'notifications',
+                'admin.telegram.index' => 'telegram',
+                'admin.settings.index' => 'settings',
+                'admin.payment-options.index' => 'payment-options',
+                'admin.withdrawal-options.index' => 'withdrawal-options',
+                'admin.social-platforms.index' => 'social-platforms',
+                'admin.review-campaigns.index' => 'review-campaigns',
+            ];
             $module = request()->route('module');
         @endphp
         @foreach($groups as $group => $links)
-            @php $visible = collect($links)->filter(fn ($label, $key) => $key === 'admin.dashboard' || in_array($key, $roleModules, true)); @endphp
+            @php $visible = collect($links)->filter(fn ($label, $key) => isset($navAreas[$key]) && \App\Features\Admin\Support\AdminPermissions::allows($role, $navAreas[$key])); @endphp
             @if($visible->isNotEmpty())
                 <div class="nav-section"><div class="nav-label">{{ $group }}</div>
                     @foreach($visible as $key => $label)

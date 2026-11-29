@@ -9,6 +9,7 @@ use App\Exceptions\ImpersonationUnavailable;
 use App\Enums\UserStatus;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Features\Notifications\Services\FirebaseCloudMessaging;
+use App\Features\Admin\Support\AdminPermissions;
 use App\Models\AuditLog;
 use App\Models\Country;
 use App\Models\LedgerEntry;
@@ -39,7 +40,7 @@ use Throwable;
 final class UserAdminController
 {
     /** Roles allowed to open the section at all. */
-    private const VIEW_ROLES = ['super_admin', 'admin', 'moderator', 'finance'];
+    private const AREA = 'users';
 
     public function __construct(private readonly AdminAuditLogger $audit) {}
 
@@ -243,7 +244,7 @@ final class UserAdminController
     public function updateProfile(Request $request, int $user): RedirectResponse
     {
         $account = $this->findUser($user);
-        $this->authorizeRoles(['super_admin', 'admin']);
+        $this->authorizeRole('users.manage');
         abort_if($account->trashed(), 422, 'Restore the account before editing its profile.');
 
         $data = $request->validate([
@@ -280,7 +281,7 @@ final class UserAdminController
     public function impersonate(Request $request, int $user, AdminImpersonation $impersonation): RedirectResponse
     {
         $account = $this->findUser($user);
-        $this->authorizeRoles(['super_admin']);
+        $this->authorizeRole('users.impersonate');
         /** @var \App\Models\Admin $admin */
         $admin = Auth::guard('admin')->user();
 
@@ -300,7 +301,7 @@ final class UserAdminController
         $admin = Auth::guard('admin')->user();
 
         if ($action === 'wallet-adjustment') {
-            $this->authorizeRoles(['super_admin', 'admin', 'finance']);
+            $this->authorizeRole('users.wallet');
             $data = $request->validate([
                 'wallet_type' => ['required', Rule::in(['review', 'review_group_b', 'review_group_c', 'share', 'referral', 'topup_fund', 'bonus'])],
                 'direction' => ['required', Rule::in(['credit', 'debit'])],
@@ -351,7 +352,7 @@ final class UserAdminController
         }
 
         if ($action === 'ban' || $action === 'unban') {
-            $this->authorizeRoles(['super_admin', 'admin', 'moderator']);
+            $this->authorizeRole('users.sanctions');
             $data = $request->validate(['reason' => [$action === 'ban' ? 'required' : 'nullable', 'string', 'min:4', 'max:2000']]);
             $before = ['is_banned' => $account->is_banned, 'status' => $account->status?->value, 'ban_reason' => $account->ban_reason];
             $account->forceFill($action === 'ban'
@@ -364,7 +365,7 @@ final class UserAdminController
         }
 
         if ($action === 'status') {
-            $this->authorizeRoles(['super_admin', 'admin']);
+            $this->authorizeRole('users.manage');
             $data = $request->validate([
                 'status' => ['required', Rule::in(['active', 'restricted', 'suspended', 'pending'])],
                 'reason' => ['nullable', 'string', 'min:4', 'max:500'],
@@ -383,7 +384,7 @@ final class UserAdminController
         }
 
         if ($action === 'verify-email') {
-            $this->authorizeRoles(['super_admin', 'admin']);
+            $this->authorizeRole('users.manage');
             abort_if($account->trashed(), 422, 'A deleted account cannot be verified.');
             if ($account->email_verified_at === null) {
                 $account->forceFill(['email_verified_at' => now()])->save();
@@ -394,7 +395,7 @@ final class UserAdminController
         }
 
         if ($action === 'revoke-device') {
-            $this->authorizeRoles(['super_admin', 'admin', 'moderator']);
+            $this->authorizeRole('users.sanctions');
             $data = $request->validate(['device_id' => ['required', 'integer']]);
             $device = $account->devices()->whereKey($data['device_id'])->firstOrFail();
             if ($device->revoked_at === null) {
@@ -406,7 +407,7 @@ final class UserAdminController
         }
 
         if ($action === 'revoke-sessions') {
-            $this->authorizeRoles(['super_admin', 'admin']);
+            $this->authorizeRole('users.manage');
             $revoked = $account->tokens()->delete();
             $this->audit->log('user.sessions_revoked', $account, null, ['revoked_tokens' => $revoked]);
 
@@ -414,7 +415,7 @@ final class UserAdminController
         }
 
         if ($action === 'notify') {
-            $this->authorizeRoles(['super_admin', 'admin', 'moderator']);
+            $this->authorizeRole('users.sanctions');
             abort_if($account->trashed(), 422, 'A deleted account cannot be messaged.');
             $data = $request->validate([
                 'title' => ['required', 'string', 'min:3', 'max:120'],
@@ -435,7 +436,7 @@ final class UserAdminController
         }
 
         if ($action === 'reset-password') {
-            $this->authorizeRoles(['super_admin', 'admin']);
+            $this->authorizeRole('users.manage');
             abort_if($account->trashed(), 422);
             $temporaryPassword = Str::password(20);
             $account->forceFill(['password' => Hash::make($temporaryPassword)])->save();
@@ -447,7 +448,7 @@ final class UserAdminController
         }
 
         if ($action === 'delete' || $action === 'restore') {
-            $this->authorizeRoles(['super_admin', 'admin']);
+            $this->authorizeRole('users.manage');
             if ($action === 'delete' && ! $account->trashed()) {
                 $account->tokens()->delete();
                 $account->delete();
@@ -617,13 +618,13 @@ final class UserAdminController
     }
 
     /** @param list<string> $roles */
-    private function authorizeRoles(array $roles): void
+    private function authorizeRole(string $area): void
     {
-        abort_unless(in_array((string) (Auth::guard('admin')->user()?->role), $roles, true), 403);
+        abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, $area), 403);
     }
 
     private function authorizeAccess(): void
     {
-        abort_unless(in_array((string) (Auth::guard('admin')->user()?->role), self::VIEW_ROLES, true), 403);
+        $this->authorizeRole(self::AREA);
     }
 }

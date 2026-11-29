@@ -7,6 +7,7 @@ use App\Application\Settings\EnvironmentSettingsSchema;
 use App\Application\Settings\SystemSettingsManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -107,7 +108,7 @@ final class SystemSettingsController
     private function authorizeAccess(): void
     {
         // `system-settings` is super-admin only in AdminConsoleController.
-        abort_unless(Auth::guard('admin')->user()?->role === 'super_admin', 403);
+        abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, 'settings'), 403);
     }
 
     /** @param array<string, array<string, mixed>> $tabs */

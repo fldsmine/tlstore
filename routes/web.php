@@ -110,81 +110,81 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
     Route::middleware(EnsureAdminWebAccount::class)->group(function () use ($consoleResources): void {
         Route::post('/logout', [AdminConsoleController::class, 'logout'])->name('logout');
         Route::get('/', [AdminConsoleController::class, 'dashboard'])->name('dashboard');
-        Route::get('/gateway-payments', [GatewayPaymentAdminController::class, 'index'])->name('gateway-payments.index');
-        Route::get('/gateway-payments/{intent}', [GatewayPaymentAdminController::class, 'show'])->whereNumber('intent')->name('gateway-payments.show');
-        Route::post('/gateway-payments/{intent}/revalidate', [GatewayPaymentAdminController::class, 'revalidate'])->whereNumber('intent')->middleware('throttle:30,1')->name('gateway-payments.revalidate');
-        Route::post('/gateway-payments/{intent}/decision', [GatewayPaymentAdminController::class, 'decide'])->whereNumber('intent')->middleware('throttle:30,1')->name('gateway-payments.decision');
-        Route::get('/gateway-balances', [GatewayPaymentAdminController::class, 'balances'])->middleware('throttle:20,1')->name('gateway-balances.index');
+        Route::get('/gateway-payments', [GatewayPaymentAdminController::class, 'index'])->middleware('admin.role:gateway-payments')->name('gateway-payments.index');
+        Route::get('/gateway-payments/{intent}', [GatewayPaymentAdminController::class, 'show'])->whereNumber('intent')->middleware('admin.role:gateway-payments')->name('gateway-payments.show');
+        Route::post('/gateway-payments/{intent}/revalidate', [GatewayPaymentAdminController::class, 'revalidate'])->whereNumber('intent')->middleware('throttle:30,1')->middleware('admin.role:gateway-payments')->name('gateway-payments.revalidate');
+        Route::post('/gateway-payments/{intent}/decision', [GatewayPaymentAdminController::class, 'decide'])->whereNumber('intent')->middleware('throttle:30,1')->middleware('admin.role:gateway-payments')->name('gateway-payments.decision');
+        Route::get('/gateway-balances', [GatewayPaymentAdminController::class, 'balances'])->middleware('throttle:20,1')->middleware('admin.role:gateway-balances')->name('gateway-balances.index');
         // Friendly settings console: one tab per system_settings group.
-        Route::get('/settings', [SystemSettingsController::class, 'index'])->name('settings.index');
-        Route::patch('/settings', [SystemSettingsController::class, 'update'])->middleware('throttle:60,1')->name('settings.update');
+        Route::get('/settings', [SystemSettingsController::class, 'index'])->middleware('admin.role:settings')->name('settings.index');
+        Route::patch('/settings', [SystemSettingsController::class, 'update'])->middleware('throttle:60,1')->middleware('admin.role:settings')->name('settings.update');
         // Provider credentials written straight to the deployment's .env file.
-        Route::patch('/settings/api-keys', [EnvironmentSettingsController::class, 'update'])->middleware('throttle:30,1')->name('settings.environment.update');
-        Route::get('/notifications', [NotificationTemplateAdminController::class, 'index'])->name('notifications.index');
-        Route::patch('/notifications/settings', [NotificationTemplateAdminController::class, 'updateSettings'])->name('notifications.settings');
-        Route::post('/notifications/test', [NotificationTemplateAdminController::class, 'sendTest'])->middleware('throttle:3,1')->name('notifications.test');
-        Route::get('/notifications/templates/{template}/edit', [NotificationTemplateAdminController::class, 'edit'])->whereNumber('template')->name('notifications.templates.edit');
-        Route::patch('/notifications/templates/{template}', [NotificationTemplateAdminController::class, 'update'])->whereNumber('template')->name('notifications.templates.update');
+        Route::patch('/settings/api-keys', [EnvironmentSettingsController::class, 'update'])->middleware('throttle:30,1')->middleware('admin.role:settings.api-keys')->name('settings.environment.update');
+        Route::get('/notifications', [NotificationTemplateAdminController::class, 'index'])->middleware('admin.role:notifications')->name('notifications.index');
+        Route::patch('/notifications/settings', [NotificationTemplateAdminController::class, 'updateSettings'])->middleware('admin.role:notifications')->name('notifications.settings');
+        Route::post('/notifications/test', [NotificationTemplateAdminController::class, 'sendTest'])->middleware('throttle:3,1')->middleware('admin.role:notifications')->name('notifications.test');
+        Route::get('/notifications/templates/{template}/edit', [NotificationTemplateAdminController::class, 'edit'])->whereNumber('template')->middleware('admin.role:notifications')->name('notifications.templates.edit');
+        Route::patch('/notifications/templates/{template}', [NotificationTemplateAdminController::class, 'update'])->whereNumber('template')->middleware('admin.role:notifications')->name('notifications.templates.update');
         // Telegram announcements, bot configuration and delivery history.
-        Route::get('/telegram', [TelegramAdminController::class, 'index'])->name('telegram.index');
-        Route::patch('/telegram/settings', [TelegramAdminController::class, 'updateSettings'])->middleware('throttle:30,1')->name('telegram.settings');
-        Route::post('/telegram/test-connection', [TelegramAdminController::class, 'testConnection'])->middleware('throttle:6,1')->name('telegram.test-connection');
-        Route::post('/telegram/test-message', [TelegramAdminController::class, 'sendTest'])->middleware('throttle:6,1')->name('telegram.test-message');
-        Route::post('/telegram/messages', [TelegramAdminController::class, 'send'])->middleware('throttle:20,1')->name('telegram.send');
-        Route::post('/telegram/messages/{message}/resend', [TelegramAdminController::class, 'resend'])->whereNumber('message')->middleware('throttle:20,1')->name('telegram.resend');
-        Route::get('/telegram/messages/{message}/image', [TelegramAdminController::class, 'image'])->whereNumber('message')->name('telegram.image');
-        Route::get('/support-tickets', [AdminSupportTicketController::class, 'index'])->name('support-tickets.index');
-        Route::get('/support-tickets/{ticket}', [AdminSupportTicketController::class, 'show'])->whereNumber('ticket')->name('support-tickets.show');
-        Route::post('/support-tickets/{ticket}/messages', [AdminSupportTicketController::class, 'reply'])->whereNumber('ticket')->name('support-tickets.reply');
-        Route::patch('/support-tickets/{ticket}', [AdminSupportTicketController::class, 'update'])->whereNumber('ticket')->name('support-tickets.update');
-        Route::get('/review-templates/{template}/versions', [AdminConsoleController::class, 'templateVersions'])->whereNumber('template')->name('review-templates.versions');
-        Route::post('/review-templates/{template}/versions', [AdminConsoleController::class, 'createTemplateVersion'])->whereNumber('template')->name('review-templates.versions.store');
-        Route::post('/review-templates/{template}/versions/{version}/publish', [AdminConsoleController::class, 'publishTemplateVersion'])->whereNumber('template')->whereNumber('version')->name('review-templates.versions.publish');
+        Route::get('/telegram', [TelegramAdminController::class, 'index'])->middleware('admin.role:telegram')->name('telegram.index');
+        Route::patch('/telegram/settings', [TelegramAdminController::class, 'updateSettings'])->middleware('throttle:30,1')->middleware('admin.role:telegram')->name('telegram.settings');
+        Route::post('/telegram/test-connection', [TelegramAdminController::class, 'testConnection'])->middleware('throttle:6,1')->middleware('admin.role:telegram')->name('telegram.test-connection');
+        Route::post('/telegram/test-message', [TelegramAdminController::class, 'sendTest'])->middleware('throttle:6,1')->middleware('admin.role:telegram')->name('telegram.test-message');
+        Route::post('/telegram/messages', [TelegramAdminController::class, 'send'])->middleware('throttle:20,1')->middleware('admin.role:telegram')->name('telegram.send');
+        Route::post('/telegram/messages/{message}/resend', [TelegramAdminController::class, 'resend'])->whereNumber('message')->middleware('throttle:20,1')->middleware('admin.role:telegram')->name('telegram.resend');
+        Route::get('/telegram/messages/{message}/image', [TelegramAdminController::class, 'image'])->whereNumber('message')->middleware('admin.role:telegram')->name('telegram.image');
+        Route::get('/support-tickets', [AdminSupportTicketController::class, 'index'])->middleware('admin.role:support')->name('support-tickets.index');
+        Route::get('/support-tickets/{ticket}', [AdminSupportTicketController::class, 'show'])->whereNumber('ticket')->middleware('admin.role:support')->name('support-tickets.show');
+        Route::post('/support-tickets/{ticket}/messages', [AdminSupportTicketController::class, 'reply'])->whereNumber('ticket')->middleware('admin.role:support')->name('support-tickets.reply');
+        Route::patch('/support-tickets/{ticket}', [AdminSupportTicketController::class, 'update'])->whereNumber('ticket')->middleware('admin.role:support')->name('support-tickets.update');
+        Route::get('/review-templates/{template}/versions', [AdminConsoleController::class, 'templateVersions'])->whereNumber('template')->middleware('admin.role:content')->name('review-templates.versions');
+        Route::post('/review-templates/{template}/versions', [AdminConsoleController::class, 'createTemplateVersion'])->whereNumber('template')->middleware('admin.role:content')->name('review-templates.versions.store');
+        Route::post('/review-templates/{template}/versions/{version}/publish', [AdminConsoleController::class, 'publishTemplateVersion'])->whereNumber('template')->whereNumber('version')->middleware('admin.role:content')->name('review-templates.versions.publish');
         Route::get('/modules/{module}/{record}/proof', [AdminConsoleController::class, 'moderationProof'])->name('modules.proof');
-        Route::get('/users', [UserAdminController::class, 'index'])->name('users.index');
-        Route::get('/users/{user}', [UserAdminController::class, 'show'])->whereNumber('user')->name('users.show');
-        Route::get('/users/{user}/wallet', [UserAdminController::class, 'wallet'])->whereNumber('user')->name('users.wallet');
-        Route::get('/users/{user}/tasks', [UserAdminController::class, 'tasks'])->whereNumber('user')->name('users.tasks');
-        Route::get('/users/{user}/withdrawals', [UserAdminController::class, 'withdrawals'])->whereNumber('user')->name('users.withdrawals');
-        Route::get('/users/{user}/referrals', [UserAdminController::class, 'referrals'])->whereNumber('user')->name('users.referrals');
-        Route::get('/users/{user}/notifications', [UserAdminController::class, 'notifications'])->whereNumber('user')->name('users.notifications');
-        Route::get('/users/{user}/activity', [UserAdminController::class, 'activity'])->whereNumber('user')->name('users.activity');
-        Route::patch('/users/{user}/profile', [UserAdminController::class, 'updateProfile'])->whereNumber('user')->name('users.profile.update');
-        Route::post('/users/{user}/impersonate', [UserAdminController::class, 'impersonate'])->whereNumber('user')->middleware('throttle:12,1')->name('users.impersonate');
-        Route::post('/users/{user}/actions/{action}', [UserAdminController::class, 'action'])->whereNumber('user')->name('users.action');
+        Route::get('/users', [UserAdminController::class, 'index'])->middleware('admin.role:users')->name('users.index');
+        Route::get('/users/{user}', [UserAdminController::class, 'show'])->whereNumber('user')->middleware('admin.role:users')->name('users.show');
+        Route::get('/users/{user}/wallet', [UserAdminController::class, 'wallet'])->whereNumber('user')->middleware('admin.role:users')->name('users.wallet');
+        Route::get('/users/{user}/tasks', [UserAdminController::class, 'tasks'])->whereNumber('user')->middleware('admin.role:users')->name('users.tasks');
+        Route::get('/users/{user}/withdrawals', [UserAdminController::class, 'withdrawals'])->whereNumber('user')->middleware('admin.role:users')->name('users.withdrawals');
+        Route::get('/users/{user}/referrals', [UserAdminController::class, 'referrals'])->whereNumber('user')->middleware('admin.role:users')->name('users.referrals');
+        Route::get('/users/{user}/notifications', [UserAdminController::class, 'notifications'])->whereNumber('user')->middleware('admin.role:users')->name('users.notifications');
+        Route::get('/users/{user}/activity', [UserAdminController::class, 'activity'])->whereNumber('user')->middleware('admin.role:users')->name('users.activity');
+        Route::patch('/users/{user}/profile', [UserAdminController::class, 'updateProfile'])->whereNumber('user')->middleware('admin.role:users.manage')->name('users.profile.update');
+        Route::post('/users/{user}/impersonate', [UserAdminController::class, 'impersonate'])->whereNumber('user')->middleware('throttle:12,1')->middleware('admin.role:users.impersonate')->name('users.impersonate');
+        Route::post('/users/{user}/actions/{action}', [UserAdminController::class, 'action'])->whereNumber('user')->middleware('admin.role:users')->name('users.action');
         // Dedicated withdrawals workspace (replaces /admin/modules/withdrawal-moderation).
-        Route::get('/withdrawals', [WithdrawalAdminController::class, 'index'])->name('withdrawals.index');
-        Route::get('/withdrawals/data', [WithdrawalAdminController::class, 'data'])->name('withdrawals.data');
-        Route::get('/withdrawals/{withdrawal}', [WithdrawalAdminController::class, 'show'])->whereNumber('withdrawal')->name('withdrawals.show');
+        Route::get('/withdrawals', [WithdrawalAdminController::class, 'index'])->middleware('admin.role:withdrawals')->name('withdrawals.index');
+        Route::get('/withdrawals/data', [WithdrawalAdminController::class, 'data'])->middleware('admin.role:withdrawals')->name('withdrawals.data');
+        Route::get('/withdrawals/{withdrawal}', [WithdrawalAdminController::class, 'show'])->whereNumber('withdrawal')->middleware('admin.role:withdrawals')->name('withdrawals.show');
         Route::post('/withdrawals/{withdrawal}/settle', [WithdrawalAdminController::class, 'settle'])
-            ->whereNumber('withdrawal')->middleware('throttle:30,1')->name('withdrawals.settle');
+            ->whereNumber('withdrawal')->middleware('throttle:30,1')->middleware('admin.role:withdrawals')->name('withdrawals.settle');
         Route::get('/modules/withdrawal-moderation', fn () => redirect()->route('admin.withdrawals.index'))->name('modules.withdrawals');
 
         // Dedicated campaign-request workspace (replaces /admin/modules/campaign-orders).
-        Route::get('/campaigns', [CampaignOrderAdminController::class, 'index'])->name('campaigns.index');
-        Route::get('/campaigns/data', [CampaignOrderAdminController::class, 'data'])->name('campaigns.data');
-        Route::get('/campaigns/{order}', [CampaignOrderAdminController::class, 'show'])->whereNumber('order')->name('campaigns.show');
+        Route::get('/campaigns', [CampaignOrderAdminController::class, 'index'])->middleware('admin.role:campaigns')->name('campaigns.index');
+        Route::get('/campaigns/data', [CampaignOrderAdminController::class, 'data'])->middleware('admin.role:campaigns')->name('campaigns.data');
+        Route::get('/campaigns/{order}', [CampaignOrderAdminController::class, 'show'])->whereNumber('order')->middleware('admin.role:campaigns')->name('campaigns.show');
         Route::post('/campaigns/{order}/decide', [CampaignOrderAdminController::class, 'decide'])
-            ->whereNumber('order')->middleware('throttle:30,1')->name('campaigns.decide');
+            ->whereNumber('order')->middleware('throttle:30,1')->middleware('admin.role:campaigns')->name('campaigns.decide');
         Route::get('/modules/campaign-orders', fn () => redirect()->route('admin.campaigns.index'))->name('modules.campaign-orders');
 
         // Standalone deposit-method + withdrawal-method pages (replace the
         // generic /admin/modules/{payment-options,withdrawal-options} CRUD).
-        Route::get('/payment-options', [PaymentOptionAdminController::class, 'index'])->name('payment-options.index');
-        Route::get('/payment-options/data', [PaymentOptionAdminController::class, 'data'])->name('payment-options.data');
-        Route::get('/payment-options/{option}', [PaymentOptionAdminController::class, 'show'])->whereNumber('option')->name('payment-options.show');
-        Route::post('/payment-options', [PaymentOptionAdminController::class, 'store'])->middleware('throttle:30,1')->name('payment-options.store');
-        Route::patch('/payment-options/{option}', [PaymentOptionAdminController::class, 'update'])->whereNumber('option')->name('payment-options.update');
-        Route::post('/payment-options/{option}/toggle', [PaymentOptionAdminController::class, 'toggle'])->whereNumber('option')->name('payment-options.toggle');
-        Route::delete('/payment-options/{option}', [PaymentOptionAdminController::class, 'destroy'])->whereNumber('option')->name('payment-options.destroy');
+        Route::get('/payment-options', [PaymentOptionAdminController::class, 'index'])->middleware('admin.role:payment-options')->name('payment-options.index');
+        Route::get('/payment-options/data', [PaymentOptionAdminController::class, 'data'])->middleware('admin.role:payment-options')->name('payment-options.data');
+        Route::get('/payment-options/{option}', [PaymentOptionAdminController::class, 'show'])->whereNumber('option')->middleware('admin.role:payment-options')->name('payment-options.show');
+        Route::post('/payment-options', [PaymentOptionAdminController::class, 'store'])->middleware('throttle:30,1')->middleware('admin.role:payment-options')->name('payment-options.store');
+        Route::patch('/payment-options/{option}', [PaymentOptionAdminController::class, 'update'])->whereNumber('option')->middleware('admin.role:payment-options')->name('payment-options.update');
+        Route::post('/payment-options/{option}/toggle', [PaymentOptionAdminController::class, 'toggle'])->whereNumber('option')->middleware('admin.role:payment-options')->name('payment-options.toggle');
+        Route::delete('/payment-options/{option}', [PaymentOptionAdminController::class, 'destroy'])->whereNumber('option')->middleware('admin.role:payment-options')->name('payment-options.destroy');
 
-        Route::get('/withdrawal-options', [WithdrawalOptionAdminController::class, 'index'])->name('withdrawal-options.index');
-        Route::get('/withdrawal-options/data', [WithdrawalOptionAdminController::class, 'data'])->name('withdrawal-options.data');
-        Route::get('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'show'])->whereNumber('option')->name('withdrawal-options.show');
-        Route::post('/withdrawal-options', [WithdrawalOptionAdminController::class, 'store'])->middleware('throttle:30,1')->name('withdrawal-options.store');
-        Route::patch('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'update'])->whereNumber('option')->name('withdrawal-options.update');
-        Route::post('/withdrawal-options/{option}/toggle', [WithdrawalOptionAdminController::class, 'toggle'])->whereNumber('option')->name('withdrawal-options.toggle');
-        Route::delete('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'destroy'])->whereNumber('option')->name('withdrawal-options.destroy');
+        Route::get('/withdrawal-options', [WithdrawalOptionAdminController::class, 'index'])->middleware('admin.role:withdrawal-options')->name('withdrawal-options.index');
+        Route::get('/withdrawal-options/data', [WithdrawalOptionAdminController::class, 'data'])->middleware('admin.role:withdrawal-options')->name('withdrawal-options.data');
+        Route::get('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'show'])->whereNumber('option')->middleware('admin.role:withdrawal-options')->name('withdrawal-options.show');
+        Route::post('/withdrawal-options', [WithdrawalOptionAdminController::class, 'store'])->middleware('throttle:30,1')->middleware('admin.role:withdrawal-options')->name('withdrawal-options.store');
+        Route::patch('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'update'])->whereNumber('option')->middleware('admin.role:withdrawal-options')->name('withdrawal-options.update');
+        Route::post('/withdrawal-options/{option}/toggle', [WithdrawalOptionAdminController::class, 'toggle'])->whereNumber('option')->middleware('admin.role:withdrawal-options')->name('withdrawal-options.toggle');
+        Route::delete('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'destroy'])->whereNumber('option')->middleware('admin.role:withdrawal-options')->name('withdrawal-options.destroy');
 
         Route::get('/modules/payment-options', fn () => redirect()->route('admin.payment-options.index'))->name('modules.payment-options');
         Route::get('/modules/payment-options/create', fn () => redirect()->route('admin.payment-options.index'))->name('modules.payment-options.create');
@@ -198,21 +198,23 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
 
         // Standalone social-platform + administrator-account pages (replace the
         // generic /admin/modules/{social-handles,admins} CRUD).
-        Route::get('/social-platforms', [SocialPlatformAdminController::class, 'index'])->name('social-platforms.index');
-        Route::get('/social-platforms/data', [SocialPlatformAdminController::class, 'data'])->name('social-platforms.data');
-        Route::get('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'show'])->whereNumber('platform')->name('social-platforms.show');
-        Route::post('/social-platforms', [SocialPlatformAdminController::class, 'store'])->middleware('throttle:30,1')->name('social-platforms.store');
-        Route::patch('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'update'])->whereNumber('platform')->name('social-platforms.update');
-        Route::post('/social-platforms/{platform}/toggle', [SocialPlatformAdminController::class, 'toggle'])->whereNumber('platform')->name('social-platforms.toggle');
-        Route::delete('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'destroy'])->whereNumber('platform')->name('social-platforms.destroy');
+        Route::get('/social-platforms', [SocialPlatformAdminController::class, 'index'])->middleware('admin.role:social-platforms')->name('social-platforms.index');
+        Route::get('/social-platforms/data', [SocialPlatformAdminController::class, 'data'])->middleware('admin.role:social-platforms')->name('social-platforms.data');
+        Route::get('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'show'])->whereNumber('platform')->middleware('admin.role:social-platforms')->name('social-platforms.show');
+        Route::post('/social-platforms', [SocialPlatformAdminController::class, 'store'])->middleware('throttle:30,1')->middleware('admin.role:social-platforms')->name('social-platforms.store');
+        Route::patch('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'update'])->whereNumber('platform')->middleware('admin.role:social-platforms')->name('social-platforms.update');
+        Route::post('/social-platforms/{platform}/toggle', [SocialPlatformAdminController::class, 'toggle'])->whereNumber('platform')->middleware('admin.role:social-platforms')->name('social-platforms.toggle');
+        Route::delete('/social-platforms/{platform}', [SocialPlatformAdminController::class, 'destroy'])->whereNumber('platform')->middleware('admin.role:social-platforms')->name('social-platforms.destroy');
 
-        Route::get('/admins', [AdminAccountAdminController::class, 'index'])->name('admins.index');
-        Route::get('/admins/data', [AdminAccountAdminController::class, 'data'])->name('admins.data');
-        Route::get('/admins/{account}', [AdminAccountAdminController::class, 'show'])->whereNumber('account')->name('admins.show');
-        Route::post('/admins', [AdminAccountAdminController::class, 'store'])->middleware('throttle:20,1')->name('admins.store');
-        Route::patch('/admins/{account}', [AdminAccountAdminController::class, 'update'])->whereNumber('account')->name('admins.update');
-        Route::post('/admins/{account}/toggle', [AdminAccountAdminController::class, 'toggle'])->whereNumber('account')->middleware('throttle:20,1')->name('admins.toggle');
-        Route::delete('/admins/{account}', [AdminAccountAdminController::class, 'destroy'])->whereNumber('account')->name('admins.destroy');
+        Route::get('/admins', [AdminAccountAdminController::class, 'index'])->middleware('admin.role:admins')->name('admins.index');
+        Route::get('/admins/data', [AdminAccountAdminController::class, 'data'])->middleware('admin.role:admins')->name('admins.data');
+        Route::get('/admins/{account}', [AdminAccountAdminController::class, 'show'])->whereNumber('account')->middleware('admin.role:admins')->name('admins.show');
+        Route::post('/admins', [AdminAccountAdminController::class, 'store'])->middleware('throttle:20,1')->middleware('admin.role:admins')->name('admins.store');
+        Route::patch('/admins/{account}', [AdminAccountAdminController::class, 'update'])->whereNumber('account')->middleware('admin.role:admins')->name('admins.update');
+        // Role-only update, used by the selector on each card.
+        Route::patch('/admins/{account}/role', [AdminAccountAdminController::class, 'role'])->whereNumber('account')->middleware('admin.role:admins.roles')->name('admins.role');
+        Route::post('/admins/{account}/toggle', [AdminAccountAdminController::class, 'toggle'])->whereNumber('account')->middleware('throttle:20,1')->middleware('admin.role:admins')->name('admins.toggle');
+        Route::delete('/admins/{account}', [AdminAccountAdminController::class, 'destroy'])->whereNumber('account')->middleware('admin.role:admins')->name('admins.destroy');
 
         Route::get('/modules/social-handles', fn () => redirect()->route('admin.social-platforms.index'))->name('modules.social-handles');
         Route::get('/modules/social-handles/create', fn () => redirect()->route('admin.social-platforms.index'))->name('modules.social-handles.create');
@@ -227,18 +229,18 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         // Standalone review-campaign workspace (replaces the generic
         // /admin/modules/review-campaigns CRUD). Create and edit are real pages;
         // the campaign report and each review report open as AJAX dialogs.
-        Route::get('/review-campaigns', [ReviewCampaignAdminController::class, 'index'])->name('review-campaigns.index');
-        Route::get('/review-campaigns/data', [ReviewCampaignAdminController::class, 'data'])->name('review-campaigns.data');
-        Route::get('/review-campaigns/create', [ReviewCampaignAdminController::class, 'create'])->name('review-campaigns.create');
-        Route::post('/review-campaigns', [ReviewCampaignAdminController::class, 'store'])->middleware('throttle:30,1')->name('review-campaigns.store');
-        Route::get('/review-campaigns/lookups/apps', [ReviewCampaignAdminController::class, 'lookupApps'])->middleware('throttle:120,1')->name('review-campaigns.lookup.apps');
-        Route::get('/review-campaigns/lookups/owners', [ReviewCampaignAdminController::class, 'lookupOwners'])->middleware('throttle:120,1')->name('review-campaigns.lookup.owners');
-        Route::get('/review-campaigns/{campaign}/edit', [ReviewCampaignAdminController::class, 'edit'])->whereNumber('campaign')->name('review-campaigns.edit');
-        Route::patch('/review-campaigns/{campaign}', [ReviewCampaignAdminController::class, 'update'])->whereNumber('campaign')->middleware('throttle:30,1')->name('review-campaigns.update');
-        Route::post('/review-campaigns/{campaign}/toggle', [ReviewCampaignAdminController::class, 'toggle'])->whereNumber('campaign')->middleware('throttle:30,1')->name('review-campaigns.toggle');
-        Route::get('/review-campaigns/{campaign}/report', [ReviewCampaignAdminController::class, 'report'])->whereNumber('campaign')->name('review-campaigns.report');
+        Route::get('/review-campaigns', [ReviewCampaignAdminController::class, 'index'])->middleware('admin.role:review-campaigns')->name('review-campaigns.index');
+        Route::get('/review-campaigns/data', [ReviewCampaignAdminController::class, 'data'])->middleware('admin.role:review-campaigns')->name('review-campaigns.data');
+        Route::get('/review-campaigns/create', [ReviewCampaignAdminController::class, 'create'])->middleware('admin.role:review-campaigns')->name('review-campaigns.create');
+        Route::post('/review-campaigns', [ReviewCampaignAdminController::class, 'store'])->middleware('throttle:30,1')->middleware('admin.role:review-campaigns')->name('review-campaigns.store');
+        Route::get('/review-campaigns/lookups/apps', [ReviewCampaignAdminController::class, 'lookupApps'])->middleware('throttle:120,1')->middleware('admin.role:review-campaigns')->name('review-campaigns.lookup.apps');
+        Route::get('/review-campaigns/lookups/owners', [ReviewCampaignAdminController::class, 'lookupOwners'])->middleware('throttle:120,1')->middleware('admin.role:review-campaigns')->name('review-campaigns.lookup.owners');
+        Route::get('/review-campaigns/{campaign}/edit', [ReviewCampaignAdminController::class, 'edit'])->whereNumber('campaign')->middleware('admin.role:review-campaigns')->name('review-campaigns.edit');
+        Route::patch('/review-campaigns/{campaign}', [ReviewCampaignAdminController::class, 'update'])->whereNumber('campaign')->middleware('throttle:30,1')->middleware('admin.role:review-campaigns')->name('review-campaigns.update');
+        Route::post('/review-campaigns/{campaign}/toggle', [ReviewCampaignAdminController::class, 'toggle'])->whereNumber('campaign')->middleware('throttle:30,1')->middleware('admin.role:review-campaigns')->name('review-campaigns.toggle');
+        Route::get('/review-campaigns/{campaign}/report', [ReviewCampaignAdminController::class, 'report'])->whereNumber('campaign')->middleware('admin.role:review-campaigns')->name('review-campaigns.report');
         Route::get('/review-campaigns/{campaign}/reviews/{submission}', [ReviewCampaignAdminController::class, 'review'])
-            ->whereNumber('campaign')->whereNumber('submission')->name('review-campaigns.review');
+            ->whereNumber('campaign')->whereNumber('submission')->middleware('admin.role:review-campaigns')->name('review-campaigns.review');
 
         Route::get('/modules/review-campaigns', fn () => redirect()->route('admin.review-campaigns.index'))->name('modules.review-campaigns');
         Route::get('/modules/review-campaigns/create', fn () => redirect()->route('admin.review-campaigns.create'))->name('modules.review-campaigns.create');
@@ -248,17 +250,17 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.
         Route::get('/console/{resource}', [ModuleConsoleController::class, 'index'])
-            ->whereIn('resource', $consoleResources)->name('console.index');
+            ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.index');
         Route::get('/console/{resource}/data', [ModuleConsoleController::class, 'data'])
-            ->whereIn('resource', $consoleResources)->name('console.data');
+            ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.data');
         Route::post('/console/{resource}', [ModuleConsoleController::class, 'store'])
-            ->whereIn('resource', $consoleResources)->name('console.store');
+            ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.store');
         Route::patch('/console/{resource}/{record}', [ModuleConsoleController::class, 'update'])->whereNumber('record')
-            ->whereIn('resource', $consoleResources)->name('console.update');
+            ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.update');
         Route::post('/console/{resource}/{record}/toggle', [ModuleConsoleController::class, 'toggle'])->whereNumber('record')
-            ->whereIn('resource', $consoleResources)->name('console.toggle');
+            ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.toggle');
         Route::delete('/console/{resource}/{record}', [ModuleConsoleController::class, 'destroy'])->whereNumber('record')
-            ->whereIn('resource', $consoleResources)->name('console.destroy');
+            ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.destroy');
 
         // The old generic module URLs keep working by forwarding to the consoles.
         Route::get('/modules/{resource}', fn (string $resource) => redirect()->route('admin.console.index', $resource))

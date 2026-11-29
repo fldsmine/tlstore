@@ -23,10 +23,13 @@ final class AdminAuthController
 
         $admin->forceFill(['last_login_at' => now()])->save();
 
+        $expiresAt = now()->addDays(max(1, (int) config('admin.api_token_days', 30)));
+
         return response()->json([
             'data' => ['id' => $admin->id, 'full_name' => $admin->full_name, 'email' => $admin->email, 'role' => $admin->role],
-            'token' => $admin->createToken('admin-api')->plainTextToken,
+            'token' => $admin->createToken('admin-api', ['*'], $expiresAt)->plainTextToken,
             'token_type' => 'Bearer',
+            'expires_at' => $expiresAt->toISOString(),
         ]);
     }
 

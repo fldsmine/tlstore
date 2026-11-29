@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\TelegramMessage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -27,9 +28,7 @@ use Illuminate\View\View;
  */
 final class TelegramAdminController
 {
-    private const MANAGE_ROLES = ['super_admin', 'admin'];
-
-    public function __construct(
+        public function __construct(
         private readonly TelegramSettings $settings,
         private readonly TelegramDispatcher $dispatcher,
         private readonly TelegramClient $client,
@@ -247,7 +246,7 @@ final class TelegramAdminController
 
     private function authorizeAccess(): void
     {
-        abort_unless(in_array(Auth::guard('admin')->user()?->role, self::MANAGE_ROLES, true), 403);
+        abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, 'telegram'), 403);
     }
 
     /** @return array<string, mixed> */

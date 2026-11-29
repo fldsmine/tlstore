@@ -2,6 +2,8 @@
 
 namespace App\Features\Admin\Http\Controllers\Web;
 
+use App\Enums\AdminRole;
+use App\Features\Admin\Support\AdminPermissions;
 use App\Models\Admin;
 use App\Models\AuditLog;
 use Illuminate\Http\JsonResponse;
@@ -22,15 +24,8 @@ use Illuminate\View\View;
  */
 final class AdminAccountAdminController
 {
-    private const ROLES = ['super_admin'];
-
-    public const ACCOUNT_ROLES = [
-        'super_admin' => 'Super administrator',
-        'admin' => 'Administrator',
-        'content_admin' => 'Content administrator',
-        'moderator' => 'Moderator',
-        'finance' => 'Finance',
-    ];
+    /** The area that guards this page (config/admin_permissions.php). */
+    private const AREA = 'admins';
 
     private const STATUSES = ['active', 'inactive'];
 
@@ -41,8 +36,11 @@ final class AdminAccountAdminController
         return view('admin.admin-accounts.index', [
             'title' => 'Admin accounts',
             'admin' => Auth::guard('admin')->user(),
-            'roles' => self::ACCOUNT_ROLES,
+            'roles' => AdminRole::labels(),
             'statuses' => ['active' => 'Active', 'inactive' => 'Inactive'],
+            'matrix' => AdminPermissions::matrix(),
+            'roleSummaries' => $this->roleSummaries(),
+            'moduleAccess' => $this->moduleAccess(),
         ]);
     }
 
@@ -94,7 +92,7 @@ final class AdminAccountAdminController
                 'inactive' => Admin::query()->where('status', 'inactive')->count(),
             ],
             'filters' => $filters,
-            'roles' => self::ACCOUNT_ROLES,
+            'roles' => AdminRole::labels(),
             'me' => $me,
         ]);
     }
@@ -116,7 +114,7 @@ final class AdminAccountAdminController
             'full_name' => ['required', 'string', 'max:180'],
             'email' => ['required', 'email:rfc', 'max:191', 'unique:admins,email'],
             'password' => ['required', 'string', 'min:14', 'max:255'],
-            'role' => ['required', 'string', 'in:'.implode(',', array_keys(self::ACCOUNT_ROLES))],
+            'role' => ['required', 'string', 'in:'.implode(',', AdminRole::values())],
             'status' => ['required', 'string', 'in:'.implode(',', self::STATUSES)],
         ]);
 
@@ -153,7 +151,7 @@ final class AdminAccountAdminController
             'full_name' => ['required', 'string', 'max:180'],
             'email' => ['required', 'email:rfc', 'max:191', 'unique:admins,email,'.$record->id],
             'password' => ['nullable', 'string', 'min:14', 'max:255'],
-            'role' => ['required', 'string', 'in:'.implode(',', array_keys(self::ACCOUNT_ROLES))],
+            'role' => ['required', 'string', 'in:'.implode(',', AdminRole::values())],
             'status' => ['required', 'string', 'in:'.implode(',', self::STATUSES)],
         ]);
 
@@ -171,9 +169,10 @@ final class AdminAccountAdminController
 
         DB::transaction(function () use ($record, $data, $passwordChanged): void {
             $before = $record->only(['full_name', 'email', 'role', 'status']);
+            $roleChanged = (string) $before['role'] !== (string) $data['role'];
             $record->fill($data)->save();
 
-            if ($passwordChanged || $record->status !== 'active') {
+            if ($passwordChanged || $roleChanged || $record->status !== 'active') {
                 $record->tokens()->delete();
             }
 
@@ -185,6 +184,56 @@ final class AdminAccountAdminController
 
         return response()->json([
             'message' => $record->full_name.' updated.',
+            'record' => $this->record($record->refresh()),
+            'stats' => $this->stats(),
+        ]);
+    }
+
+    /**
+     * Change one account's role from the grid. The whole page is super-admin
+     * only; this endpoint also answers 403 for anyone else so the guard does not
+     * depend on the page that rendered the control.
+     */
+    public function role(Request $request, int $account): JsonResponse
+    {
+        $this->authorizeAccess();
+        abort_unless(AdminPermissions::allows((string) (Auth::guard('admin')->user()?->role ?? ''), 'admins.roles'), 403);
+
+        $record = Admin::query()->findOrFail($account);
+        $me = (int) (Auth::guard('admin')->id() ?? 0);
+
+        $data = $request->validate([
+            'role' => ['required', 'string', 'in:'.implode(',', AdminRole::values())],
+        ]);
+
+        $before = (string) $record->role;
+        $role = (string) $data['role'];
+
+        if ($before === $role) {
+            return response()->json([
+                'message' => $record->full_name.' is already a '.AdminRole::labelFor($role).'.',
+                'record' => $this->record($record),
+                'stats' => $this->stats(),
+            ]);
+        }
+
+        if ($guard = $this->guardLockout($record, $me, $role, (string) $record->status, 'role')) {
+            return response()->json(['message' => $guard], 422);
+        }
+
+        DB::transaction(function () use ($record, $role, $before): void {
+            $record->role = $role;
+            $record->save();
+            $revoked = $record->tokens()->delete();
+
+            $this->audit('admin_account.role_changed', (int) $record->id, ['role' => $before], [
+                'role' => $role,
+                'tokens_revoked' => $revoked,
+            ]);
+        });
+
+        return response()->json([
+            'message' => $record->full_name.' is now a '.AdminRole::labelFor($role).'; their API tokens were revoked.',
             'record' => $this->record($record->refresh()),
             'stats' => $this->stats(),
         ]);
@@ -294,7 +343,7 @@ final class AdminAccountAdminController
             'email' => (string) $admin->email,
             'initials' => $this->initials((string) $admin->full_name),
             'role' => $role,
-            'role_label' => self::ACCOUNT_ROLES[$role] ?? ucfirst(str_replace('_', ' ', $role)),
+            'role_label' => AdminRole::labelFor($role),
             'role_tone' => $role === 'super_admin' ? 'gold' : ($role === 'admin' ? 'green' : 'muted'),
             'status' => $status,
             'status_label' => ucfirst($status),
@@ -315,7 +364,7 @@ final class AdminAccountAdminController
     private function record(Admin $admin): array
     {
         return array_merge($this->row($admin, (int) (Auth::guard('admin')->id() ?? 0)), [
-            'roles' => self::ACCOUNT_ROLES,
+            'roles' => AdminRole::labels(),
             'statuses' => ['active' => 'Active', 'inactive' => 'Inactive'],
         ]);
     }
@@ -387,7 +436,7 @@ final class AdminAccountAdminController
         if (! in_array($filters['status'], ['all', 'active', 'inactive'], true)) {
             $filters['status'] = 'all';
         }
-        if ($filters['role'] !== '' && ! array_key_exists($filters['role'], self::ACCOUNT_ROLES)) {
+        if ($filters['role'] !== '' && ! AdminRole::isKnown($filters['role'])) {
             $filters['role'] = '';
         }
         if (! in_array($filters['sort'], ['newest', 'name', 'login'], true)) {
@@ -395,6 +444,51 @@ final class AdminAccountAdminController
         }
 
         return $filters;
+    }
+
+    /**
+     * Everything the "Roles & permissions" panel needs about the roles.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function roleSummaries(): array
+    {
+        $counts = Admin::query()
+            ->selectRaw('role, COUNT(*) as aggregate')
+            ->groupBy('role')
+            ->pluck('aggregate', 'role');
+
+        $summaries = [];
+        foreach (AdminRole::cases() as $role) {
+            $summaries[] = [
+                'value' => $role->value,
+                'label' => $role->label(),
+                'summary' => $role->summary(),
+                'count' => (int) ($counts[$role->value] ?? 0),
+            ];
+        }
+
+        return $summaries;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function moduleAccess(): array
+    {
+        $modules = [];
+
+        foreach (AdminPermissions::moduleMap() as $module => $area) {
+            $definition = config('admin.modules.'.$module);
+            $modules[] = [
+                'key' => (string) $module,
+                'label' => is_array($definition) ? (string) ($definition['label'] ?? $module) : ucfirst(str_replace('-', ' ', (string) $module)),
+                'area' => (string) $area,
+                'roles' => AdminPermissions::areaRoles((string) $area),
+            ];
+        }
+
+        return $modules;
     }
 
     private function audit(string $action, int $id, ?array $before, array $after): void
@@ -415,7 +509,6 @@ final class AdminAccountAdminController
 
     private function authorizeAccess(): void
     {
-        $role = (string) (Auth::guard('admin')->user()?->role ?? '');
-        abort_unless(in_array($role, self::ROLES, true), 403);
+        abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, self::AREA), 403);
     }
 }

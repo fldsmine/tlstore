@@ -5,7 +5,7 @@
 @endphp
 @php
     $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
-    $canAdjust = in_array($adminRole, ['super_admin', 'admin', 'finance'], true);
+    $canAdjust = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.wallet');
 @endphp
 @include('admin.users._header', ['tab' => 'wallet'])
 

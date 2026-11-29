@@ -5,6 +5,7 @@ namespace App\Features\Admin\Http\Controllers\Api\V1;
 use App\Application\Payments\GatewayBalances;
 use App\Application\Payments\RevalidateGatewayPayment;
 use App\Application\Payments\SettleGatewayPaymentManually;
+use App\Features\Admin\Support\AdminPermissions;
 use App\Models\Admin;
 use App\Models\PaymentIntent;
 use App\Models\Transaction;
@@ -20,8 +21,6 @@ use Throwable;
  */
 final class AdminGatewayPaymentController
 {
-    private const ROLES = ['super_admin', 'admin', 'finance'];
-
     public function index(Request $request): JsonResponse
     {
         $this->authorize($request);
@@ -126,7 +125,7 @@ final class AdminGatewayPaymentController
 
     public function balances(Request $request, GatewayBalances $balances): JsonResponse
     {
-        abort_unless($this->role($request) === 'super_admin', 403, 'Only a super admin can view live gateway balances.');
+        abort_unless(AdminPermissions::allows($this->role($request), 'gateway-balances'), 403, 'Only a super admin can view live gateway balances.');
 
         return response()->json($balances->fetch());
     }
@@ -153,7 +152,7 @@ final class AdminGatewayPaymentController
 
     private function authorize(Request $request): void
     {
-        abort_unless(in_array($this->role($request), self::ROLES, true), 403, 'A finance administrator account is required.');
+        abort_unless(AdminPermissions::allows($this->role($request), 'gateway-payments'), 403, 'A finance administrator account is required.');
     }
 
     private function errorResponse(Throwable $exception): JsonResponse

@@ -42,9 +42,6 @@ final class ModuleConsoles
         'review-templates', 'review-questions', 'app-versions', 'rank-levels',
     ];
 
-    /** Roles that may open any of these consoles. */
-    public const ROLES = ['super_admin', 'admin', 'content_admin'];
-
     public static function has(string $resource): bool
     {
         return in_array($resource, self::RESOURCES, true);
@@ -792,7 +789,7 @@ final class ModuleConsoles
             'subtitle' => 'Referral qualification thresholds and the monthly reward each ranking level pays out.',
             'icon' => '★',
             'model' => UserRankLevel::class,
-            'roles' => ['super_admin', 'admin'],
+            'area' => 'content.rank-levels',
             'deletable' => false,
             'creatable' => true,
             'search' => ['name'],

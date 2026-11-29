@@ -7,6 +7,7 @@ use App\Application\Settings\EnvironmentSettingsManager;
 use App\Application\Settings\EnvironmentSettingsSchema;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,7 @@ final class EnvironmentSettingsController
 
     private function authorizeAccess(): void
     {
-        abort_unless(Auth::guard('admin')->user()?->role === 'super_admin', 403);
+        abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, 'settings.api-keys'), 403);
     }
 
     /**

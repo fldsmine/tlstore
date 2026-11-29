@@ -11,6 +11,7 @@ use App\Models\WithdrawalRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -29,7 +30,7 @@ use Illuminate\View\View;
 final class WithdrawalAdminController
 {
     /** Finance staff settle payouts; moderators and content admins never did. */
-    private const ROLES = ['super_admin', 'admin', 'finance'];
+    private const AREA = 'withdrawals';
 
     private const PER_PAGE = [25, 50, 100];
 
@@ -573,7 +574,7 @@ final class WithdrawalAdminController
 
     private function authorizeAccess(): void
     {
-        $role = (string) (Auth::guard('admin')->user()?->role ?? '');
-        abort_unless(in_array($role, self::ROLES, true), 403);
+        $role = Auth::guard('admin')->user()?->role;
+        abort_unless(AdminPermissions::allows($role, self::AREA), 403);
     }
 }

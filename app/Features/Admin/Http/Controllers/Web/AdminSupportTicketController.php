@@ -8,6 +8,7 @@ use App\Models\Notification;
 use App\Models\SupportTicket;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -115,7 +116,7 @@ final class AdminSupportTicketController
 
     private function authorizeSupportAccess(): void
     {
-        abort_unless(in_array(Auth::guard('admin')->user()?->role, ['super_admin', 'admin', 'moderator'], true), 403);
+        abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, 'support'), 403);
     }
 
     private function audit(string $action, SupportTicket $ticket, array $before, array $after): void

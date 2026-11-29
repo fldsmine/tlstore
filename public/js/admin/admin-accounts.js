@@ -145,6 +145,17 @@
             ? '<div class="opt-desc" style="overflow-wrap:anywhere">' + esc(row.email) + '</div>'
             : '';
 
+        var rolePicker = '<div class="opt-role-pick">'
+            + '<select data-opt-role-select aria-label="Role for ' + esc(row.name) + '"'
+            + (row.is_self ? ' disabled title="You cannot change your own role"' : '')
+            + '>' + Object.keys(cfg.roles).map(function (key) {
+                return '<option value="' + esc(key) + '"' + (key === row.role ? ' selected' : '') + '>'
+                    + esc(cfg.roles[key]) + '</option>';
+            }).join('') + '</select>'
+            + '<button type="button" class="button secondary small" data-opt-role-apply'
+            + (row.is_self ? ' disabled' : '') + '>Apply</button>'
+            + '</div>';
+
         var actions = '<button type="button" class="button secondary small" data-opt-edit>Edit</button>';
         if (row.can_delete) {
             actions += '<button type="button" class="button secondary small" data-opt-toggle>'
@@ -161,6 +172,7 @@
             + '</div>'
             + email
             + facts
+            + rolePicker
             + '<div class="opt-card-foot"><span class="opt-foot-note"></span>'
             + '<div class="opt-card-actions">' + actions + '</div></div>'
             + '</article>';
@@ -450,6 +462,52 @@
             });
     });
 
+    $cards.on('click', '[data-opt-role-apply]', function () {
+        var $button = $(this);
+        var $card = $button.closest('.opt-card');
+        var id = $card.data('id');
+        var row = rowsById[id];
+        var role = String($card.find('[data-opt-role-select]').val() || '');
+
+        if (!row || !role) {
+            return;
+        }
+        if (role === row.role) {
+            toast('That role is already applied.');
+            return;
+        }
+
+        $button.prop('disabled', true);
+
+        ajax({ url: cfg.endpoints.role.replace('__id__', id), method: 'PATCH', data: { role: role } })
+            .done(function (response) {
+                toast(response.message || 'Role updated.');
+                if (response.stats) {
+                    renderStats(response.stats);
+                }
+                load();
+            })
+            .fail(function (xhr) {
+                toast(firstError(xhr) || 'Could not change that role.', true);
+                $button.prop('disabled', false);
+            });
+    });
+
+    $('#optRolesToggle').on('click', function () {
+        var open = $('#optRolesPanel').prop('hidden');
+        $('#optRolesPanel').prop('hidden', !open);
+        $(this).attr('aria-expanded', open ? 'true' : 'false');
+        var panel = $('#optRolesPanel')[0];
+        if (open && panel && typeof panel.scrollIntoView === 'function') {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
+
+    $('[data-opt-roles-close]').on('click', function () {
+        $('#optRolesPanel').prop('hidden', true);
+        $('#optRolesToggle').attr('aria-expanded', 'false');
+    });
+
     $cards.on('click', '[data-opt-toggle]', function () {
         toggle($(this).closest('.opt-card').data('id'));
     });
@@ -487,12 +545,19 @@
             deleteTarget = null;
         } else if (!$drawer.prop('hidden')) {
             closeEditor();
+        } else if (!$('#optRolesPanel').prop('hidden')) {
+            $('#optRolesPanel').prop('hidden', true);
+            $('#optRolesToggle').attr('aria-expanded', 'false');
         }
     });
 
     // ----------------------------------------------------------------- start
 
     load();
+
+    if (new URLSearchParams(window.location.search).get('view') === 'roles') {
+        $('#optRolesToggle').trigger('click');
+    }
 
     if (cfg.editId) {
         ajax({ url: cfg.endpoints.show.replace('__id__', cfg.editId) })
