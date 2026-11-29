@@ -1,102 +1,100 @@
 @extends('admin.layout')
 @section('content')
-@php
-    $adminRole = (string) (auth('admin')->user()?->role ?? '');
-@endphp
-@php
-    $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
-    $filterUrl = fn (array $overrides) => route('admin.users.index', array_filter(array_merge($filters, $overrides), fn ($value) => $value !== '' && $value !== null));
-@endphp
+<style>
+    .usr-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+    .usr-stat{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;display:flex;gap:13px;align-items:center}
+    .usr-stat-icon{width:42px;height:42px;border-radius:14px;background:#e7f3eb;color:var(--green);display:grid;place-items:center;font-size:19px;flex:none}
+    .usr-stat-label{font-size:11px;color:var(--muted);font-weight:700}
+    .usr-stat-value{font-size:24px;font-weight:900;line-height:1.1;margin-top:2px}
+    .usr-stat-hint{font-size:10px;color:var(--muted);margin-top:3px}
+    .usr-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .usr-toolbar .search{flex:1;min-width:240px;max-width:none}
+    .usr-toolbar .select{width:auto;min-width:150px}
+    .usr-chips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
+    .usr-chip{border:1px solid var(--line);background:#fff;color:#58675f;border-radius:100px;padding:7px 11px;font-size:11px;font-weight:800;cursor:pointer;display:inline-flex;gap:7px;align-items:center;transition:.15s}
+    .usr-chip:hover{border-color:#87bea1;color:var(--green)}
+    .usr-chip.is-active{background:#e6f5ec;border-color:#b7e2c9;color:#08734f}
+    .usr-chip-count{background:#eff3f0;border-radius:100px;padding:1px 7px;font-size:10px;font-weight:800;color:#58675f}
+    .usr-chip.is-active .usr-chip-count{background:#fff;color:#08734f}
+    .usr-row{cursor:default}
+    .usr-who{display:flex;gap:10px;align-items:center;min-width:0}
+    .usr-avatar{width:36px;height:36px;border-radius:12px;background:#e7f3eb;color:var(--green);display:grid;place-items:center;font-weight:900;font-size:12px;flex:none;overflow:hidden}
+    .usr-avatar img{width:100%;height:100%;object-fit:cover}
+    .usr-who strong{display:block;font-size:12px}
+    .usr-who .muted{font-size:11px}
+    .usr-wallet{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+    .usr-tone-red{color:var(--red)}
+    .usr-empty{padding:34px 18px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12px}
+    .usr-skeleton{height:52px;border-radius:10px;background:linear-gradient(90deg,#f2f6f3 0%,#e8efea 50%,#f2f6f3 100%);background-size:200% 100%;animation:usrShimmer 1.1s linear infinite;margin:6px 0}
+    @keyframes usrShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+    .usr-pager{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .usr-pager button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:9px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer}
+    .usr-pager button[disabled]{opacity:.45;cursor:not-allowed}
+    .usr-pager button.is-current{background:#08734f;border-color:#08734f;color:#fff}
+    .usr-toast{position:fixed;right:20px;bottom:20px;z-index:60;max-width:min(420px,92vw);background:#0f3a2a;color:#eafaef;padding:13px 15px;border-radius:13px;box-shadow:0 18px 40px rgba(9,32,23,.3);font-size:12px;font-weight:700;display:flex;gap:10px;align-items:flex-start}
+    .usr-toast.is-error{background:#5d1a14;color:#ffeceb}
+    .usr-toast button{background:none;border:0;color:inherit;font-size:15px;line-height:1;cursor:pointer;opacity:.7;padding:0}
+    .usr-refresh{display:inline-flex;gap:6px;align-items:center}
+    .usr-refresh.is-busy{opacity:.6;pointer-events:none}
+    @media(max-width:1100px){.usr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:760px){.usr-stats{grid-template-columns:1fr}.usr-toolbar .select{width:100%}}
+</style>
+
 <div class="eyebrow">Administration</div>
 <div class="section-head">
     <div>
         <h2 class="page-title">Users</h2>
         <p class="page-subtitle">Search every account, then open a user workspace to manage their profile, wallet, tasks, withdrawals, referrals, notifications and security.</p>
     </div>
-    <span class="badge">{{ number_format($users->total()) }} matching {{ $users->total() === 1 ? 'account' : 'accounts' }}</span>
+    <div class="row-actions">
+        <span class="badge" id="usrCount">Loading accounts…</span>
+        <button type="button" class="button secondary usr-refresh" id="usrRefresh">↻ Refresh</button>
+    </div>
 </div>
 
-<div class="grid metric-grid">
-    <div class="card metric-card"><span class="metric-icon">♙</span><div><div class="metric-label">All accounts</div><div class="metric-value">{{ number_format($stats['total']) }}</div></div></div>
-    <div class="card metric-card"><span class="metric-icon">✓</span><div><div class="metric-label">Active</div><div class="metric-value">{{ number_format($stats['active']) }}</div></div></div>
-    <div class="card metric-card"><span class="metric-icon">⊘</span><div><div class="metric-label">Banned</div><div class="metric-value">{{ number_format($stats['banned']) }}</div></div></div>
-    <div class="card metric-card"><span class="metric-icon">↗</span><div><div class="metric-label">New in 7 days</div><div class="metric-value">{{ number_format($stats['new_week']) }}</div></div></div>
-</div>
-<div class="pill-list" style="margin:-4px 0 16px">
-    <span class="badge green">{{ number_format($stats['new_today']) }} joined today</span>
-    <span class="badge gold">{{ number_format($stats['subscribed']) }} with an active package</span>
-    <span class="badge red">{{ number_format($stats['deleted']) }} deleted</span>
+<div class="usr-stats" id="usrStats">
+    <div class="usr-stat"><div class="usr-skeleton" style="width:100%;margin:0"></div></div>
+    <div class="usr-stat"><div class="usr-skeleton" style="width:100%;margin:0"></div></div>
+    <div class="usr-stat"><div class="usr-skeleton" style="width:100%;margin:0"></div></div>
+    <div class="usr-stat"><div class="usr-skeleton" style="width:100%;margin:0"></div></div>
 </div>
 
 <section class="card" style="margin-bottom:18px">
-    <form method="GET" action="{{ route('admin.users.index') }}" class="form-grid">
-        <div class="field full">
-            <label for="user-search">Search</label>
-            <input class="input" id="user-search" name="q" value="{{ $filters['q'] }}" placeholder="Name, username, email, phone, referral code or user ID">
-            <span class="field-help">Wildcards are escaped. Numeric input also matches the account ID.</span>
+    <div class="usr-toolbar">
+        <div class="search">
+            <input class="input" id="usrSearch" type="search" placeholder="Name, username, email, phone, referral code or user ID" autocomplete="off" aria-label="Search accounts">
         </div>
-        <div class="field">
-            <label for="user-status">Account status</label>
-            <select class="select" id="user-status" name="status">
-                <option value="">Any status</option>
-                @foreach($statuses as $status)
-                    <option value="{{ $status->value }}" @selected($filters['status'] === $status->value)>{{ str($status->value)->replace('_', ' ')->title() }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="field">
-            <label for="user-state">Account state</label>
-            <select class="select" id="user-state" name="state">
-                @foreach(['' => 'Any state', 'active' => 'Active & not banned', 'banned' => 'Banned only', 'verified' => 'Email verified', 'unverified' => 'Email unverified', 'subscribed' => 'Has an active package', 'no_subscription' => 'No active package', 'with_balance' => 'Holds a wallet balance'] as $value => $label)
-                    <option value="{{ $value }}" @selected($filters['state'] === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="field">
-            <label for="user-country">Country</label>
-            <select class="select" id="user-country" name="country">
-                <option value="">Any country</option>
-                @foreach($countries as $country)
-                    <option value="{{ $country->code }}" @selected($filters['country'] === strtoupper((string) $country->code))>{{ $country->name }} ({{ $country->code }})</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="field">
-            <label for="user-deleted">Deleted accounts</label>
-            <select class="select" id="user-deleted" name="deleted">
-                <option value="exclude" @selected($filters['deleted'] === 'exclude')>Hide deleted</option>
-                <option value="include" @selected($filters['deleted'] === 'include')>Include deleted</option>
-                <option value="only" @selected($filters['deleted'] === 'only')>Only deleted</option>
-            </select>
-        </div>
-        <div class="field">
-            <label for="user-sort">Sort by</label>
-            <select class="select" id="user-sort" name="sort">
-                <option value="newest" @selected($filters['sort'] === 'newest')>Newest first</option>
-                <option value="oldest" @selected($filters['sort'] === 'oldest')>Oldest first</option>
-                <option value="name" @selected($filters['sort'] === 'name')>Name (A–Z)</option>
-                <option value="active" @selected($filters['sort'] === 'active')>Recently active</option>
-            </select>
-        </div>
-        <div class="field">
-            <label for="user-per-page">Rows per page</label>
-            <select class="select" id="user-per-page" name="per_page">
-                @foreach([25, 50, 100] as $size)
-                    <option value="{{ $size }}" @selected($filters['per_page'] === $size)>{{ $size }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="field full row-actions">
-            <button class="button" type="submit">Apply filters</button>
-            <a class="button secondary" href="{{ route('admin.users.index') }}">Reset</a>
-            @if($filters['state'] !== 'unverified')
-                <a class="link" href="{{ $filterUrl(['state' => 'unverified', 'deleted' => 'exclude']) }}">Unverified emails →</a>
-            @endif
-            @if($filters['state'] !== 'banned')
-                <a class="link" href="{{ $filterUrl(['state' => 'banned', 'deleted' => 'exclude']) }}">Banned accounts →</a>
-            @endif
-        </div>
-    </form>
+        <select class="select" id="usrStatus" aria-label="Account status">
+            <option value="">Any status</option>
+            @foreach($statuses as $status)
+                <option value="{{ $status->value }}">{{ str($status->value)->replace('_', ' ')->title() }}</option>
+            @endforeach
+        </select>
+        <select class="select" id="usrCountry" aria-label="Country">
+            <option value="">Any country</option>
+            @foreach($countries as $country)
+                <option value="{{ $country->code }}">{{ $country->name }} ({{ $country->code }})</option>
+            @endforeach
+        </select>
+        <select class="select" id="usrDeleted" aria-label="Deleted accounts">
+            <option value="exclude">Hide deleted</option>
+            <option value="include">Include deleted</option>
+            <option value="only">Only deleted</option>
+        </select>
+        <select class="select" id="usrSort" aria-label="Sort by">
+            @foreach($directory['sorts'] as $value => $label)
+                <option value="{{ $value }}">{{ $label }}</option>
+            @endforeach
+        </select>
+        <select class="select" id="usrPerPage" aria-label="Rows per page">
+            <option value="25">25 rows</option>
+            <option value="50">50 rows</option>
+            <option value="100">100 rows</option>
+        </select>
+        <button type="button" class="button secondary" id="usrReset">Reset</button>
+    </div>
+    <div class="usr-chips" id="usrChips" role="group" aria-label="Account state"></div>
+    <p class="field-help" style="margin:8px 0 0">Wildcards are escaped in the search. Numeric input also matches the account ID. Chip counts ignore the state filter so you can see what each chip would return.</p>
 </section>
 
 <section class="card">
@@ -106,49 +104,28 @@
     </div>
     <div class="table-wrap">
         <table>
-            <thead><tr><th>ID</th><th>Account</th><th>Country</th><th>Wallets</th><th>Status</th><th>Records</th><th>Last seen</th><th>Joined</th><th></th></tr></thead>
-            <tbody>
-            @forelse($users as $user)
-                @php
-                    $userStatus = $user->status?->value ?? (string) $user->status;
-                    $totals = [];
-                    foreach ($user->wallets as $wallet) {
-                        $totals[(string) $wallet->currency] = ($totals[(string) $wallet->currency] ?? 0) + (int) $wallet->balance_minor;
-                    }
-                @endphp
-                <tr>
-                    <td class="mono">{{ $user->id }}</td>
-                    <td>
-                        <strong>{{ $user->full_name ?: $user->username }}</strong>
-                        <div class="muted">@if($user->username)&#64;{{ $user->username }} · @endif{{ $user->email ?: 'no email' }}</div>
-                        @if($user->phone)<div class="muted mono">{{ $user->phone }}</div>@endif
-                    </td>
-                    <td>{{ $user->country?->name ?? ($user->country_code ?: '—') }}<div class="muted mono">{{ $user->preferred_currency }}</div></td>
-                    <td>
-                        @forelse($totals as $currency => $minor)
-                            <div class="mono">{{ $money($minor, $currency) }} {{ $currency }}</div>
-                        @empty
-                            <span class="muted">No wallets</span>
-                        @endforelse
-                    </td>
-                    <td>
-                        <span class="badge {{ $user->trashed() || $user->is_banned ? 'red' : 'green' }}">{{ $user->trashed() ? 'Deleted' : ($user->is_banned ? 'Banned' : str($userStatus)->replace('_', ' ')->title()) }}</span>
-                        @unless($user->email_verified_at)<div class="muted" style="margin-top:4px">Email unverified</div>@endunless
-                    </td>
-                    <td>
-                        <div class="mono">{{ $user->withdrawal_requests_count }} withdrawals</div>
-                        <div class="muted mono">{{ $user->sent_referrals_count }} referrals</div>
-                    </td>
-                    <td class="muted">{{ $user->devices_max_last_seen_at ? \Illuminate\Support\Carbon::parse($user->devices_max_last_seen_at)->diffForHumans() : '—' }}</td>
-                    <td class="muted">{{ $user->created_at?->format('M j, Y') }}</td>
-                    <td><a class="button secondary small" href="{{ route('admin.users.show', $user->id) }}">Open</a></td>
-                </tr>
-            @empty
-                <tr><td colspan="9" class="muted">No accounts match these filters.</td></tr>
-            @endforelse
+            <thead>
+                <tr><th>ID</th><th>Account</th><th>Country</th><th>Wallets</th><th>Status</th><th>Records</th><th>Last seen</th><th>Joined</th><th></th></tr>
+            </thead>
+            <tbody id="usrBody">
+                <tr><td colspan="9"><div class="usr-skeleton"></div><div class="usr-skeleton"></div><div class="usr-skeleton"></div></td></tr>
             </tbody>
         </table>
     </div>
-    <div class="pagination"><span>Showing {{ $users->firstItem() ?? 0 }}–{{ $users->lastItem() ?? 0 }} of {{ $users->total() }}</span>{{ $users->links() }}</div>
+    <div class="usr-empty" id="usrEmpty" hidden>No accounts match these filters. Clear the search or reset the chips.</div>
+    <div class="pagination">
+        <span id="usrRange">Loading…</span>
+        <div class="usr-pager" id="usrPager"></div>
+    </div>
 </section>
+
+<div class="usr-toast" id="usrToast" role="status" aria-live="polite" hidden></div>
+
+@push('scripts')
+<script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+<script>
+    window.TL_USERS = @json($directory);
+</script>
+<script src="{{ asset('js/admin/users.js') }}"></script>
+@endpush
 @endsection

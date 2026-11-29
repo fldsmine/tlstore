@@ -146,6 +146,10 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::post('/review-templates/{template}/versions', [AdminConsoleController::class, 'createTemplateVersion'])->whereNumber('template')->middleware('admin.role:content')->name('review-templates.versions.store');
         Route::post('/review-templates/{template}/versions/{version}/publish', [AdminConsoleController::class, 'publishTemplateVersion'])->whereNumber('template')->whereNumber('version')->middleware('admin.role:content')->name('review-templates.versions.publish');
         Route::get('/users', [UserAdminController::class, 'index'])->middleware('admin.role:users')->name('users.index');
+        Route::get('/users/data', [UserAdminController::class, 'data'])->middleware('admin.role:users')->name('users.data');
+        Route::get('/users/{user}/panel/{tab}', [UserAdminController::class, 'panel'])->whereNumber('user')
+            ->whereIn('tab', ['overview', 'wallet', 'tasks', 'withdrawals', 'referrals', 'notifications', 'activity'])
+            ->middleware('admin.role:users')->name('users.panel');
         Route::get('/users/{user}', [UserAdminController::class, 'show'])->whereNumber('user')->middleware('admin.role:users')->name('users.show');
         Route::get('/users/{user}/wallet', [UserAdminController::class, 'wallet'])->whereNumber('user')->middleware('admin.role:users')->name('users.wallet');
         Route::get('/users/{user}/tasks', [UserAdminController::class, 'tasks'])->whereNumber('user')->middleware('admin.role:users')->name('users.tasks');

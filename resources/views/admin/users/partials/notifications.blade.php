@@ -1,18 +1,14 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
 @php
     $isModerator = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.sanctions');
 @endphp
-@include('admin.users._header', ['tab' => 'notifications'])
-
 <div class="grid detail-grid" style="align-items:start">
     @if($isModerator && ! $account->trashed())
         <section class="card">
             <div class="section-head"><h2>Send an in-app notification</h2><span class="badge">{{ $pushAvailable ? 'Push configured' : 'Push off' }}</span></div>
-            <form method="POST" action="{{ route('admin.users.action', [$account->id, 'notify']) }}">
+            <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'notify']) }}">
                 @csrf
                 <div class="field"><label for="title">Title</label><input class="input" id="title" name="title" maxlength="120" required placeholder="Short headline the user sees"></div>
                 <div class="field" style="margin-top:10px"><label for="body">Message</label><textarea class="textarea" id="body" name="body" maxlength="1000" required style="min-height:110px" placeholder="Plain text. Do not include passwords or secrets."></textarea></div>
@@ -80,7 +76,7 @@
                 <td><span class="badge {{ $device->revoked_at ? 'red' : 'green' }}">{{ $device->revoked_at ? 'Revoked' : 'Active' }}</span></td>
                 <td>
                     @if(! $device->revoked_at && $isModerator)
-                        <form method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-device']) }}" onsubmit="return confirm('Revoke this device token?')">
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-device']) }}" data-confirm='Revoke this device token?'>
                             @csrf
                             <input type="hidden" name="device_id" value="{{ $device->id }}">
                             <button class="button danger small" type="submit">Revoke</button>
@@ -94,4 +90,3 @@
         </tbody>
     </table></div>
 </section>
-@endsection

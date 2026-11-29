@@ -1,13 +1,9 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
 @php
     $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
 @endphp
-@include('admin.users._header', ['tab' => 'withdrawals'])
-
 <div class="grid detail-grid" style="align-items:start">
     <section class="card">
         <div class="section-head"><h2>Withdrawal summary</h2><span class="badge">{{ number_format($requests->total()) }} requests</span></div>
@@ -81,4 +77,3 @@
         </tbody>
     </table></div>
 </section>
-@endsection

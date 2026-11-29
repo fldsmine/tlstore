@@ -1,5 +1,3 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
@@ -7,8 +5,6 @@
     $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
     $currency = $account->wallet_currency ?: $account->preferred_currency;
 @endphp
-@include('admin.users._header', ['tab' => 'tasks'])
-
 <div class="grid metric-grid">
     <div class="card metric-card"><span class="metric-icon">✓</span><div><div class="metric-label">Review submissions</div><div class="metric-value">{{ number_format($counters['review_submissions']) }}</div></div></div>
     <div class="card metric-card"><span class="metric-icon">↗</span><div><div class="metric-label">Ad shares</div><div class="metric-value">{{ number_format($counters['ad_shares']) }}</div></div></div>
@@ -108,4 +104,3 @@
     </table></div>
     <div class="pagination"><span>{{ $vtuOrders->total() }} orders</span>{{ $vtuOrders->links() }}</div>
 </section>
-@endsection

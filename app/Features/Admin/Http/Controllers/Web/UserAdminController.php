@@ -17,6 +17,7 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,30 +45,57 @@ final class UserAdminController
 
     public function __construct(private readonly AdminAuditLogger $audit) {}
 
-    public function index(Request $request): View
+    /** Filter options for the account state chips. */
+    private const STATES = [
+        '' => 'Any state',
+        'active' => 'Active & not banned',
+        'banned' => 'Banned only',
+        'verified' => 'Email verified',
+        'unverified' => 'Email unverified',
+        'subscribed' => 'Has an active package',
+        'no_subscription' => 'No active package',
+        'with_balance' => 'Holds a wallet balance',
+    ];
+
+    private const SORTS = [
+        'newest' => 'Newest first',
+        'oldest' => 'Oldest first',
+        'name' => 'Name (A–Z)',
+        'active' => 'Recently active',
+    ];
+
+    /** Tabs the account workspace can render (`tab` route constraint). */
+    public const TABS = ['overview', 'wallet', 'tasks', 'withdrawals', 'referrals', 'notifications', 'activity'];
+
+    public function index(): View
     {
         $this->authorizeAccess();
 
-        $filters = [
-            'q' => trim((string) $request->query('q', '')),
-            'status' => (string) $request->query('status', ''),
-            'state' => (string) $request->query('state', ''),
-            'country' => strtoupper((string) $request->query('country', '')),
-            'deleted' => (string) $request->query('deleted', 'exclude'),
-            'sort' => (string) $request->query('sort', 'newest'),
-            'per_page' => (int) $request->query('per_page', 25),
-        ];
+        return view('admin.users.index', [
+            'title' => 'Users',
+            'statuses' => UserStatus::cases(),
+            'countries' => Country::query()->orderBy('name')->get(['code', 'name']),
+            'directory' => [
+                'endpoints' => ['data' => route('admin.users.data')],
+                'states' => self::STATES,
+                'sorts' => self::SORTS,
+                'statuses' => collect(UserStatus::cases())
+                    ->mapWithKeys(fn (UserStatus $status) => [$status->value => str($status->value)->replace('_', ' ')->title()])
+                    ->all(),
+            ],
+        ]);
+    }
 
-        $filters['per_page'] = in_array($filters['per_page'], [25, 50, 100], true) ? $filters['per_page'] : 25;
-        $filters['sort'] = in_array($filters['sort'], ['newest', 'oldest', 'name', 'active'], true) ? $filters['sort'] : 'newest';
-        $filters['deleted'] = in_array($filters['deleted'], ['exclude', 'include', 'only'], true) ? $filters['deleted'] : 'exclude';
+    /**
+     * Account list for the directory. The page renders the filter bar once; every
+     * table update (search, chips, sorting, paging) is a call to this endpoint.
+     */
+    public function data(Request $request): JsonResponse
+    {
+        $this->authorizeAccess();
 
-        $query = User::query()
-            ->with(['country:id,code,name', 'wallets'])
-            ->withMax('devices', 'last_seen_at')
-            ->withCount(['withdrawalRequests', 'sentReferrals']);
-
-        $this->applyFilters($query, $filters);
+        $filters = $this->filters($request);
+        $query = $this->queryFor($filters);
 
         match ($filters['sort']) {
             'oldest' => $query->orderBy('created_at'),
@@ -78,37 +106,145 @@ final class UserAdminController
 
         $users = $query->paginate($filters['per_page'])->withQueryString();
 
-        return view('admin.users.index', [
-            'title' => 'Users',
-            'users' => $users,
+        return response()->json([
+            'rows' => collect($users->items())->map(fn (User $user) => $this->row($user))->all(),
+            'stats' => $this->statCards(),
+            'counts' => $this->facetCounts($filters),
+            'meta' => [
+                'current_page' => $users->currentPage(),
+                'last_page' => $users->lastPage(),
+                'per_page' => $users->perPage(),
+                'total' => $users->total(),
+                'from' => $users->firstItem(),
+                'to' => $users->lastItem(),
+            ],
             'filters' => $filters,
-            'statuses' => UserStatus::cases(),
-            'countries' => Country::query()->orderBy('name')->get(['code', 'name']),
-            'stats' => $this->stats(),
+            'states' => self::STATES,
+            'sorts' => self::SORTS,
         ]);
     }
 
-    public function show(int $user): View
+    /**
+     * One tab of an account workspace, rendered server-side and returned as HTML
+     * so the console can swap it in without a page load.
+     */
+    public function panel(Request $request, int $user, string $tab): JsonResponse
     {
         $account = $this->findUser($user);
+        abort_unless(in_array($tab, self::TABS, true), 404);
 
-        return view('admin.users.show', [
-            'title' => 'User account',
-            'account' => $account,
-            'tab' => 'overview',
-            'subscriptions' => $account->subscriptions()->with('plan.group')->latest()->limit(10)->get(),
-            'countries' => Country::query()->orderBy('name')->get(['code', 'name']),
-            'counters' => $this->counters($account),
-            'recentTransactions' => $account->transactions()->latest()->limit(8)->get(),
-            'recentNotifications' => $account->notifications()->latest()->limit(5)->get(),
-            'recentAudit' => $this->activityQuery($account)->limit(6)->get(),
-            'walletTotals' => $this->walletTotals($account),
+        $panel = $this->panelPayload($request, $account, $tab);
+
+        return response()->json([
+            'tab' => $tab,
+            'title' => $panel['title'],
+            'html' => view($panel['view'], $panel['data'])->render(),
+            'header' => $this->headerHtml($account, $tab),
         ]);
+    }
+
+    public function show(Request $request, int $user): View
+    {
+        return $this->workspace($request, $user, 'overview');
     }
 
     public function wallet(Request $request, int $user): View
     {
+        return $this->workspace($request, $user, 'wallet');
+    }
+
+    public function tasks(Request $request, int $user): View
+    {
+        return $this->workspace($request, $user, 'tasks');
+    }
+
+    public function withdrawals(Request $request, int $user): View
+    {
+        return $this->workspace($request, $user, 'withdrawals');
+    }
+
+    public function referrals(Request $request, int $user): View
+    {
+        return $this->workspace($request, $user, 'referrals');
+    }
+
+    public function notifications(Request $request, int $user): View
+    {
+        return $this->workspace($request, $user, 'notifications');
+    }
+
+    public function activity(Request $request, int $user): View
+    {
+        return $this->workspace($request, $user, 'activity');
+    }
+
+    /**
+     * The workspace shell: account header, tab strip and the requested tab
+     * rendered into the panel (so every tab URL still works without JavaScript).
+     */
+    private function workspace(Request $request, int $user, string $tab): View
+    {
         $account = $this->findUser($user);
+        $panel = $this->panelPayload($request, $account, $tab);
+
+        return view('admin.users.workspace', [
+            'title' => $panel['title'],
+            'account' => $account,
+            'tab' => $tab,
+            'panelHtml' => view($panel['view'], $panel['data'])->render(),
+            'workspace' => [
+                'user' => $account->id,
+                'tab' => $tab,
+                'tabs' => self::TABS,
+                'endpoints' => [
+                    'panel' => route('admin.users.panel', ['user' => $account->id, 'tab' => '__tab__']),
+                ],
+            ],
+        ]);
+    }
+
+    private function headerHtml(User $account, string $tab): string
+    {
+        return view('admin.users._header', ['account' => $account, 'tab' => $tab])->render();
+    }
+
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function panelPayload(Request $request, User $account, string $tab): array
+    {
+        return match ($tab) {
+            'wallet' => $this->walletPayload($request, $account),
+            'tasks' => $this->tasksPayload($account),
+            'withdrawals' => $this->withdrawalsPayload($account),
+            'referrals' => $this->referralsPayload($account),
+            'notifications' => $this->notificationsPayload($account),
+            'activity' => $this->activityPayload($account),
+            default => $this->overviewPayload($account),
+        };
+    }
+
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function overviewPayload(User $account): array
+    {
+        return [
+            'title' => 'User account',
+            'view' => 'admin.users.partials.overview',
+            'data' => [
+                'account' => $account,
+                'tab' => 'overview',
+                'subscriptions' => $account->subscriptions()->with('plan.group')->latest()->limit(10)->get(),
+                'countries' => Country::query()->orderBy('name')->get(['code', 'name']),
+                'counters' => $this->counters($account),
+                'recentTransactions' => $account->transactions()->latest()->limit(8)->get(),
+                'recentNotifications' => $account->notifications()->latest()->limit(5)->get(),
+                'recentAudit' => $this->activityQuery($account)->limit(6)->get(),
+                'walletTotals' => $this->walletTotals($account),
+            ],
+        ];
+    }
+
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function walletPayload(Request $request, User $account): array
+    {
         $walletIds = $account->wallets->pluck('id');
         $type = (string) $request->query('type', '');
 
@@ -121,127 +257,140 @@ final class UserAdminController
             ->paginate(30, ['*'], 'ledger_page')
             ->withQueryString();
 
-        return view('admin.users.wallet', [
+        return [
             'title' => 'User wallet',
-            'account' => $account,
-            'tab' => 'wallet',
-            'wallets' => $account->wallets->sortBy('wallet_type'),
-            'walletTotals' => $this->walletTotals($account),
-            'entries' => $entries,
-            'typeFilter' => $type,
-            'walletTypes' => $account->wallets->pluck('wallet_type')->filter()->unique()->values(),
-        ]);
+            'view' => 'admin.users.partials.wallet',
+            'data' => [
+                'account' => $account,
+                'tab' => 'wallet',
+                'wallets' => $account->wallets->sortBy('wallet_type'),
+                'walletTotals' => $this->walletTotals($account),
+                'entries' => $entries,
+                'typeFilter' => $type,
+                'walletTypes' => $account->wallets->pluck('wallet_type')->filter()->unique()->values(),
+            ],
+        ];
     }
 
-    public function tasks(Request $request, int $user): View
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function tasksPayload(User $account): array
     {
-        $account = $this->findUser($user);
-
-        return view('admin.users.tasks', [
+        return [
             'title' => 'User tasks',
-            'account' => $account,
-            'tab' => 'tasks',
-            'counters' => $this->counters($account),
-            'submissions' => $account->reviewSubmissions()
-                ->with(['task.campaign.app:id,name'])
-                ->orderByDesc('id')
-                ->paginate(20, ['*'], 'reviews_page'),
-            'adShares' => $account->adShareTasks()
-                ->with(['ad:id,title,status'])
-                ->orderByDesc('id')
-                ->paginate(20, ['*'], 'shares_page'),
-            'orders' => $account->campaignOrders()->orderByDesc('id')->paginate(20, ['*'], 'orders_page'),
-            'vtuOrders' => $account->vtuOrders()->orderByDesc('id')->paginate(20, ['*'], 'vtu_page'),
-        ]);
+            'view' => 'admin.users.partials.tasks',
+            'data' => [
+                'account' => $account,
+                'tab' => 'tasks',
+                'counters' => $this->counters($account),
+                'submissions' => $account->reviewSubmissions()
+                    ->with(['task.campaign.app:id,name'])
+                    ->orderByDesc('id')
+                    ->paginate(20, ['*'], 'reviews_page'),
+                'adShares' => $account->adShareTasks()
+                    ->with(['ad:id,title,status'])
+                    ->orderByDesc('id')
+                    ->paginate(20, ['*'], 'shares_page'),
+                'orders' => $account->campaignOrders()->orderByDesc('id')->paginate(20, ['*'], 'orders_page'),
+                'vtuOrders' => $account->vtuOrders()->orderByDesc('id')->paginate(20, ['*'], 'vtu_page'),
+            ],
+        ];
     }
 
-    public function withdrawals(int $user): View
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function withdrawalsPayload(User $account): array
     {
-        $account = $this->findUser($user);
-
         $byStatus = $account->withdrawalRequests()
             ->selectRaw('status, currency, count(*) as total, sum(amount_minor) as amount_minor')
             ->groupBy('status', 'currency')
             ->get();
 
-        return view('admin.users.withdrawals', [
+        return [
             'title' => 'User withdrawals',
-            'account' => $account,
-            'tab' => 'withdrawals',
-            'requests' => $account->withdrawalRequests()
-                ->with(['option:id,name', 'wallet:id,wallet_type,currency'])
-                ->orderByDesc('id')
-                ->paginate(25),
-            'byStatus' => $byStatus,
-            'recentDeposits' => $account->manualDeposits()->orderByDesc('id')->limit(10)->get(),
-        ]);
+            'view' => 'admin.users.partials.withdrawals',
+            'data' => [
+                'account' => $account,
+                'tab' => 'withdrawals',
+                'requests' => $account->withdrawalRequests()
+                    ->with(['option:id,name', 'wallet:id,wallet_type,currency'])
+                    ->orderByDesc('id')
+                    ->paginate(25),
+                'byStatus' => $byStatus,
+                'recentDeposits' => $account->manualDeposits()->orderByDesc('id')->limit(10)->get(),
+            ],
+        ];
     }
 
-    public function referrals(int $user): View
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function referralsPayload(User $account): array
     {
-        $account = $this->findUser($user);
-
         $referralWalletIds = $account->wallets()
             ->where('wallet_type', 'referral')
             ->pluck('id');
 
-        return view('admin.users.referrals', [
+        return [
             'title' => 'User referrals',
-            'account' => $account,
-            'tab' => 'referrals',
-            'sent' => $account->sentReferrals()
-                ->with('referredUser:id,username,email,status,created_at')
-                ->orderByDesc('id')
-                ->paginate(25, ['*'], 'sent_page'),
-            'received' => $account->referralAttribution()->with('referrer:id,username,email')->first(),
-            'earnings' => LedgerEntry::query()
-                ->whereIn('wallet_id', $referralWalletIds)
-                ->with('wallet')
-                ->orderByDesc('id')
-                ->limit(25)
-                ->get(),
-            'earningsTotal' => (int) LedgerEntry::query()
-                ->whereIn('wallet_id', $referralWalletIds)
-                ->where('direction', 'credit')
-                ->where('status', 'posted')
-                ->sum('amount_minor'),
-            'referredCount' => $account->sentReferrals()->count(),
-            'qualifiedCount' => $account->sentReferrals()->whereNotNull('qualified_at')->count(),
-        ]);
+            'view' => 'admin.users.partials.referrals',
+            'data' => [
+                'account' => $account,
+                'tab' => 'referrals',
+                'sent' => $account->sentReferrals()
+                    ->with('referredUser:id,username,email,status,created_at')
+                    ->orderByDesc('id')
+                    ->paginate(25, ['*'], 'sent_page'),
+                'received' => $account->referralAttribution()->with('referrer:id,username,email')->first(),
+                'earnings' => LedgerEntry::query()
+                    ->whereIn('wallet_id', $referralWalletIds)
+                    ->with('wallet')
+                    ->orderByDesc('id')
+                    ->limit(25)
+                    ->get(),
+                'earningsTotal' => (int) LedgerEntry::query()
+                    ->whereIn('wallet_id', $referralWalletIds)
+                    ->where('direction', 'credit')
+                    ->where('status', 'posted')
+                    ->sum('amount_minor'),
+                'referredCount' => $account->sentReferrals()->count(),
+                'qualifiedCount' => $account->sentReferrals()->whereNotNull('qualified_at')->count(),
+            ],
+        ];
     }
 
-    public function notifications(int $user): View
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function notificationsPayload(User $account): array
     {
-        $account = $this->findUser($user);
-
-        return view('admin.users.notifications', [
+        return [
             'title' => 'User notifications',
-            'account' => $account,
-            'tab' => 'notifications',
-            'notifications' => $account->notifications()->withCount('deliveries')->orderByDesc('id')->paginate(25),
-            'preferences' => $account->notificationPreferences()->orderBy('category')->get(),
-            'devices' => $account->devices()->orderByDesc('last_seen_at')->get(),
-            'pushAvailable' => (bool) config('services.fcm.enabled'),
-        ]);
+            'view' => 'admin.users.partials.notifications',
+            'data' => [
+                'account' => $account,
+                'tab' => 'notifications',
+                'notifications' => $account->notifications()->withCount('deliveries')->orderByDesc('id')->paginate(25),
+                'preferences' => $account->notificationPreferences()->orderBy('category')->get(),
+                'devices' => $account->devices()->orderByDesc('last_seen_at')->get(),
+                'pushAvailable' => (bool) config('services.fcm.enabled'),
+            ],
+        ];
     }
 
-    public function activity(int $user): View
+    /** @return array{title: string, view: string, data: array<string, mixed>} */
+    private function activityPayload(User $account): array
     {
-        $account = $this->findUser($user);
-
-        return view('admin.users.activity', [
+        return [
             'title' => 'User activity',
-            'account' => $account,
-            'tab' => 'activity',
-            'logs' => $this->activityQuery($account)->paginate(30),
-            'tokens' => $account->tokens()->orderByDesc('last_used_at')->get(),
-            'devices' => $account->devices()->orderByDesc('last_seen_at')->get(),
-            'reports' => $account->appReports()->orderByDesc('id')->limit(10)->get(),
-            'tickets' => $account->supportTickets()->orderByDesc('id')->limit(10)->get(),
-        ]);
+            'view' => 'admin.users.partials.activity',
+            'data' => [
+                'account' => $account,
+                'tab' => 'activity',
+                'logs' => $this->activityQuery($account)->paginate(30),
+                'tokens' => $account->tokens()->orderByDesc('last_used_at')->get(),
+                'devices' => $account->devices()->orderByDesc('last_seen_at')->get(),
+                'reports' => $account->appReports()->orderByDesc('id')->limit(10)->get(),
+                'tickets' => $account->supportTickets()->orderByDesc('id')->limit(10)->get(),
+            ],
+        ];
     }
 
-    public function updateProfile(Request $request, int $user): RedirectResponse
+    public function updateProfile(Request $request, int $user): RedirectResponse|JsonResponse
     {
         $account = $this->findUser($user);
         $this->authorizeRole('users.manage');
@@ -268,7 +417,7 @@ final class UserAdminController
         $after = $account->only(array_keys($data));
         $this->audit->log('user.profile_updated', $account, $before, $after);
 
-        return redirect()->route('admin.users.show', $account->id)->with('success', 'Profile details saved.');
+        return $this->respond($request, $account, 'Profile details saved.', 'overview', [], true);
     }
 
     /**
@@ -294,7 +443,7 @@ final class UserAdminController
         return redirect()->away($issued['url']);
     }
 
-    public function action(Request $request, int $user, string $action): RedirectResponse
+    public function action(Request $request, int $user, string $action): RedirectResponse|JsonResponse
     {
         $this->authorizeAccess();
         $account = $this->findUser($user);
@@ -348,7 +497,7 @@ final class UserAdminController
                 ]);
             });
 
-            return back()->with('success', "Wallet updated in the user's {$currency} currency.");
+            return $this->respond($request, $account, "Wallet updated in the user's {$currency} currency.", 'wallet');
         }
 
         if ($action === 'ban' || $action === 'unban') {
@@ -361,7 +510,12 @@ final class UserAdminController
             $account->tokens()->delete();
             $this->audit->log('user.'.$action, $account, $before, ['reason' => $data['reason'] ?? null]);
 
-            return back()->with('success', $action === 'ban' ? 'User banned and API sessions revoked.' : 'User unbanned and API sessions revoked.');
+            return $this->respond(
+                $request,
+                $account,
+                $action === 'ban' ? 'User banned and API sessions revoked.' : 'User unbanned and API sessions revoked.',
+                'overview',
+            );
         }
 
         if ($action === 'status') {
@@ -380,7 +534,7 @@ final class UserAdminController
             $account->forceFill($attributes)->save();
             $this->audit->log('user.status_changed', $account, $before, ['status' => $data['status'], 'reason' => $data['reason'] ?? null]);
 
-            return back()->with('success', 'Account status set to '.str_replace('_', ' ', $data['status']).'.');
+            return $this->respond($request, $account, 'Account status set to '.str_replace('_', ' ', $data['status']).'.', 'overview');
         }
 
         if ($action === 'verify-email') {
@@ -391,7 +545,7 @@ final class UserAdminController
                 $this->audit->log('user.email_verified_by_admin', $account, ['email_verified_at' => null], ['email_verified_at' => $account->email_verified_at?->toISOString()]);
             }
 
-            return back()->with('success', 'Email address marked as verified.');
+            return $this->respond($request, $account, 'Email address marked as verified.', 'overview');
         }
 
         if ($action === 'revoke-device') {
@@ -403,7 +557,7 @@ final class UserAdminController
                 $this->audit->log('user.device_revoked', $account, null, ['device_id' => $device->id, 'platform' => $device->platform]);
             }
 
-            return back()->with('success', 'Device token revoked. The app will stop receiving push notifications on it.');
+            return $this->respond($request, $account, 'Device token revoked. The app will stop receiving push notifications on it.', 'notifications');
         }
 
         if ($action === 'revoke-sessions') {
@@ -411,7 +565,7 @@ final class UserAdminController
             $revoked = $account->tokens()->delete();
             $this->audit->log('user.sessions_revoked', $account, null, ['revoked_tokens' => $revoked]);
 
-            return back()->with('success', 'All API sessions for this account were revoked.');
+            return $this->respond($request, $account, 'All API sessions for this account were revoked.', 'activity');
         }
 
         if ($action === 'notify') {
@@ -432,7 +586,12 @@ final class UserAdminController
             $push = $this->pushAdminMessage($notification);
             $this->audit->log('user.notified', $account, null, ['notification_id' => $notification->id, 'title' => $data['title']]);
 
-            return back()->with('success', 'In-app notification created.'.($push ? ' Push delivery attempted on the registered devices.' : ' Push is not configured, so no device notification was sent.'));
+            return $this->respond(
+                $request,
+                $account,
+                'In-app notification created.'.($push ? ' Push delivery attempted on the registered devices.' : ' Push is not configured, so no device notification was sent.'),
+                'notifications',
+            );
         }
 
         if ($action === 'reset-password') {
@@ -443,8 +602,13 @@ final class UserAdminController
             $account->tokens()->delete();
             $this->audit->log('user.password_reset_by_admin', $account, null, ['tokens_revoked' => true]);
 
-            return back()->with('temporary_password', $temporaryPassword)
-                ->with('success', 'Temporary password created. Copy it now; it is shown once.');
+            return $this->respond(
+                $request,
+                $account,
+                'Temporary password created. Copy it now; it is shown once.',
+                'overview',
+                ['temporary_password' => $temporaryPassword],
+            );
         }
 
         if ($action === 'delete' || $action === 'restore') {
@@ -459,7 +623,7 @@ final class UserAdminController
                 $this->audit->log('user.restored_by_admin', $account, null, ['status' => 'active']);
             }
 
-            return redirect()->route('admin.users.show', $account->id)->with('success', 'User account updated.');
+            return $this->respond($request, $account, 'User account updated.', 'overview', [], true);
         }
 
         abort(404);
@@ -476,13 +640,13 @@ final class UserAdminController
 
         if ($filters['q'] !== '') {
             $term = $filters['q'];
-            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
+            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%';
+            // The escape character has to be declared: SQLite has no default one, so an
+            // escaped wildcard would otherwise only match a literal backslash.
             $query->where(function (Builder $inner) use ($term, $like): void {
-                $inner->where('full_name', 'like', $like)
-                    ->orWhere('username', 'like', $like)
-                    ->orWhere('email', 'like', $like)
-                    ->orWhere('phone', 'like', $like)
-                    ->orWhere('referral_code', 'like', $like);
+                foreach (['full_name', 'username', 'email', 'phone', 'referral_code'] as $column) {
+                    $inner->orWhereRaw($column.' LIKE ? ESCAPE ?', [$like, '\\']);
+                }
                 if (ctype_digit($term)) {
                     $inner->orWhere('id', (int) $term);
                 }
@@ -532,6 +696,189 @@ final class UserAdminController
         ];
     }
 
+    /** @return array<string, mixed> */
+    private function filters(Request $request): array
+    {
+        $filters = [
+            'q' => trim((string) $request->query('q', '')),
+            'status' => (string) $request->query('status', ''),
+            'state' => (string) $request->query('state', ''),
+            'country' => strtoupper((string) $request->query('country', '')),
+            'deleted' => (string) $request->query('deleted', 'exclude'),
+            'sort' => (string) $request->query('sort', 'newest'),
+            'per_page' => (int) $request->query('per_page', 25),
+        ];
+
+        $statuses = array_map(static fn (UserStatus $status) => $status->value, UserStatus::cases());
+
+        $filters['per_page'] = in_array($filters['per_page'], [25, 50, 100], true) ? $filters['per_page'] : 25;
+        $filters['sort'] = array_key_exists($filters['sort'], self::SORTS) ? $filters['sort'] : 'newest';
+        $filters['deleted'] = in_array($filters['deleted'], ['exclude', 'include', 'only'], true) ? $filters['deleted'] : 'exclude';
+        $filters['state'] = array_key_exists($filters['state'], self::STATES) ? $filters['state'] : '';
+        $filters['status'] = in_array($filters['status'], $statuses, true) ? $filters['status'] : '';
+
+        return $filters;
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function queryFor(array $filters): Builder
+    {
+        $query = User::query()
+            ->with(['country:id,code,name', 'wallets'])
+            ->withMax('devices', 'last_seen_at')
+            ->withCount(['withdrawalRequests', 'sentReferrals']);
+
+        $this->applyFilters($query, $filters);
+
+        return $query;
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function countFor(array $filters): int
+    {
+        $query = User::query();
+        $this->applyFilters($query, $filters);
+
+        return $query->count();
+    }
+
+    /**
+     * Chip counts: everything except the state filter stays applied, so each
+     * chip answers "how many would I see if I picked this?".
+     *
+     * @param array<string, mixed> $filters
+     * @return array<string, int>
+     */
+    private function facetCounts(array $filters): array
+    {
+        $counts = ['all' => $this->countFor(array_merge($filters, ['state' => '']))];
+
+        foreach (array_keys(self::STATES) as $state) {
+            if ($state === '') {
+                continue;
+            }
+            $counts[$state] = $this->countFor(array_merge($filters, ['state' => $state]));
+        }
+
+        $counts['deleted'] = $this->countFor(array_merge($filters, ['state' => '', 'deleted' => 'only']));
+
+        return $counts;
+    }
+
+    /** @return list<array<string, string>> */
+    private function statCards(): array
+    {
+        $stats = $this->stats();
+
+        return [
+            ['key' => 'total', 'label' => 'All accounts', 'value' => number_format($stats['total']), 'hint' => number_format($stats['new_week']).' joined in the last 7 days', 'icon' => '♙'],
+            ['key' => 'active', 'label' => 'Active', 'value' => number_format($stats['active']), 'hint' => number_format($stats['subscribed']).' hold an active package', 'icon' => '✓'],
+            ['key' => 'banned', 'label' => 'Banned', 'value' => number_format($stats['banned']), 'hint' => 'API sessions revoked on ban', 'icon' => '⊘'],
+            ['key' => 'new_today', 'label' => 'Joined today', 'value' => number_format($stats['new_today']), 'hint' => number_format($stats['deleted']).' accounts are deleted', 'icon' => '↗'],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function row(User $user): array
+    {
+        $status = $user->status?->value ?? (string) $user->status;
+        $initials = collect(preg_split('/\s+/', trim((string) ($user->full_name ?: $user->username ?: 'U'))))
+            ->filter()->take(2)->map(static fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
+
+        $wallets = [];
+        $totals = [];
+        foreach ($user->wallets->sortBy('wallet_type') as $wallet) {
+            $currency = strtoupper((string) $wallet->currency);
+            $type = $wallet->wallet_type instanceof \BackedEnum ? $wallet->wallet_type->value : (string) $wallet->wallet_type;
+            $totals[$currency] = ($totals[$currency] ?? 0) + (int) $wallet->balance_minor;
+            $wallets[] = [
+                'label' => (string) str($type)->replace('_', ' ')->title(),
+                'currency' => $currency,
+                'balance' => $this->formatMoney((int) $wallet->balance_minor, $currency),
+            ];
+        }
+
+        return [
+            'id' => $user->id,
+            'name' => (string) ($user->full_name ?: $user->username ?: 'User #'.$user->id),
+            'username' => $user->username,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'initials' => $initials !== '' ? $initials : 'U',
+            'avatar' => $user->avatar,
+            'country' => $user->country?->name ?? ($user->country_code ?: '—'),
+            'country_code' => $user->country_code,
+            'currency' => $user->preferred_currency,
+            'wallets' => $wallets,
+            'totals' => collect($totals)->map(fn (int $minor, string $currency) => [
+                'currency' => $currency,
+                'balance' => $this->formatMoney($minor, $currency),
+            ])->values()->all(),
+            'status' => $status,
+            'status_label' => $user->trashed() ? 'Deleted' : ($user->is_banned ? 'Banned' : (string) str($status)->replace('_', ' ')->title()),
+            'tone' => $user->trashed() || $user->is_banned ? 'red' : 'green',
+            'banned' => (bool) $user->is_banned,
+            'trashed' => $user->trashed(),
+            'verified' => $user->email_verified_at !== null,
+            'withdrawals' => (int) ($user->withdrawal_requests_count ?? 0),
+            'referrals' => (int) ($user->sent_referrals_count ?? 0),
+            'last_seen' => $user->devices_max_last_seen_at
+                ? \Illuminate\Support\Carbon::parse($user->devices_max_last_seen_at)->diffForHumans()
+                : null,
+            'joined' => $user->created_at?->format('M j, Y'),
+            'url' => route('admin.users.show', $user->id),
+        ];
+    }
+
+    private function formatMoney(int $minor, string $currency): string
+    {
+        return number_format(
+            CurrencyMinorUnits::fromMinor($minor, $currency),
+            CurrencyMinorUnits::precision($currency),
+        );
+    }
+
+    /**
+     * Answer an account action. The console posts with `Accept: application/json`
+     * and gets the refreshed header + panel back; a plain form post (no JS, or an
+     * old bookmark) still redirects with a flash message. Both paths audit.
+     *
+     * @param array<string, mixed> $extra
+     */
+    private function respond(
+        Request $request,
+        User $account,
+        string $message,
+        string $tab = 'overview',
+        array $extra = [],
+        bool $toWorkspace = false,
+    ): RedirectResponse|JsonResponse {
+        if (! $request->expectsJson()) {
+            $redirect = $toWorkspace
+                ? redirect()->route('admin.users.show', $account->id)
+                : redirect()->back();
+
+            $redirect->with('success', $message);
+
+            foreach ($extra as $key => $value) {
+                $redirect->with($key, $value);
+            }
+
+            return $redirect;
+        }
+
+        $fresh = $this->loadUser($account->id);
+        $panel = $this->panelPayload($request, $fresh, $tab);
+
+        return response()->json([
+            'message' => $message,
+            'level' => 'success',
+            'tab' => $tab,
+            'header' => $this->headerHtml($fresh, $tab),
+            'panel' => view($panel['view'], $panel['data'])->render(),
+        ] + $extra);
+    }
+
     /** @return array<string, int> */
     private function counters(User $account): array
     {
@@ -567,6 +914,11 @@ final class UserAdminController
     {
         $this->authorizeAccess();
 
+        return $this->loadUser($id);
+    }
+
+    private function loadUser(int $id): User
+    {
         return User::withTrashed()
             ->with([
                 'country:id,code,name',

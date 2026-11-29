@@ -1,5 +1,3 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
@@ -15,8 +13,6 @@
     $impersonationTarget = rtrim($impersonationTarget, '/');
     $isModerator = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.sanctions');
 @endphp
-@include('admin.users._header', ['tab' => 'overview'])
-
 <div class="grid detail-grid" style="align-items:start">
     <section class="card">
         <div class="section-head"><h2>Account snapshot</h2><span class="badge">{{ $account->referral_code ?: 'No referral code' }}</span></div>
@@ -103,7 +99,7 @@
 <div class="grid detail-grid" style="margin-top:18px;align-items:start">
     <section class="card">
         <div class="section-head"><h2>Profile details</h2>@unless($isStaffEditor)<span class="badge">Read only</span>@endunless</div>
-        <form method="POST" action="{{ route('admin.users.profile.update', $account->id) }}" class="form-grid">
+        <form data-uw-action method="POST" action="{{ route('admin.users.profile.update', $account->id) }}" class="form-grid">
             @csrf
             @method('PATCH')
             <div class="field"><label for="full_name">Full name</label><input class="input" id="full_name" name="full_name" value="{{ old('full_name', $account->full_name) }}" required @disabled(! $isStaffEditor)></div>
@@ -149,14 +145,14 @@
             <div class="action-grid">
                 @if($account->trashed())
                     @if($isStaffEditor)
-                        <form method="POST" action="{{ route('admin.users.action', [$account->id, 'restore']) }}">@csrf<button class="button" type="submit">Restore account</button></form>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'restore']) }}">@csrf<button class="button" type="submit">Restore account</button></form>
                     @endif
                 @else
                     @if($isModerator)
                         @if($account->is_banned)
-                            <form method="POST" action="{{ route('admin.users.action', [$account->id, 'unban']) }}">@csrf<button class="button" type="submit">Unban user</button></form>
+                            <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'unban']) }}">@csrf<button class="button" type="submit">Unban user</button></form>
                         @else
-                            <form method="POST" action="{{ route('admin.users.action', [$account->id, 'ban']) }}" onsubmit="return confirm('Ban this user and revoke their sessions?')">
+                            <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'ban']) }}" data-confirm='Ban this user and revoke their sessions?'>
                                 @csrf
                                 <input class="input" name="reason" required minlength="4" placeholder="Ban reason (audited)">
                                 <button class="button danger" style="margin-top:8px" type="submit">Ban user</button>
@@ -164,17 +160,17 @@
                         @endif
                     @endif
                     @if($isStaffEditor)
-                        <form method="POST" action="{{ route('admin.users.action', [$account->id, 'reset-password']) }}" onsubmit="return confirm('Reset this password and revoke all API sessions?')">@csrf<button class="button secondary" type="submit">Reset password</button></form>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'reset-password']) }}" data-confirm='Reset this password and revoke all API sessions?'>@csrf<button class="button secondary" type="submit">Reset password</button></form>
                         @unless($account->email_verified_at)
-                            <form method="POST" action="{{ route('admin.users.action', [$account->id, 'verify-email']) }}">@csrf<button class="button secondary" type="submit">Mark email verified</button></form>
+                            <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'verify-email']) }}">@csrf<button class="button secondary" type="submit">Mark email verified</button></form>
                         @endunless
-                        <form method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" onsubmit="return confirm('Sign this user out on every device?')">@csrf<button class="button secondary" type="submit">Revoke sessions</button></form>
-                        <form method="POST" action="{{ route('admin.users.action', [$account->id, 'delete']) }}" onsubmit="return confirm('Soft-delete this account? It can be restored later.')">@csrf<button class="button danger" type="submit">Soft delete</button></form>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" data-confirm='Sign this user out on every device?'>@csrf<button class="button secondary" type="submit">Revoke sessions</button></form>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'delete']) }}" data-confirm='Soft-delete this account? It can be restored later.'>@csrf<button class="button danger" type="submit">Soft delete</button></form>
                     @endif
                 @endif
             </div>
             @if($isStaffEditor)
-                <form method="POST" action="{{ route('admin.users.action', [$account->id, 'status']) }}" style="margin-top:14px">
+                <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'status']) }}" style="margin-top:14px">
                     @csrf
                     <div class="field">
                         <label for="account-status">Set account status</label>
@@ -194,7 +190,7 @@
         @if($isModerator && ! $account->trashed())
             <section class="card">
                 <div class="section-head"><h2>Message the user</h2><a class="link" href="{{ route('admin.users.notifications', $account->id) }}">History →</a></div>
-                <form method="POST" action="{{ route('admin.users.action', [$account->id, 'notify']) }}">
+                <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'notify']) }}">
                     @csrf
                     <div class="field"><label for="notify-title">Title</label><input class="input" id="notify-title" name="title" maxlength="120" required placeholder="e.g. Action needed on your withdrawal"></div>
                     <div class="field" style="margin-top:10px"><label for="notify-body">Message</label><textarea class="textarea" id="notify-body" name="body" maxlength="1000" required style="min-height:90px"></textarea></div>
@@ -257,4 +253,3 @@
         </tbody>
     </table></div>
 </section>
-@endsection

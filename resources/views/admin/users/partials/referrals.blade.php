@@ -1,5 +1,3 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
@@ -7,8 +5,6 @@
     $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
     $referralCurrency = $account->wallet_currency ?: $account->preferred_currency;
 @endphp
-@include('admin.users._header', ['tab' => 'referrals'])
-
 <div class="grid metric-grid">
     <div class="card metric-card"><span class="metric-icon">♙</span><div><div class="metric-label">Referred users</div><div class="metric-value">{{ number_format($referredCount) }}</div></div></div>
     <div class="card metric-card"><span class="metric-icon">✓</span><div><div class="metric-label">Qualified referrals</div><div class="metric-value">{{ number_format($qualifiedCount) }}</div></div></div>
@@ -79,4 +75,3 @@
     </table></div>
     <div class="pagination"><span>Showing {{ $sent->firstItem() ?? 0 }}–{{ $sent->lastItem() ?? 0 }} of {{ $sent->total() }}</span>{{ $sent->links() }}</div>
 </section>
-@endsection

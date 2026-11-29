@@ -26,7 +26,53 @@ index/forms no longer special-case users.
 
 Every tab shares the same header (`resources/views/admin/users/_header.blade.php`):
 avatar, name, username, email, country, currencies, status/banned/deleted,
-email-verified and 2FA badges, and the tab strip with live counts.
+email-verified and 2FA badges, and the tab strip with live counts. The tab bodies
+live in `resources/views/admin/users/partials/{tab}.blade.php`, and every screen
+above renders the same shell (`workspace.blade.php`) with the requested tab
+already inside it — so each URL still works without JavaScript.
+
+## AJAX contract
+
+The console does not reload for anything except opening an account from the
+directory.
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /admin/users` (`admin.users.index`) | the shell: stat cards, filter bar, chip bar, empty table, pager |
+| `GET /admin/users/data` (`admin.users.data`) | `{rows, stats, counts, meta, filters, states, sorts}` for the current query |
+| `GET /admin/users/{user}/panel/{tab}` (`admin.users.panel`) | `{tab, title, html, header}` — the tab body and the refreshed account header |
+| `PATCH /admin/users/{user}/profile` | `{message, level, tab, header, panel}` |
+| `POST /admin/users/{user}/actions/{action}` | same shape, plus `temporary_password` for `reset-password` |
+
+`rows[]` carry everything the table prints — name, username, email, phone,
+initials/avatar, country, per-currency wallet totals already formatted in the
+wallet's currency, status label + tone, verified/banned/trashed flags, record
+counts, last device activity, joined date and the workspace URL. Money is
+formatted server-side so the browser never rounds.
+
+`counts` is a facet: the chip counts keep every filter *except* `state`, so each
+chip shows what it would return — nine `COUNT` queries per directory request,
+which is nothing next to the paging query on an admin screen but worth knowing
+before adding more chips. `meta` is the paginator (`current_page`, `last_page`,
+`total`, `from`, `to`).
+
+Actions answer JSON only when the request asks for it (`Accept:
+application/json`, which the scripts always send). A plain form post — no JS, an
+old bookmark, a test — still redirects with a flash message, so the two paths
+share one audited code path.
+
+`public/js/admin/users.js` drives the directory (debounced search, status,
+country, deleted, sort, page size, chips, paging, reset, refresh, failure toast)
+and keeps the filters in the address bar with `history.replaceState`.
+`public/js/admin/user-workspace.js` drives the workspace: tab clicks, in-panel
+links and the ledger's wallet filter fetch the panel fragment; account forms
+submit over `$.ajax` with `FormData`, honour `data-confirm`, show field errors
+from a 422 next to the input, and swap the header + panel from the response. The
+one-time temporary password is rendered inside the toast (it stays until
+dismissed) instead of being lost to a reload.
+
+Progressive enhancement is deliberate: with JavaScript off, tabs, pagination,
+profile edits and every action still work through normal navigations.
 
 ## List page
 
@@ -44,10 +90,12 @@ Filters (all combined, all preserved across pagination):
 - `sort` — newest, oldest, name, recently active (latest device `last_seen_at`).
 - `per_page` — 25, 50 or 100.
 
-The page header shows unfiltered totals (all accounts, active, banned, joined
-today, new in seven days, active packages, deleted). Rows show per-currency
-wallet totals, withdrawal/referral counts, last device activity and an **Open**
-button into the account workspace.
+The four stat cards show all accounts, active, banned and joined-today, each
+with a hint (new in seven days, active packages, deleted). Rows show
+per-currency wallet totals, withdrawal/referral counts, last device activity and
+an **Open** button into the account workspace. Search wildcards are escaped and
+the escape character is declared in the SQL (`LIKE … ESCAPE`), because SQLite
+has no default one — `q=%` therefore matches a literal percent sign.
 
 ## Account actions
 
@@ -139,11 +187,18 @@ scoped to one account; treat access logs accordingly.
 
 ## Tests
 
-`tests/Feature/AdminUsersAreaTest.php` covers the module removal, list
+`tests/Feature/AdminUsersAreaTest.php` covers the module removal, directory
 search/filter/deleted behaviour, every tab rendering, the read-only moderator
 view, profile edits plus audit, wallet adjustment permissions and overdraft
 protection, ban/unban token revocation, password reset/verify/delete/restore
 role gates, in-app notification creation and device revocation.
+
+`tests/Feature/AdminUsersAjaxTest.php` covers the AJAX contract: area gating on
+both new endpoints, facet counts that ignore the state filter, sorting, paging
+and wildcard escaping, every tab as a fragment, ledger paging inside a panel,
+profile save / ban / wallet adjustment returning the refreshed header and panel,
+422 field errors, the temporary password in the JSON answer, delete → overview
+with a restore action, and the plain-post redirect fallback.
 
 `tests/Feature/AdminImpersonationTest.php` covers the impersonation hand-off:
 role gates on both entry points, the single-use code, token expiry, replay and
@@ -152,6 +207,7 @@ payload and the two audit rows.
 
 ```bash
 .tools/bin/php vendor/phpunit/phpunit/phpunit tests/Feature/AdminUsersAreaTest.php
+.tools/bin/php vendor/phpunit/phpunit/phpunit tests/Feature/AdminUsersAjaxTest.php
 .tools/bin/php vendor/phpunit/phpunit/phpunit tests/Feature/AdminImpersonationTest.php
 .tools/bin/php vendor/phpunit/phpunit/phpunit
 ```

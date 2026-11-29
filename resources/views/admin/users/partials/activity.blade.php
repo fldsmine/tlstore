@@ -1,19 +1,15 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
 @php
     $isStaffEditor = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.manage');
 @endphp
-@include('admin.users._header', ['tab' => 'activity'])
-
 <div class="grid detail-grid" style="align-items:start">
     <section class="card">
         <div class="section-head">
             <h2>API sessions</h2>
             @if($isStaffEditor && $tokens->isNotEmpty())
-                <form method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" onsubmit="return confirm('Revoke every API session for this account?')">
+                <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" data-confirm='Revoke every API session for this account?'>
                     @csrf
                     <button class="button danger small" type="submit">Revoke all</button>
                 </form>
@@ -129,4 +125,3 @@
     </table></div>
     <div class="pagination"><span>Showing {{ $logs->firstItem() ?? 0 }}–{{ $logs->lastItem() ?? 0 }} of {{ $logs->total() }}</span>{{ $logs->links() }}</div>
 </section>
-@endsection
