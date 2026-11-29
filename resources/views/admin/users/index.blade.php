@@ -16,7 +16,11 @@
     .usr-chip.is-active{background:#e6f5ec;border-color:#b7e2c9;color:#08734f}
     .usr-chip-count{background:#eff3f0;border-radius:100px;padding:1px 7px;font-size:10px;font-weight:800;color:#58675f}
     .usr-chip.is-active .usr-chip-count{background:#fff;color:#08734f}
-    .usr-row{cursor:default}
+    .usr-row{cursor:pointer}
+    .usr-row:hover td{background:#f7faf7}
+    .usr-row:focus-visible{outline:2px solid #2c9b70;outline-offset:-2px}
+    .usr-row:focus-visible td{background:#eef7f1}
+    .usr-row td a.button{position:relative;z-index:1}
     .usr-who{display:flex;gap:10px;align-items:center;min-width:0}
     .usr-avatar{width:36px;height:36px;border-radius:12px;background:#e7f3eb;color:var(--green);display:grid;place-items:center;font-weight:900;font-size:12px;flex:none;overflow:hidden}
     .usr-avatar img{width:100%;height:100%;object-fit:cover}
@@ -101,7 +105,7 @@
 <section class="card">
     <div class="section-head">
         <h2>Accounts</h2>
-        <span class="muted" style="font-size:11px">Balances are shown per wallet currency.</span>
+        <span class="muted" style="font-size:11px">Click anywhere on a row (or press Enter) to open the account. Balances are shown per wallet currency.</span>
     </div>
     <div class="table-wrap">
         <table>

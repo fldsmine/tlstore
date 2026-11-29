@@ -207,7 +207,8 @@
                 meta.push(row.email || 'no email');
 
                 return (
-                    '<tr class="usr-row" data-user="' + esc(row.id) + '">' +
+                    '<tr class="usr-row" data-user="' + esc(row.id) + '" data-href="' + esc(row.url) + '"' +
+                    ' tabindex="0" aria-label="Open ' + esc(row.name) + '">' +
                     '<td class="mono">' + esc(row.id) + '</td>' +
                     '<td><div class="usr-who">' + avatar + '<div><strong>' + esc(row.name) + '</strong>' +
                     '<div class="muted">' + esc(meta.join(' · ')) + '</div>' +
@@ -319,6 +320,53 @@
     $perPage.on('change', function () {
         state.per_page = parseInt($(this).val(), 10) || 25;
         reload();
+    });
+
+    /**
+     * The whole row is the target, because on a narrow screen the table scrolls
+     * sideways and the Open button sits off-screen. Navigation goes through the
+     * row's own anchor so Ctrl/Cmd/middle-click still open a new tab and the
+     * browser keeps its normal link behaviour.
+     */
+    function openRow($row, newTab) {
+        var url = $row.data('href') || $row.find('a[href]').first().attr('href');
+        if (!url) {
+            return;
+        }
+        if (newTab) {
+            window.open(url, '_blank', 'noopener');
+            return;
+        }
+        var $link = $row.find('a[href]').first();
+        if ($link.length && $link.attr('href') === url) {
+            $link[0].click();
+            return;
+        }
+        window.location.assign(url);
+    }
+
+    function rowClickIsMine(event) {
+        // Let links, buttons, inputs and text selection do their normal thing.
+        if ($(event.target).closest('a, button, input, select, textarea, label, summary, details').length) {
+            return false;
+        }
+        var selection = window.getSelection ? String(window.getSelection()) : '';
+        return selection === '';
+    }
+
+    $body.on('click', 'tr.usr-row', function (event) {
+        if (!rowClickIsMine(event)) {
+            return;
+        }
+        openRow($(this), event.metaKey || event.ctrlKey || event.shiftKey);
+    });
+
+    $body.on('keydown', 'tr.usr-row', function (event) {
+        if (event.key !== 'Enter') {
+            return;
+        }
+        event.preventDefault();
+        openRow($(this), event.metaKey || event.ctrlKey);
     });
 
     $chips.on('click', '.usr-chip', function () {

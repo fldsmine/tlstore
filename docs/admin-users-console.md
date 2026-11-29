@@ -99,7 +99,15 @@ Filters (all combined, all preserved across pagination):
 The four stat cards show all accounts, active, banned and joined-today, each
 with a hint (new in seven days, active packages, deleted). Rows show
 per-currency wallet totals, withdrawal/referral counts, last device activity and
-an **Open** button into the account workspace. Search wildcards are escaped and
+an **Open** button into the account workspace.
+
+The **whole row is the target**, not just that button: the table is 720px wide
+and scrolls sideways under 760px, so on a phone the Open button sat off-screen.
+Each row carries `data-href`, `tabindex="0"` and a delegated click/Enter
+handler that navigates through the row's own anchor — so Ctrl/Cmd-click still
+opens a new tab, clicks on a link or control inside the row keep their own
+behaviour, and a text selection does not count as a click. Hover and
+`:focus-visible` styles make the target obvious. Search wildcards are escaped and
 the escape character is declared in the SQL (`LIKE … ESCAPE`), because SQLite
 has no default one — `q=%` therefore matches a literal percent sign.
 
