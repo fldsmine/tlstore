@@ -2,9 +2,6 @@
 
 namespace App\Features\Admin\Http\Controllers\Web;
 
-use App\Application\Actions\Moderation\DecideAdShare;
-use App\Application\Actions\Moderation\DecideManualDeposit;
-use App\Application\Actions\Moderation\DecideReviewSubmission;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Models\AdShareEvent;
 use App\Features\Admin\Support\AdminPermissions;
@@ -142,19 +139,6 @@ final class AdminConsoleController
         return back()->with('success', 'Questionnaire version published.');
     }
 
-    public function moderationProof(string $module, string $record)
-    {
-        $this->authorizeModule($module);
-        $path = match ($module) {
-            'deposit-moderation' => ManualDepositSubmission::query()->findOrFail($record)->proof_storage_path,
-            'share-moderation' => AdShareEvent::query()->findOrFail($record)->evidence['screenshot_path'] ?? null,
-            default => abort(404),
-        };
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
-
-        return Storage::disk('local')->download($path);
-    }
-
     public function dashboard(): View
     {
         $admin = Auth::guard('admin')->user();
@@ -169,16 +153,16 @@ final class AdminConsoleController
             $metrics[] = ['label' => 'Users', 'value' => User::query()->count(), 'icon' => 'people', 'url' => route('admin.users.index')];
         }
         if ($can('content')) {
-            $metrics[] = ['label' => 'Active subscriptions', 'value' => DB::table('user_subscriptions')->where('status', 'active')->count(), 'icon' => 'subscriptions'];
+            $metrics[] = ['label' => 'Active subscriptions', 'value' => DB::table('user_subscriptions')->where('status', 'active')->count(), 'icon' => 'subscriptions', 'url' => route('admin.subscription-groups.index')];
         }
         if ($can('moderation.reviews')) {
-            $metrics[] = ['label' => 'Review approvals', 'value' => ReviewSubmission::query()->where('status', 'pending_review')->count(), 'icon' => 'reviews'];
+            $metrics[] = ['label' => 'Review approvals', 'value' => ReviewSubmission::query()->where('status', 'pending_review')->count(), 'icon' => 'reviews', 'url' => route('admin.reviews.index')];
         }
         if ($can('moderation.social')) {
-            $metrics[] = ['label' => 'Ad shares', 'value' => AdShareEvent::query()->where('status', 'pending_validation')->count(), 'icon' => 'campaign'];
+            $metrics[] = ['label' => 'Ad shares', 'value' => AdShareEvent::query()->where('status', 'pending_validation')->count(), 'icon' => 'campaign', 'url' => route('admin.ad-shares.index')];
         }
         if ($can('moderation.deposits')) {
-            $metrics[] = ['label' => 'Manual deposits', 'value' => ManualDepositSubmission::query()->where('status', 'submitted')->count(), 'icon' => 'deposits'];
+            $metrics[] = ['label' => 'Manual deposits', 'value' => ManualDepositSubmission::query()->where('status', 'submitted')->count(), 'icon' => 'deposits', 'url' => route('admin.deposits.index')];
         }
         if ($can('withdrawals')) {
             $metrics[] = ['label' => 'Withdrawals', 'value' => WithdrawalRequest::query()->where('status', 'pending')->count(), 'icon' => 'withdrawals'];
@@ -197,13 +181,13 @@ final class AdminConsoleController
 
         $pendingModules = [];
         if ($can('moderation.reviews')) {
-            $pendingModules[] = ['label' => 'App reviews', 'url' => route('admin.modules.index', 'review-moderation')];
+            $pendingModules[] = ['label' => 'App reviews', 'url' => route('admin.reviews.index')];
         }
         if ($can('moderation.social')) {
-            $pendingModules[] = ['label' => 'Ad shares', 'url' => route('admin.modules.index', 'share-moderation')];
+            $pendingModules[] = ['label' => 'Ad shares', 'url' => route('admin.ad-shares.index')];
         }
         if ($can('moderation.deposits')) {
-            $pendingModules[] = ['label' => 'Manual deposits', 'url' => route('admin.modules.index', 'deposit-moderation')];
+            $pendingModules[] = ['label' => 'Manual deposits', 'url' => route('admin.deposits.index')];
         }
         if ($can('withdrawals')) {
             $pendingModules[] = ['label' => 'Withdrawals', 'url' => route('admin.withdrawals.index')];
@@ -389,26 +373,6 @@ final class AdminConsoleController
 
         try {
             match ($module) {
-                'review-moderation' => app(DecideReviewSubmission::class)->handle(
-                    $admin,
-                    ReviewSubmission::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason_code'] ?? null,
-                    $data['reason'] ?? null,
-                ),
-                'share-moderation' => app(DecideAdShare::class)->handle(
-                    $admin,
-                    AdShareEvent::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason_code'] ?? null,
-                    $data['reason'] ?? null,
-                ),
-                'deposit-moderation' => app(DecideManualDeposit::class)->handle(
-                    $admin,
-                    ManualDepositSubmission::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason'] ?? null,
-                ),
                 'app-reports' => $this->decideAppReport($admin, $record, $data),
                 default => abort(404),
             };

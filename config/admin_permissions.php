@@ -193,7 +193,6 @@ return [
     'modules' => [
         'apps' => 'content',
         'ads' => 'content',
-        'subscription-groups' => 'content',
         'subscription-plans' => 'content',
         'package-addons' => 'content',
         'review-questions' => 'content',
@@ -212,10 +211,7 @@ return [
         'app-versions' => 'content',
         'app-reports' => 'moderation.reports',
         'referrals' => 'operations',
-        'review-moderation' => 'moderation.reviews',
-        'share-moderation' => 'moderation.social',
         'social-follow-activity' => 'moderation.social',
-        'deposit-moderation' => 'moderation.deposits',
         'audit-logs' => 'operations',
         'system-settings' => 'settings',
         'vtu-orders' => 'operations',

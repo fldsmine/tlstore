@@ -11,21 +11,17 @@ use App\Models\Country;
 use App\Models\ExchangeRateSnapshot;
 use App\Models\Faq;
 use App\Models\LegalDocument;
-use App\Models\ManualDepositSubmission;
 use App\Models\PackageAddon;
 use App\Models\ReferralAttribution;
 use App\Models\Region;
 use App\Models\ReviewQuestion;
-use App\Models\ReviewSubmission;
 use App\Models\ReviewTemplate;
 use App\Models\ReviewTemplateVersion;
 use App\Models\ReviewTemplateVersionQuestion;
-use App\Models\SubscriptionGroup;
 use App\Models\SubscriptionPlan;
 use App\Models\SystemSetting;
 use App\Models\Testimonial;
 use App\Models\UserRankLevel;
-use App\Models\AdShareEvent;
 use App\Models\RegionCountry;
 use App\Models\UserSocialFollow;
 use App\Models\VtuOrder;
@@ -72,10 +68,6 @@ return [
             $field('maximum_share', 'Maximum shares', 'integer'), $field('status', 'Status', 'select', true, $status),
             $field('starts_at', 'Starts at', 'datetime'), $field('ends_at', 'Ends at', 'datetime'), $field('featured', 'Featured', 'boolean'),
         ], ['search' => ['title', 'campaign_key', 'type', 'destination_url']]),
-        'subscription-groups' => $module('Subscription groups', SubscriptionGroup::class, ['id', 'group_key', 'name', 'is_active', 'sort_order'], [
-            $field('group_key', 'Group key', 'text', true), $field('name', 'Name', 'text', true), $field('description', 'Description', 'textarea'),
-            $field('is_active', 'Active', 'boolean'), $field('sort_order', 'Order', 'integer'),
-        ]),
         'subscription-plans' => $module('Subscription plans', SubscriptionPlan::class, ['id', 'name', 'subscription_group_id', 'price_minor', 'currency', 'addons', 'is_active'], [
             $field('plan_key', 'Plan key', 'text', true), $field('subscription_group_id', 'Group ID', 'integer'), $field('product_type', 'Product type', 'select', true, ['marketplace_access' => 'Marketplace access']),
             $field('name', 'Name', 'text', true), $field('tier_key', 'Tier key'), $field('addons', 'Requires addon', 'boolean'),
@@ -157,10 +149,7 @@ return [
         ], ['deletable' => false]),
         'app-reports' => $module('App reports', AppReport::class, ['id', 'app.name', 'reporter.username', 'reason_code', 'details', 'status', 'created_at'], [], ['deletable' => false, 'with' => ['app:id,name', 'reporter:id,username'], 'search' => ['reason_code', 'details']]),
         'referrals' => $module('Referral attributions', ReferralAttribution::class, ['id', 'referrer.username', 'referredUser.username', 'status', 'attributed_at'], [], ['deletable' => false, 'with' => ['referrer:id,username', 'referredUser:id,username'], 'search' => ['referrer_user_id', 'referred_user_id']]),
-        'review-moderation' => $module('App review moderation', ReviewSubmission::class, ['id', 'reviewer.username', 'task.campaign.app.name', 'task.reserved_reward_minor', 'answers_count', 'status', 'submitted_at'], [], ['deletable' => false, 'with' => ['reviewer:id,username', 'task.campaign:id,app_id', 'task.campaign.app:id,name', 'answers.question'], 'with_count' => ['answers'], 'search' => ['id']]),
-        'share-moderation' => $module('Ad share moderation', AdShareEvent::class, ['id', 'task.user.username', 'task.ad.title', 'channel', 'evidence', 'status', 'shared_at'], [], ['deletable' => false, 'with' => ['task.user:id,username', 'task.ad:id,title'], 'search' => ['id', 'channel']]),
         'social-follow-activity' => $module('Social follow rewards', UserSocialFollow::class, ['id', 'user.username', 'socialHandle.name', 'status', 'reward_amount_minor', 'currency', 'followed_at'], [], ['deletable' => false, 'search' => ['user_id', 'social_handle_id'], 'with' => ['user:id,username', 'socialHandle:id,name']]),
-        'deposit-moderation' => $module('Manual deposit approvals', ManualDepositSubmission::class, ['id', 'user.username', 'amount_minor', 'currency', 'bank_reference', 'status', 'submitted_at'], [], ['deletable' => false, 'with' => ['user:id,username'], 'search' => ['bank_reference']]),
         'audit-logs' => $module('Audit log', AuditLog::class, ['id', 'adminActor.full_name', 'action', 'entity_type', 'entity_id', 'created_at'], [], ['deletable' => false, 'with' => ['adminActor:id,full_name,email']]),
         'system-settings' => $module('System settings', SystemSetting::class, ['id', 'setting_key', 'value', 'is_public', 'updated_at'], [
             $field('setting_key', 'Setting key', 'text', true), $field('value', 'JSON value', 'json'), $field('is_public', 'Public', 'boolean'),

@@ -9,6 +9,10 @@ use App\Features\Admin\Http\Controllers\Web\CampaignOrderAdminController;
 use App\Features\Admin\Http\Controllers\Web\AdminAccountAdminController;
 use App\Features\Admin\Http\Controllers\Web\SocialPlatformAdminController;
 use App\Features\Admin\Http\Controllers\Web\ReviewCampaignAdminController;
+use App\Features\Admin\Http\Controllers\Web\SubscriptionGroupAdminController;
+use App\Features\Admin\Http\Controllers\Web\DepositModerationController;
+use App\Features\Admin\Http\Controllers\Web\ReviewModerationController;
+use App\Features\Admin\Http\Controllers\Web\AdShareModerationController;
 use App\Features\Admin\Http\Controllers\Web\PaymentOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
@@ -140,7 +144,6 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::get('/review-templates/{template}/versions', [AdminConsoleController::class, 'templateVersions'])->whereNumber('template')->middleware('admin.role:content')->name('review-templates.versions');
         Route::post('/review-templates/{template}/versions', [AdminConsoleController::class, 'createTemplateVersion'])->whereNumber('template')->middleware('admin.role:content')->name('review-templates.versions.store');
         Route::post('/review-templates/{template}/versions/{version}/publish', [AdminConsoleController::class, 'publishTemplateVersion'])->whereNumber('template')->whereNumber('version')->middleware('admin.role:content')->name('review-templates.versions.publish');
-        Route::get('/modules/{module}/{record}/proof', [AdminConsoleController::class, 'moderationProof'])->name('modules.proof');
         Route::get('/users', [UserAdminController::class, 'index'])->middleware('admin.role:users')->name('users.index');
         Route::get('/users/{user}', [UserAdminController::class, 'show'])->whereNumber('user')->middleware('admin.role:users')->name('users.show');
         Route::get('/users/{user}/wallet', [UserAdminController::class, 'wallet'])->whereNumber('user')->middleware('admin.role:users')->name('users.wallet');
@@ -246,6 +249,49 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::get('/modules/review-campaigns/create', fn () => redirect()->route('admin.review-campaigns.create'))->name('modules.review-campaigns.create');
         Route::get('/modules/review-campaigns/{record}/edit', fn (string $record) => redirect()->route('admin.review-campaigns.edit', ['campaign' => $record]))
             ->whereNumber('record')->name('modules.review-campaigns.edit');
+
+        // Standalone subscription-group workspace (replaces the generic
+        // /admin/modules/subscription-groups CRUD). Groups own their CRUD here;
+        // plans stay in the subscription-plans console. The page is also the
+        // overview report: plans per group, activation, members, monthly value.
+        Route::get('/subscription-groups', [SubscriptionGroupAdminController::class, 'index'])->middleware('admin.role:content')->name('subscription-groups.index');
+        Route::get('/subscription-groups/data', [SubscriptionGroupAdminController::class, 'data'])->middleware('admin.role:content')->name('subscription-groups.data');
+        Route::get('/subscription-groups/{group}', [SubscriptionGroupAdminController::class, 'show'])->whereNumber('group')->middleware('admin.role:content')->name('subscription-groups.show');
+        Route::post('/subscription-groups', [SubscriptionGroupAdminController::class, 'store'])->middleware('throttle:30,1')->middleware('admin.role:content')->name('subscription-groups.store');
+        Route::patch('/subscription-groups/{group}', [SubscriptionGroupAdminController::class, 'update'])->whereNumber('group')->middleware('throttle:30,1')->middleware('admin.role:content')->name('subscription-groups.update');
+        Route::post('/subscription-groups/{group}/toggle', [SubscriptionGroupAdminController::class, 'toggle'])->whereNumber('group')->middleware('admin.role:content')->name('subscription-groups.toggle');
+        Route::delete('/subscription-groups/{group}', [SubscriptionGroupAdminController::class, 'destroy'])->whereNumber('group')->middleware('admin.role:content')->name('subscription-groups.destroy');
+        Route::get('/modules/subscription-groups', fn () => redirect()->route('admin.subscription-groups.index'))->name('modules.subscription-groups');
+        Route::get('/modules/subscription-groups/create', fn () => redirect()->route('admin.subscription-groups.index'))->name('modules.subscription-groups.create');
+        Route::get('/modules/subscription-groups/{record}/edit', fn (string $record) => redirect()->route('admin.subscription-groups.index', ['edit' => $record]))
+            ->whereNumber('record')->name('modules.subscription-groups.edit');
+
+        // Manual deposit queue (replaces /admin/modules/deposit-moderation).
+        // Approve/reject are JSON and each one notifies the user.
+        Route::get('/deposits', [DepositModerationController::class, 'index'])->middleware('admin.role:moderation.deposits')->name('deposits.index');
+        Route::get('/deposits/data', [DepositModerationController::class, 'data'])->middleware('admin.role:moderation.deposits')->name('deposits.data');
+        Route::get('/deposits/{deposit}', [DepositModerationController::class, 'show'])->whereNumber('deposit')->middleware('admin.role:moderation.deposits')->name('deposits.show');
+        Route::post('/deposits/{deposit}/decision', [DepositModerationController::class, 'decide'])
+            ->whereNumber('deposit')->middleware('throttle:60,1')->middleware('admin.role:moderation.deposits')->name('deposits.decide');
+        Route::get('/deposits/{deposit}/proof', [DepositModerationController::class, 'proof'])->whereNumber('deposit')->middleware('admin.role:moderation.deposits')->name('deposits.proof');
+        Route::get('/modules/deposit-moderation', fn () => redirect()->route('admin.deposits.index'))->name('modules.deposit-moderation');
+
+        // App review moderation queue (replaces /admin/modules/review-moderation).
+        Route::get('/reviews', [ReviewModerationController::class, 'index'])->middleware('admin.role:moderation.reviews')->name('reviews.index');
+        Route::get('/reviews/data', [ReviewModerationController::class, 'data'])->middleware('admin.role:moderation.reviews')->name('reviews.data');
+        Route::get('/reviews/{submission}', [ReviewModerationController::class, 'show'])->whereNumber('submission')->middleware('admin.role:moderation.reviews')->name('reviews.show');
+        Route::post('/reviews/{submission}/decision', [ReviewModerationController::class, 'decide'])
+            ->whereNumber('submission')->middleware('throttle:60,1')->middleware('admin.role:moderation.reviews')->name('reviews.decide');
+        Route::get('/modules/review-moderation', fn () => redirect()->route('admin.reviews.index'))->name('modules.review-moderation');
+
+        // Ad share moderation queue (replaces /admin/modules/share-moderation).
+        Route::get('/ad-shares', [AdShareModerationController::class, 'index'])->middleware('admin.role:moderation.social')->name('ad-shares.index');
+        Route::get('/ad-shares/data', [AdShareModerationController::class, 'data'])->middleware('admin.role:moderation.social')->name('ad-shares.data');
+        Route::get('/ad-shares/{event}', [AdShareModerationController::class, 'show'])->whereNumber('event')->middleware('admin.role:moderation.social')->name('ad-shares.show');
+        Route::post('/ad-shares/{event}/decision', [AdShareModerationController::class, 'decide'])
+            ->whereNumber('event')->middleware('throttle:60,1')->middleware('admin.role:moderation.social')->name('ad-shares.decide');
+        Route::get('/ad-shares/{event}/proof', [AdShareModerationController::class, 'proof'])->whereNumber('event')->middleware('admin.role:moderation.social')->name('ad-shares.proof');
+        Route::get('/modules/share-moderation', fn () => redirect()->route('admin.ad-shares.index'))->name('modules.share-moderation');
 
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.

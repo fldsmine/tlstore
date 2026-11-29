@@ -36,7 +36,7 @@
         <p class="page-subtitle">Every paid review programme, its budget and slots, and a full report of the reviews submitted against it.</p>
     </div>
     <div class="opt-hero-actions">
-        <a class="button secondary" href="{{ route('admin.modules.index', 'review-moderation') }}">Review queue</a>
+        <a class="button secondary" href="{{ route('admin.reviews.index') }}">Review queue</a>
         <a class="button" href="{{ route('admin.review-campaigns.create') }}">+ New campaign</a>
     </div>
 </div>
@@ -145,7 +145,7 @@
         <footer class="rc-modal-foot">
             <span class="muted" style="font-size:10px">Reviews are decided in the moderation queue.</span>
             <div style="display:flex;gap:8px">
-                <a class="button secondary small" href="{{ route('admin.modules.index', 'review-moderation') }}">Open review queue</a>
+                <a class="button secondary small" href="{{ route('admin.reviews.index') }}">Open review queue</a>
                 <button type="button" class="button secondary small" data-rc-close-review>Close</button>
             </div>
         </footer>

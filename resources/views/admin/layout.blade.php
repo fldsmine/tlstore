@@ -24,8 +24,8 @@
             $groups = [
                 'Workspace' => ['admin.dashboard' => 'Overview', 'admin.users.index' => 'Users', 'admin.admins.index' => 'Admin accounts'],
                 'Marketplace' => ['apps' => 'App catalog', 'admin.review-campaigns.index' => 'Review campaigns', 'ads' => 'Ads listings'],
-                'Packages & rewards' => ['subscription-groups' => 'Subscription groups', 'subscription-plans' => 'Subscription plans', 'package-addons' => 'Package addons', 'rank-levels' => 'Ranking levels', 'referrals' => 'Referrals'],
-                'Moderation' => ['review-moderation' => 'App reviews', 'share-moderation' => 'Ad shares', 'social-follow-activity' => 'Social follow rewards', 'deposit-moderation' => 'Manual deposits', 'admin.gateway-payments.index' => 'Gateway payments', 'admin.gateway-balances.index' => 'Gateway balances', 'admin.withdrawals.index' => 'Withdrawals', 'admin.campaigns.index' => 'Campaign requests', 'app-reports' => 'App reports', 'admin.support-tickets.index' => 'Support tickets'],
+                'Packages & rewards' => ['admin.subscription-groups.index' => 'Subscription groups', 'subscription-plans' => 'Subscription plans', 'package-addons' => 'Package addons', 'rank-levels' => 'Ranking levels', 'referrals' => 'Referrals'],
+                'Moderation' => ['admin.reviews.index' => 'App reviews', 'admin.ad-shares.index' => 'Ad shares', 'social-follow-activity' => 'Social follow rewards', 'admin.deposits.index' => 'Manual deposits', 'admin.gateway-payments.index' => 'Gateway payments', 'admin.gateway-balances.index' => 'Gateway balances', 'admin.withdrawals.index' => 'Withdrawals', 'admin.campaigns.index' => 'Campaign requests', 'app-reports' => 'App reports', 'admin.support-tickets.index' => 'Support tickets'],
                 'Platform content' => ['review-questions' => 'Review questions', 'review-templates' => 'Question templates', 'announcements' => 'Announcements', 'faqs' => 'FAQs', 'testimonials' => 'Testimonials', 'legal-documents' => 'Privacy & terms', 'admin.notifications.index' => 'Email & notification templates', 'admin.telegram.index' => 'Telegram messaging'],
                 'Configuration' => ['admin.settings.index' => 'System settings', 'admin.payment-options.index' => 'Deposit methods', 'admin.withdrawal-options.index' => 'Withdrawal methods', 'banks' => 'Banks', 'countries' => 'Countries', 'regions' => 'Regions', 'region-countries' => 'Region coverage', 'admin.social-platforms.index' => 'Social platforms', 'app-versions' => 'App versions', 'exchange-rates' => 'Exchange rates', 'vtu-orders' => 'VAS orders', 'audit-logs' => 'Audit log'],
             ];
@@ -37,7 +37,7 @@
                 'admin.admins.index' => 'admins',
                 'apps' => 'content',
                 'ads' => 'content',
-                'subscription-groups' => 'content',
+                'admin.subscription-groups.index' => 'content',
                 'subscription-plans' => 'content',
                 'package-addons' => 'content',
                 'review-questions' => 'content',
@@ -55,11 +55,11 @@
                 'audit-logs' => 'operations',
                 'vtu-orders' => 'operations',
                 'exchange-rates' => 'operations',
-                'review-moderation' => 'moderation.reviews',
-                'share-moderation' => 'moderation.social',
+                'admin.reviews.index' => 'moderation.reviews',
+                'admin.ad-shares.index' => 'moderation.social',
                 'social-follow-activity' => 'moderation.social',
                 'app-reports' => 'moderation.reports',
-                'deposit-moderation' => 'moderation.deposits',
+                'admin.deposits.index' => 'moderation.deposits',
                 'banks' => 'payment-options',
                 'admin.gateway-payments.index' => 'gateway-payments',
                 'admin.gateway-balances.index' => 'gateway-balances',
@@ -93,6 +93,14 @@
                             <a class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}"><span class="nav-icon">♙</span>{{ $label }}</a>
                         @elseif($key === 'admin.admins.index')
                             <a class="nav-link {{ request()->routeIs('admin.admins.*') ? 'active' : '' }}" href="{{ route('admin.admins.index') }}"><span class="nav-icon">♙</span>{{ $label }}</a>
+                        @elseif($key === 'admin.subscription-groups.index')
+                            <a class="nav-link {{ request()->routeIs('admin.subscription-groups.*') ? 'active' : '' }}" href="{{ route('admin.subscription-groups.index') }}"><span class="nav-icon">▤</span>{{ $label }}</a>
+                        @elseif($key === 'admin.reviews.index')
+                            <a class="nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}" href="{{ route('admin.reviews.index') }}"><span class="nav-icon">✓</span>{{ $label }}</a>
+                        @elseif($key === 'admin.ad-shares.index')
+                            <a class="nav-link {{ request()->routeIs('admin.ad-shares.*') ? 'active' : '' }}" href="{{ route('admin.ad-shares.index') }}"><span class="nav-icon">↗</span>{{ $label }}</a>
+                        @elseif($key === 'admin.deposits.index')
+                            <a class="nav-link {{ request()->routeIs('admin.deposits.*') ? 'active' : '' }}" href="{{ route('admin.deposits.index') }}"><span class="nav-icon">＋</span>{{ $label }}</a>
                         @elseif($key === 'admin.review-campaigns.index')
                             <a class="nav-link {{ request()->routeIs('admin.review-campaigns.*') ? 'active' : '' }}" href="{{ route('admin.review-campaigns.index') }}"><span class="nav-icon">☑</span>{{ $label }}</a>
                         @elseif($key === 'admin.social-platforms.index')
@@ -114,7 +122,7 @@
                         @elseif(in_array($key, ['apps', 'ads', 'subscription-plans', 'package-addons', 'review-templates', 'review-questions', 'app-versions', 'rank-levels'], true))
                             <a class="nav-link {{ request()->routeIs('admin.console.*') && request()->route('resource') === $key ? 'active' : '' }}" href="{{ route('admin.console.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','subscription-plans'=>'◫','package-addons'=>'◧','review-templates'=>'☰','review-questions'=>'☑','app-versions'=>'⇪','rank-levels'=>'★'} }}</span>{{ $label }}</a>
                         @else
-                            <a class="nav-link {{ $module === $key ? 'active' : '' }}" href="{{ route('admin.modules.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','review-moderation'=>'✓','share-moderation'=>'↗','deposit-moderation'=>'＋','system-settings'=>'⚙','audit-logs'=>'☷',default=>'·'} }}</span>{{ $label }}</a>
+                            <a class="nav-link {{ $module === $key ? 'active' : '' }}" href="{{ route('admin.modules.index', $key) }}"><span class="nav-icon">{{ match($key) {'apps'=>'▣','ads'=>'◈','system-settings'=>'⚙','audit-logs'=>'☷',default=>'·'} }}</span>{{ $label }}</a>
                         @endif
                     @endforeach
                 </div>

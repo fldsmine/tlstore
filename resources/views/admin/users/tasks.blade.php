@@ -17,7 +17,7 @@
 </div>
 
 <section class="card" style="margin-bottom:18px">
-    <div class="section-head"><h2>Review submissions</h2><a class="link" href="{{ route('admin.modules.index', 'review-moderation') }}">Review moderation →</a></div>
+    <div class="section-head"><h2>Review submissions</h2><a class="link" href="{{ route('admin.reviews.index') }}">Review moderation →</a></div>
     <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>App</th><th>Status</th><th>Reward</th><th>Submitted</th><th>Decided</th></tr></thead>
         <tbody>
@@ -42,7 +42,7 @@
 </section>
 
 <section class="card" style="margin-bottom:18px">
-    <div class="section-head"><h2>Ad share tasks</h2><a class="link" href="{{ route('admin.modules.index', 'share-moderation') }}">Share moderation →</a></div>
+    <div class="section-head"><h2>Ad share tasks</h2><a class="link" href="{{ route('admin.ad-shares.index') }}">Share moderation →</a></div>
     <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>Ad</th><th>Status</th><th>Reserved reward</th><th>Claimed</th><th>Completed</th></tr></thead>
         <tbody>

@@ -12,7 +12,7 @@
         <p class="page-subtitle">The accounts users can pay into when a gateway is unavailable. Each method lists the accounts shown on the funding screen, the exchange rate and the charge added on top.</p>
     </div>
     <div class="opt-hero-actions">
-        <a class="button secondary" href="{{ route('admin.modules.index', 'deposit-moderation') }}">Deposit approvals</a>
+        <a class="button secondary" href="{{ route('admin.deposits.index') }}">Deposit approvals</a>
         <button type="button" class="button" id="optCreate">+ New deposit method</button>
     </div>
 </div>

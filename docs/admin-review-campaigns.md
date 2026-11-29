@@ -134,6 +134,6 @@ Every write is audited as `app_review_campaign.created|updated|toggled` with
 | `public/js/admin/review-campaign-form.js` | pickers, money preview, client checks, AJAX save |
 | `tests/Feature/AdminReviewCampaignsTest.php` | legacy forwarding, roles, rows/filters/sort/pagination, report + review fragments, toggle guards, page pickers, create/update money handling and validation, lookups |
 
-Moderation of the reviews themselves still happens in the review queue
-(`/admin/modules/review-moderation`), which the page header and the review dialog
-link to.
+Moderation of the reviews themselves happens in the dedicated queue at
+`/admin/reviews` ([admin-moderation-queues.md](admin-moderation-queues.md)),
+which the page header and the review dialog link to.

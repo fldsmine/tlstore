@@ -57,6 +57,7 @@ renders, generated from the config map.
 | Campaign requests | ✓ | ✓ | · | ✓ | · |
 | Manual deposit moderation | ✓ | ✓ | · | · | ✓ |
 | Catalog, editorial, packages & locations | ✓ | ✓ | ✓ | · | · |
+| Subscription groups overview (`/admin/subscription-groups`) | ✓ | ✓ | ✓ | · | · |
 | Ranking levels | ✓ | ✓ | · | · | · |
 | Questionnaire version links | ✓ | ✓ | · | · | · |
 | Social platforms | ✓ | ✓ | ✓ | · | · |

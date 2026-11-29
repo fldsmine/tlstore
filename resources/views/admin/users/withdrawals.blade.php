@@ -62,7 +62,7 @@
 </section>
 
 <section class="card" style="margin-top:18px">
-    <div class="section-head"><h2>Manual deposit submissions</h2><a class="link" href="{{ route('admin.modules.index', 'deposit-moderation') }}">Deposit moderation →</a></div>
+    <div class="section-head"><h2>Manual deposit submissions</h2><a class="link" href="{{ route('admin.deposits.index') }}">Deposit moderation →</a></div>
     <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>Amount</th><th>Bank reference</th><th>Status</th><th>Submitted</th><th>Reviewed</th></tr></thead>
         <tbody>
