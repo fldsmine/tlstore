@@ -31,6 +31,7 @@
     .usr-pager button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:9px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer}
     .usr-pager button[disabled]{opacity:.45;cursor:not-allowed}
     .usr-pager button.is-current{background:#08734f;border-color:#08734f;color:#fff}
+    [hidden]{display:none !important}
     .usr-toast{position:fixed;right:20px;bottom:20px;z-index:60;max-width:min(420px,92vw);background:#0f3a2a;color:#eafaef;padding:13px 15px;border-radius:13px;box-shadow:0 18px 40px rgba(9,32,23,.3);font-size:12px;font-weight:700;display:flex;gap:10px;align-items:flex-start}
     .usr-toast.is-error{background:#5d1a14;color:#ffeceb}
     .usr-toast button{background:none;border:0;color:inherit;font-size:15px;line-height:1;cursor:pointer;opacity:.7;padding:0}

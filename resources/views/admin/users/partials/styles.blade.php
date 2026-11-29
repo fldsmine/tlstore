@@ -19,9 +19,11 @@
     .action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .uw-panel{position:relative;min-height:80px;transition:opacity .15s}
     .uw-panel.is-loading{opacity:.45;pointer-events:none}
-    .uw-panel::after{content:"";position:absolute;inset:0;border-radius:16px}
-    .uw-panel.is-loading::after{background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.6) 50%,rgba(255,255,255,0) 100%);background-size:200% 100%;animation:uwShimmer 1s linear infinite}
+    /* Only paint the shimmer while loading: an always-on absolutely positioned
+       pseudo-element covers the tab and swallows every click in it. */
+    .uw-panel.is-loading::after{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.6) 50%,rgba(255,255,255,0) 100%);background-size:200% 100%;animation:uwShimmer 1s linear infinite}
     @keyframes uwShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+    [hidden]{display:none !important}
     .uw-toast{position:fixed;right:20px;bottom:20px;z-index:60;max-width:min(420px,92vw);background:#0f3a2a;color:#eafaef;padding:13px 15px;border-radius:13px;box-shadow:0 18px 40px rgba(9,32,23,.3);font-size:12px;font-weight:700;display:flex;gap:10px;align-items:flex-start;animation:uwToastIn .18s ease-out}
     .uw-toast.is-error{background:#5d1a14;color:#ffeceb}
     .uw-toast code{background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px;font-size:12px;letter-spacing:.4px}

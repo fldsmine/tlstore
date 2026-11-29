@@ -327,6 +327,36 @@ class AdminUsersAjaxTest extends TestCase
         $this->assertFalse($user->refresh()->is_banned);
     }
 
+    public function test_the_workspace_styles_never_cover_the_tab_with_an_invisible_overlay(): void
+    {
+        $user = User::factory()->create();
+        $admin = $this->admin('admin');
+
+        $html = $this->actingAs($admin, 'admin')
+            ->get(route('admin.users.show', $user->id))
+            ->assertOk()
+            ->getContent();
+
+        // An always-on, transparent `::after` stretched over the tab body sits
+        // above every form control and link and eats the clicks. The overlay may
+        // only exist while the panel is loading, and it must not hit-test.
+        $this->assertStringNotContainsString('.uw-panel::after{', $html);
+        $this->assertMatchesRegularExpression(
+            '/\.uw-panel\.is-loading::after\{[^}]*pointer-events:none/',
+            $html,
+        );
+
+        // The toasts use `display:flex`, so the `hidden` attribute needs to win.
+        $this->assertStringContainsString('[hidden]{display:none !important}', $html);
+        $this->assertStringContainsString('.uw-toast{', $html);
+        $this->assertStringContainsString('.uw-panel.is-loading{opacity:.45;pointer-events:none}', $html);
+
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('[hidden]{display:none !important}', false);
+    }
+
     public function test_the_panel_endpoint_is_gated_by_the_users_area(): void
     {
         $user = User::factory()->create();
