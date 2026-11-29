@@ -57,12 +57,15 @@ class ActivityTransactionTile extends StatelessWidget {
       accent.withValues(alpha: isDark ? .14 : .07),
       colors.surface,
     );
+    final approvedIcon = _isReward(type)
+        ? Icons.card_giftcard_rounded
+        : Icons.star_rounded;
     final icon = isPending
         ? Icons.schedule_rounded
         : isRejected
         ? Icons.close_rounded
         : isApproved
-        ? Icons.star_rounded
+        ? approvedIcon
         : _icon(type, direction);
     final openDetails =
         onTap ??
@@ -262,6 +265,15 @@ class ActivityTransactionTile extends StatelessWidget {
     if (type.contains('rank') || type.contains('bonus')) return 'Rewards';
     if (type.contains('transfer')) return 'Transfers';
     return direction == 'credit' ? 'Credits' : 'Transactions';
+  }
+
+  /// Bonuses, referral credit, rank earnings and other rewards show a gift
+  /// card once approved; everything else keeps the star.
+  static bool _isReward(String type) {
+    return type.contains('bonus') ||
+        type.contains('referral') ||
+        type.contains('rank') ||
+        type.contains('reward');
   }
 
   static IconData _icon(String type, String? direction) {
