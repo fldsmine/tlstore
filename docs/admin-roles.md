@@ -70,7 +70,8 @@ renders, generated from the config map.
 | Support tickets | ✓ | ✓ | · | ✓ | · |
 | System settings | ✓ | · | · | · | · |
 | API keys & environment | ✓ | · | · | · | · |
-| Referrals, audit log, VAS orders & exchange rates | ✓ | ✓ | · | · | · |
+| Referrals, audit log & VAS orders | ✓ | ✓ | · | · | · |
+| Exchange rates (live reload & manual override) | ✓ | ✓ | · | · | · |
 
 ### User-account actions
 

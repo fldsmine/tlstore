@@ -13,6 +13,7 @@ use App\Features\Admin\Http\Controllers\Web\SubscriptionGroupAdminController;
 use App\Features\Admin\Http\Controllers\Web\DepositModerationController;
 use App\Features\Admin\Http\Controllers\Web\ReviewModerationController;
 use App\Features\Admin\Http\Controllers\Web\AdShareModerationController;
+use App\Features\Admin\Http\Controllers\Web\ExchangeRateAdminController;
 use App\Features\Admin\Http\Controllers\Web\PaymentOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
@@ -292,6 +293,23 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
             ->whereNumber('event')->middleware('throttle:60,1')->middleware('admin.role:moderation.social')->name('ad-shares.decide');
         Route::get('/ad-shares/{event}/proof', [AdShareModerationController::class, 'proof'])->whereNumber('event')->middleware('admin.role:moderation.social')->name('ad-shares.proof');
         Route::get('/modules/share-moderation', fn () => redirect()->route('admin.ad-shares.index'))->name('modules.share-moderation');
+
+        // Exchange-rate console (replaces /admin/modules/exchange-rates).
+        // Live reload writes a dated snapshot per tracked currency; manual edits
+        // write an operator snapshot for one pair when the feed is late or down.
+        Route::get('/exchange-rates', [ExchangeRateAdminController::class, 'index'])->middleware('admin.role:exchange-rates')->name('exchange-rates.index');
+        Route::get('/exchange-rates/data', [ExchangeRateAdminController::class, 'data'])->middleware('admin.role:exchange-rates')->name('exchange-rates.data');
+        Route::get('/exchange-rates/{base}/{quote}', [ExchangeRateAdminController::class, 'show'])
+            ->where(['base' => '[A-Za-z]{3}', 'quote' => '[A-Za-z]{3}'])
+            ->middleware('admin.role:exchange-rates')->name('exchange-rates.show');
+        Route::post('/exchange-rates/manual', [ExchangeRateAdminController::class, 'manual'])
+            ->middleware('throttle:60,1')->middleware('admin.role:exchange-rates')->name('exchange-rates.manual');
+        Route::post('/exchange-rates/refresh', [ExchangeRateAdminController::class, 'refresh'])
+            ->middleware('throttle:6,1')->middleware('admin.role:exchange-rates')->name('exchange-rates.refresh');
+        Route::get('/modules/exchange-rates', fn () => redirect()->route('admin.exchange-rates.index'))->name('modules.exchange-rates');
+        Route::get('/modules/exchange-rates/create', fn () => redirect()->route('admin.exchange-rates.index'))->name('modules.exchange-rates.create');
+        Route::get('/modules/exchange-rates/{record}/edit', fn () => redirect()->route('admin.exchange-rates.index'))
+            ->whereNumber('record')->name('modules.exchange-rates.edit');
 
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.

@@ -101,6 +101,11 @@ return [
             'group' => 'Money',
             'roles' => $moderationTeam,
         ],
+        'exchange-rates' => [
+            'label' => 'Exchange rates (live reload & manual override)',
+            'group' => 'Money',
+            'roles' => $operators,
+        ],
         'moderation.deposits' => [
             'label' => 'Manual deposit moderation',
             'group' => 'Money',
@@ -180,7 +185,7 @@ return [
             'roles' => ['super_admin'],
         ],
         'operations' => [
-            'label' => 'Referrals, audit log, VAS orders & exchange rates',
+            'label' => 'Referrals, audit log & VAS orders',
             'group' => 'Configuration',
             'roles' => $operators,
         ],
@@ -215,6 +220,5 @@ return [
         'audit-logs' => 'operations',
         'system-settings' => 'settings',
         'vtu-orders' => 'operations',
-        'exchange-rates' => 'operations',
     ],
 ];

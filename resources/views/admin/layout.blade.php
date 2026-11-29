@@ -27,7 +27,7 @@
                 'Packages & rewards' => ['admin.subscription-groups.index' => 'Subscription groups', 'subscription-plans' => 'Subscription plans', 'package-addons' => 'Package addons', 'rank-levels' => 'Ranking levels', 'referrals' => 'Referrals'],
                 'Moderation' => ['admin.reviews.index' => 'App reviews', 'admin.ad-shares.index' => 'Ad shares', 'social-follow-activity' => 'Social follow rewards', 'admin.deposits.index' => 'Manual deposits', 'admin.gateway-payments.index' => 'Gateway payments', 'admin.gateway-balances.index' => 'Gateway balances', 'admin.withdrawals.index' => 'Withdrawals', 'admin.campaigns.index' => 'Campaign requests', 'app-reports' => 'App reports', 'admin.support-tickets.index' => 'Support tickets'],
                 'Platform content' => ['review-questions' => 'Review questions', 'review-templates' => 'Question templates', 'announcements' => 'Announcements', 'faqs' => 'FAQs', 'testimonials' => 'Testimonials', 'legal-documents' => 'Privacy & terms', 'admin.notifications.index' => 'Email & notification templates', 'admin.telegram.index' => 'Telegram messaging'],
-                'Configuration' => ['admin.settings.index' => 'System settings', 'admin.payment-options.index' => 'Deposit methods', 'admin.withdrawal-options.index' => 'Withdrawal methods', 'banks' => 'Banks', 'countries' => 'Countries', 'regions' => 'Regions', 'region-countries' => 'Region coverage', 'admin.social-platforms.index' => 'Social platforms', 'app-versions' => 'App versions', 'exchange-rates' => 'Exchange rates', 'vtu-orders' => 'VAS orders', 'audit-logs' => 'Audit log'],
+                'Configuration' => ['admin.settings.index' => 'System settings', 'admin.payment-options.index' => 'Deposit methods', 'admin.withdrawal-options.index' => 'Withdrawal methods', 'banks' => 'Banks', 'countries' => 'Countries', 'regions' => 'Regions', 'region-countries' => 'Region coverage', 'admin.social-platforms.index' => 'Social platforms', 'app-versions' => 'App versions', 'admin.exchange-rates.index' => 'Exchange rates', 'vtu-orders' => 'VAS orders', 'audit-logs' => 'Audit log'],
             ];
             // Which sidebar link needs which capability. The rules themselves
             // live in config/admin_permissions.php, shared with the routes.
@@ -54,7 +54,7 @@
                 'referrals' => 'operations',
                 'audit-logs' => 'operations',
                 'vtu-orders' => 'operations',
-                'exchange-rates' => 'operations',
+                'admin.exchange-rates.index' => 'exchange-rates',
                 'admin.reviews.index' => 'moderation.reviews',
                 'admin.ad-shares.index' => 'moderation.social',
                 'social-follow-activity' => 'moderation.social',
@@ -99,6 +99,8 @@
                             <a class="nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}" href="{{ route('admin.reviews.index') }}"><span class="nav-icon">✓</span>{{ $label }}</a>
                         @elseif($key === 'admin.ad-shares.index')
                             <a class="nav-link {{ request()->routeIs('admin.ad-shares.*') ? 'active' : '' }}" href="{{ route('admin.ad-shares.index') }}"><span class="nav-icon">↗</span>{{ $label }}</a>
+                        @elseif($key === 'admin.exchange-rates.index')
+                            <a class="nav-link {{ request()->routeIs('admin.exchange-rates.*') ? 'active' : '' }}" href="{{ route('admin.exchange-rates.index') }}"><span class="nav-icon">⇄</span>{{ $label }}</a>
                         @elseif($key === 'admin.deposits.index')
                             <a class="nav-link {{ request()->routeIs('admin.deposits.*') ? 'active' : '' }}" href="{{ route('admin.deposits.index') }}"><span class="nav-icon">＋</span>{{ $label }}</a>
                         @elseif($key === 'admin.review-campaigns.index')

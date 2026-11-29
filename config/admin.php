@@ -8,7 +8,6 @@ use App\Models\AppVersion;
 use App\Models\AuditLog;
 use App\Models\Bank;
 use App\Models\Country;
-use App\Models\ExchangeRateSnapshot;
 use App\Models\Faq;
 use App\Models\LegalDocument;
 use App\Models\PackageAddon;
@@ -155,6 +154,5 @@ return [
             $field('setting_key', 'Setting key', 'text', true), $field('value', 'JSON value', 'json'), $field('is_public', 'Public', 'boolean'),
         ], ['deletable' => false, 'search' => ['setting_key']]),
         'vtu-orders' => $module('VAS orders', VtuOrder::class, ['id', 'user_id', 'service', 'service_id', 'provider', 'charged_amount_minor', 'currency', 'status', 'refunded', 'created_at'], [], ['deletable' => false, 'search' => ['service', 'service_id', 'provider', 'status']]),
-        'exchange-rates' => $module('Exchange rate snapshots', ExchangeRateSnapshot::class, ['id', 'base_currency', 'quote_currency', 'rate', 'source', 'is_fallback', 'fetched_at'], [], ['deletable' => false, 'search' => ['base_currency', 'quote_currency', 'source']]),
     ],
 ];
