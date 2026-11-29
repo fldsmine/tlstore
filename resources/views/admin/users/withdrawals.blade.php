@@ -24,7 +24,7 @@
     <section class="card">
         <div class="section-head">
             <h2>Payout method</h2>
-            <a class="link" href="{{ route('admin.modules.index', 'withdrawal-options') }}">Methods →</a>
+            <a class="link" href="{{ route('admin.withdrawal-options.index') }}">Methods →</a>
         </div>
         @if($account->payoutProfile)
             <div class="detail-row"><span>Saved option</span><strong>{{ $account->payoutProfile->option?->name ?? 'Method #'.$account->payoutProfile->withdrawal_option_id }}</strong></div>

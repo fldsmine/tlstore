@@ -20,6 +20,9 @@ its own settlement flow, documented in [admin-withdrawals.md](admin-withdrawals.
 Campaign orders are no longer a generic module either: they have a review
 queue with an approval/refund flow, documented in
 [admin-campaign-orders.md](admin-campaign-orders.md).
+Payment options and withdrawal options left the module system too: they are
+stand-alone catalogs with structured editors for their JSON columns, documented
+in [admin-option-catalogs.md](admin-option-catalogs.md).
 
 `/admin/modules/{module}` and `/admin/modules/{module}/create` for these eight
 slugs redirect to the matching console, so old bookmarks keep working.

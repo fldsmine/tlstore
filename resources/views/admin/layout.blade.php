@@ -27,14 +27,14 @@
                 'Packages & rewards' => ['subscription-groups' => 'Subscription groups', 'subscription-plans' => 'Subscription plans', 'package-addons' => 'Package addons', 'rank-levels' => 'Ranking levels', 'referrals' => 'Referrals'],
                 'Moderation' => ['review-moderation' => 'App reviews', 'share-moderation' => 'Ad shares', 'social-follow-activity' => 'Social follow rewards', 'deposit-moderation' => 'Manual deposits', 'admin.gateway-payments.index' => 'Gateway payments', 'admin.gateway-balances.index' => 'Gateway balances', 'admin.withdrawals.index' => 'Withdrawals', 'admin.campaigns.index' => 'Campaign requests', 'app-reports' => 'App reports', 'admin.support-tickets.index' => 'Support tickets'],
                 'Platform content' => ['review-questions' => 'Review questions', 'review-templates' => 'Question templates', 'announcements' => 'Announcements', 'faqs' => 'FAQs', 'testimonials' => 'Testimonials', 'legal-documents' => 'Privacy & terms', 'admin.notifications.index' => 'Email & notification templates', 'admin.telegram.index' => 'Telegram messaging'],
-                'Configuration' => ['admin.settings.index' => 'System settings', 'payment-options' => 'Payment gateways', 'withdrawal-options' => 'Withdrawal methods', 'banks' => 'Banks', 'countries' => 'Countries', 'regions' => 'Regions', 'region-countries' => 'Region coverage', 'social-handles' => 'Social platforms', 'app-versions' => 'App versions', 'exchange-rates' => 'Exchange rates', 'vtu-orders' => 'VAS orders', 'audit-logs' => 'Audit log'],
+                'Configuration' => ['admin.settings.index' => 'System settings', 'admin.payment-options.index' => 'Deposit methods', 'admin.withdrawal-options.index' => 'Withdrawal methods', 'banks' => 'Banks', 'countries' => 'Countries', 'regions' => 'Regions', 'region-countries' => 'Region coverage', 'social-handles' => 'Social platforms', 'app-versions' => 'App versions', 'exchange-rates' => 'Exchange rates', 'vtu-orders' => 'VAS orders', 'audit-logs' => 'Audit log'],
             ];
             $roleModules = match ($role) {
-                'super_admin' => [...array_keys(config('admin.modules')), 'admin.users.index', 'admin.withdrawals.index', 'admin.campaigns.index', 'admin.settings.index', 'admin.support-tickets.index', 'admin.notifications.index', 'admin.telegram.index', 'admin.gateway-payments.index', 'admin.gateway-balances.index'],
-                'admin' => [...array_values(array_diff(array_keys(config('admin.modules')), ['admins', 'system-settings'])), 'admin.users.index', 'admin.withdrawals.index', 'admin.campaigns.index', 'admin.support-tickets.index', 'admin.notifications.index', 'admin.telegram.index', 'admin.gateway-payments.index'],
+                'super_admin' => [...array_keys(config('admin.modules')), 'admin.users.index', 'admin.withdrawals.index', 'admin.campaigns.index', 'admin.payment-options.index', 'admin.withdrawal-options.index', 'admin.settings.index', 'admin.support-tickets.index', 'admin.notifications.index', 'admin.telegram.index', 'admin.gateway-payments.index', 'admin.gateway-balances.index'],
+                'admin' => [...array_values(array_diff(array_keys(config('admin.modules')), ['admins', 'system-settings'])), 'admin.users.index', 'admin.withdrawals.index', 'admin.campaigns.index', 'admin.payment-options.index', 'admin.withdrawal-options.index', 'admin.support-tickets.index', 'admin.notifications.index', 'admin.telegram.index', 'admin.gateway-payments.index'],
                 'content_admin' => ['apps','review-campaigns','ads','subscription-groups','subscription-plans','package-addons','review-questions','review-templates','announcements','faqs','testimonials','legal-documents','countries','regions','region-countries','social-handles','app-versions'],
                 'moderator' => ['review-moderation','share-moderation','social-follow-activity','app-reports','admin.campaigns.index','admin.users.index','admin.support-tickets.index'],
-                'finance' => ['deposit-moderation','admin.gateway-payments.index','admin.withdrawals.index','payment-options','withdrawal-options','banks','admin.users.index'],
+                'finance' => ['deposit-moderation','admin.gateway-payments.index','admin.withdrawals.index','admin.payment-options.index','admin.withdrawal-options.index','banks','admin.users.index'],
                 default => [],
             };
             $module = request()->route('module');
@@ -60,6 +60,10 @@
                             <a class="nav-link {{ request()->routeIs('admin.withdrawals.*') ? 'active' : '' }}" href="{{ route('admin.withdrawals.index') }}"><span class="nav-icon">↙</span>{{ $label }}</a>
                         @elseif($key === 'admin.campaigns.index')
                             <a class="nav-link {{ request()->routeIs('admin.campaigns.*') ? 'active' : '' }}" href="{{ route('admin.campaigns.index') }}"><span class="nav-icon">◈</span>{{ $label }}</a>
+                        @elseif($key === 'admin.payment-options.index')
+                            <a class="nav-link {{ request()->routeIs('admin.payment-options.*') ? 'active' : '' }}" href="{{ route('admin.payment-options.index') }}"><span class="nav-icon">⇩</span>{{ $label }}</a>
+                        @elseif($key === 'admin.withdrawal-options.index')
+                            <a class="nav-link {{ request()->routeIs('admin.withdrawal-options.*') ? 'active' : '' }}" href="{{ route('admin.withdrawal-options.index') }}"><span class="nav-icon">⇧</span>{{ $label }}</a>
                         @elseif($key === 'admin.gateway-payments.index')
                             <a class="nav-link {{ request()->routeIs('admin.gateway-payments.*') ? 'active' : '' }}" href="{{ route('admin.gateway-payments.index') }}"><span class="nav-icon">₦</span>{{ $label }}</a>
                         @elseif($key === 'admin.gateway-balances.index')

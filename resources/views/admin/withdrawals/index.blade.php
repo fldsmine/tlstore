@@ -85,7 +85,7 @@
         <p class="page-subtitle">Review payout requests, verify the payout details and settle them against the wallet ledger.</p>
     </div>
     <div class="wd-hero-actions">
-        <a class="button secondary" href="{{ route('admin.modules.index', 'withdrawal-options') }}">Withdrawal methods</a>
+        <a class="button secondary" href="{{ route('admin.withdrawal-options.index') }}">Withdrawal methods</a>
         <button type="button" class="button secondary" id="wdRefresh">↻ Refresh</button>
     </div>
 </div>

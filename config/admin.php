@@ -14,7 +14,6 @@ use App\Models\Faq;
 use App\Models\LegalDocument;
 use App\Models\ManualDepositSubmission;
 use App\Models\PackageAddon;
-use App\Models\PaymentOption;
 use App\Models\ReferralAttribution;
 use App\Models\Region;
 use App\Models\ReviewQuestion;
@@ -28,7 +27,6 @@ use App\Models\SubscriptionPlan;
 use App\Models\SystemSetting;
 use App\Models\Testimonial;
 use App\Models\UserRankLevel;
-use App\Models\WithdrawalOption;
 use App\Models\AdShareEvent;
 use App\Models\Admin;
 use App\Models\RegionCountry;
@@ -155,16 +153,6 @@ return [
         'region-countries' => $module('Region coverage', RegionCountry::class, ['id', 'region_id', 'country_code', 'created_at'], [
             $field('region_id', 'Region ID', 'integer', true), $field('country_code', 'Country code', 'text', true),
         ]),
-        'withdrawal-options' => $module('Withdrawal methods', WithdrawalOption::class, ['id', 'option_id', 'name', 'currency', 'tax', 'min_withdrawal', 'is_available', 'order'], [
-            $field('option_id', 'Method key', 'text', true), $field('name', 'Name', 'text', true), $field('icon', 'Icon'),
-            $field('description', 'Description', 'textarea'), $field('fields', 'Required fields', 'json', true), $field('currency', 'Base currency', 'text', true), $field('tax', 'Fee percent', 'decimal'),
-            $field('min_withdrawal', 'Minimum withdrawal', 'decimal'), $field('is_available', 'Available', 'boolean'), $field('order', 'Order', 'integer'),
-        ], ['deletable' => false]),
-        'payment-options' => $module('Payment gateways', PaymentOption::class, ['id', 'name', 'currency', 'method_code', 'gateway_alias', 'status'], [
-            $field('name', 'Name', 'text', true), $field('currency', 'Currency', 'text', true), $field('symbol', 'Symbol'), $field('method_code', 'Method code', 'text', true),
-            $field('gateway_alias', 'Gateway alias', 'text', true), $field('percent_charge', 'Percent charge', 'decimal'), $field('fixed_charge', 'Fixed charge', 'decimal'), $field('rate', 'Exchange rate', 'decimal', true),
-            $field('description', 'Description', 'textarea'), $field('addresses', 'Deposit addresses / instructions (JSON)', 'json', true), $field('logo', 'Logo URL'), $field('status', 'Active', 'boolean'), $field('order', 'Display order', 'integer'),
-        ], ['deletable' => false]),
         'banks' => $module('Banks', Bank::class, ['id', 'country', 'name', 'code', 'type', 'is_active'], [
             $field('country', 'Country code', 'text', true), $field('name', 'Bank name', 'text', true), $field('code', 'Bank code', 'text', true), $field('paystack_code', 'Paystack code'),
             $field('flutterwave_code', 'Flutterwave code'), $field('institution_code', 'Institution code'), $field('tag', 'Tag'), $field('type', 'Type'), $field('is_active', 'Active', 'boolean'),

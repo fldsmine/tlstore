@@ -421,7 +421,7 @@ final class AdminConsoleController
         $allowed = match ($role) {
             'content_admin' => ['apps', 'review-campaigns', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'social-handles', 'app-versions'],
             'moderator' => ['review-moderation', 'share-moderation', 'social-follow-activity', 'app-reports'],
-            'finance' => ['deposit-moderation', 'payment-options', 'withdrawal-options', 'banks'],
+            'finance' => ['deposit-moderation', 'banks'],
             default => [],
         };
         abort_unless(in_array($module, $allowed, true), 403);

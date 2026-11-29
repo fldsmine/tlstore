@@ -6,6 +6,8 @@ use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
 use App\Features\Admin\Http\Controllers\Web\ModuleConsoleController;
 use App\Features\Admin\Http\Controllers\Web\CampaignOrderAdminController;
+use App\Features\Admin\Http\Controllers\Web\PaymentOptionAdminController;
+use App\Features\Admin\Http\Controllers\Web\WithdrawalOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
 use App\Features\Admin\Http\Controllers\Web\UserAdminController;
 use App\Features\Admin\Http\Controllers\Web\GatewayPaymentAdminController;
@@ -162,6 +164,34 @@ Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources
         Route::post('/campaigns/{order}/decide', [CampaignOrderAdminController::class, 'decide'])
             ->whereNumber('order')->middleware('throttle:30,1')->name('campaigns.decide');
         Route::get('/modules/campaign-orders', fn () => redirect()->route('admin.campaigns.index'))->name('modules.campaign-orders');
+
+        // Standalone deposit-method + withdrawal-method pages (replace the
+        // generic /admin/modules/{payment-options,withdrawal-options} CRUD).
+        Route::get('/payment-options', [PaymentOptionAdminController::class, 'index'])->name('payment-options.index');
+        Route::get('/payment-options/data', [PaymentOptionAdminController::class, 'data'])->name('payment-options.data');
+        Route::get('/payment-options/{option}', [PaymentOptionAdminController::class, 'show'])->whereNumber('option')->name('payment-options.show');
+        Route::post('/payment-options', [PaymentOptionAdminController::class, 'store'])->middleware('throttle:30,1')->name('payment-options.store');
+        Route::patch('/payment-options/{option}', [PaymentOptionAdminController::class, 'update'])->whereNumber('option')->name('payment-options.update');
+        Route::post('/payment-options/{option}/toggle', [PaymentOptionAdminController::class, 'toggle'])->whereNumber('option')->name('payment-options.toggle');
+        Route::delete('/payment-options/{option}', [PaymentOptionAdminController::class, 'destroy'])->whereNumber('option')->name('payment-options.destroy');
+
+        Route::get('/withdrawal-options', [WithdrawalOptionAdminController::class, 'index'])->name('withdrawal-options.index');
+        Route::get('/withdrawal-options/data', [WithdrawalOptionAdminController::class, 'data'])->name('withdrawal-options.data');
+        Route::get('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'show'])->whereNumber('option')->name('withdrawal-options.show');
+        Route::post('/withdrawal-options', [WithdrawalOptionAdminController::class, 'store'])->middleware('throttle:30,1')->name('withdrawal-options.store');
+        Route::patch('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'update'])->whereNumber('option')->name('withdrawal-options.update');
+        Route::post('/withdrawal-options/{option}/toggle', [WithdrawalOptionAdminController::class, 'toggle'])->whereNumber('option')->name('withdrawal-options.toggle');
+        Route::delete('/withdrawal-options/{option}', [WithdrawalOptionAdminController::class, 'destroy'])->whereNumber('option')->name('withdrawal-options.destroy');
+
+        Route::get('/modules/payment-options', fn () => redirect()->route('admin.payment-options.index'))->name('modules.payment-options');
+        Route::get('/modules/payment-options/create', fn () => redirect()->route('admin.payment-options.index'))->name('modules.payment-options.create');
+        Route::get('/modules/payment-options/{record}/edit', fn (string $record) => redirect()->route('admin.payment-options.index', ['edit' => $record]))
+            ->whereNumber('record')->name('modules.payment-options.edit');
+
+        Route::get('/modules/withdrawal-options', fn () => redirect()->route('admin.withdrawal-options.index'))->name('modules.withdrawal-options');
+        Route::get('/modules/withdrawal-options/create', fn () => redirect()->route('admin.withdrawal-options.index'))->name('modules.withdrawal-options.create');
+        Route::get('/modules/withdrawal-options/{record}/edit', fn (string $record) => redirect()->route('admin.withdrawal-options.index', ['edit' => $record]))
+            ->whereNumber('record')->name('modules.withdrawal-options.edit');
 
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.
