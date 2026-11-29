@@ -93,8 +93,14 @@
         if (payload.header) {
             $header.html(payload.header);
         }
-        if (typeof payload.html === 'string') {
-            $panel.html(payload.html);
+        // The panel endpoint answers with `html`; account actions answer with
+        // `panel`. Replacing the body is what refreshes the lists below a form
+        // and clears its inputs, so both shapes have to be honoured.
+        var html = typeof payload.html === 'string'
+            ? payload.html
+            : (typeof payload.panel === 'string' ? payload.panel : null);
+        if (html !== null) {
+            $panel.html(html);
         }
         var tab = payload.tab || $panel.data('tab') || 'overview';
         $panel.data('tab', tab);

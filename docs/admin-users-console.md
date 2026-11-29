@@ -56,6 +56,12 @@ which is nothing next to the paging query on an admin screen but worth knowing
 before adding more chips. `meta` is the paginator (`current_page`, `last_page`,
 `total`, `from`, `to`).
 
+The panel endpoint calls its rendered fragment `html`; the action endpoints call
+it `panel`. The workspace script accepts either when it swaps the tab body —
+that swap is also what refreshes the lists underneath a form (notification
+history, wallet balances, ledger entries) and clears the form's inputs, so a
+response must always carry the freshly rendered tab, never just a message.
+
 Actions answer JSON only when the request asks for it (`Accept:
 application/json`, which the scripts always send). A plain form post — no JS, an
 old bookmark, a test — still redirects with a flash message, so the two paths

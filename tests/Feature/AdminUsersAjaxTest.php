@@ -249,9 +249,37 @@ class AdminUsersAjaxTest extends TestCase
 
         $this->assertStringContainsString('Ledger entries', $response->json('panel'));
         $this->assertStringContainsString('255.00 NGN', $response->json('panel'));
+        // The refreshed panel is what the console swaps in, so the ledger row
+        // below the form has to be part of it.
+        $this->assertStringContainsString('Goodwill credit', $response->json('panel'));
 
         $wallet = Wallet::query()->where('user_id', $user->id)->where('wallet_type', 'share')->firstOrFail();
         $this->assertSame(25500, (int) $wallet->balance_minor);
+    }
+
+    public function test_notifying_over_ajax_returns_the_notifications_panel_with_the_new_message(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($this->admin('moderator'), 'admin')
+            ->postJson(route('admin.users.action', [$user->id, 'notify']), [
+                'title' => 'Payout needs a new bank account',
+                'body' => 'Please add a payout method so we can settle your request.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('tab', 'notifications');
+
+        $panel = $response->json('panel');
+        $this->assertStringContainsString('Notification history', $panel);
+        $this->assertStringContainsString('Payout needs a new bank account', $panel);
+        $this->assertStringContainsString('Send an in-app notification', $panel);
+        $this->assertStringContainsString('data-uw-action', $panel);
+        $this->assertStringContainsString('Notification', $response->json('header'));
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $user->id,
+            'title' => 'Payout needs a new bank account',
+        ]);
     }
 
     public function test_ajax_validation_errors_come_back_as_json(): void
