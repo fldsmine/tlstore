@@ -39,12 +39,14 @@ class ActivityTransactionTile extends StatelessWidget {
         status == 'approved' || status == 'completed' || status == 'success';
     final isDark = theme.brightness == Brightness.dark;
     final credit = direction == 'credit';
+    final isDebit = direction == 'debit';
     final description = transaction['description']?.toString().trim() ?? '';
     final title = preferDescriptionTitle && description.isNotEmpty
         ? description
         : _title(type, direction, description);
     final category = _category(type, direction);
-    final accent = isPending
+    // Status keeps its own voice for the chip (amber pending, green approved…).
+    final statusAccent = isPending
         ? (isDark ? const Color(0xFFF1C566) : const Color(0xFF8A5A00))
         : isRejected
         ? (isDark ? const Color(0xFFFF9A94) : const Color(0xFFB3261E))
@@ -53,6 +55,10 @@ class ActivityTransactionTile extends StatelessWidget {
         : credit
         ? colors.primary
         : colors.error;
+    // Money out is money out: a debit reads in colors.error even when the
+    // ledger says approved. Only a touch of it — amount, icon, icon border and
+    // tile border — while the status chip keeps the status colour.
+    final accent = isDebit ? colors.error : statusAccent;
     final background = Color.alphaBlend(
       accent.withValues(alpha: isDark ? .14 : .07),
       colors.surface,
@@ -84,10 +90,12 @@ class ActivityTransactionTile extends StatelessWidget {
         side: BorderSide(
           color: isRejected || isPending
               ? Colors.transparent
+              : isDebit
+              ? accent.withValues(alpha: .38)
               : isApproved
               ? accent.withValues(alpha: .42)
               : colors.outlineVariant.withValues(alpha: .75),
-          width: (isPending || isApproved ? 1.5 : 1) * scale,
+          width: (isPending || isApproved || isDebit ? 1.5 : 1) * scale,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -109,6 +117,12 @@ class ActivityTransactionTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: isDark ? .22 : .13),
                     borderRadius: BorderRadius.circular(16 * scale),
+                    border: isDebit
+                        ? Border.all(
+                            color: accent.withValues(alpha: .45),
+                            width: 1 * scale,
+                          )
+                        : null,
                   ),
                   child: Icon(icon, size: 25 * scale, color: accent),
                 ),
@@ -164,9 +178,9 @@ class ActivityTransactionTile extends StatelessWidget {
                       SizedBox(height: 6 * scale),
                       _StatusChip(
                         label: _statusLabel(status),
-                        color: accent,
+                        color: statusAccent,
                         background: Color.alphaBlend(
-                          accent.withValues(alpha: isDark ? .24 : .13),
+                          statusAccent.withValues(alpha: isDark ? .24 : .13),
                           colors.surface,
                         ),
                         pulse: isPending,
