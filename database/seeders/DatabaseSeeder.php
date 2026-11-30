@@ -23,12 +23,12 @@ class DatabaseSeeder extends Seeder
             PackageAddonSeeder::class,
         ]);
 
-        /* Everything below is demo content. It is only safe to insert outside
+        // Everything below is demo content. It is only safe to insert outside
         // production: it creates demo administrators, demo users, synthetic
         // wallet balances and sample platform activity.
         if (! app()->environment(['local', 'testing', 'staging'])) {
             return;
-        }*/
+        }
 
         $this->call([
             UserRankLevelSeeder::class,

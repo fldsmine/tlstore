@@ -53,37 +53,41 @@ class AdminUsersAreaTest extends TestCase
         $this->get(route('admin.users.show', $user->id))->assertRedirect(route('admin.login'));
     }
 
-    public function test_the_list_searches_filters_and_hides_deleted_accounts_by_default(): void
+    public function test_the_directory_searches_filters_and_hides_deleted_accounts_by_default(): void
     {
-        $adaeze = User::factory()->create(['full_name' => 'Adaeze Okafor', 'username' => 'adaeze-'.Str::lower(Str::random(5))]);
-        $banned = User::factory()->create(['full_name' => 'Banned Person', 'is_banned' => true, 'status' => 'banned']);
-        $deleted = User::factory()->create(['full_name' => 'Deleted Person']);
-        $deleted->delete();
+        User::factory()->create(['full_name' => 'Adaeze Okafor', 'username' => 'adaeze-'.Str::lower(Str::random(5))]);
+        User::factory()->create(['full_name' => 'Banned Person', 'is_banned' => true, 'status' => 'banned']);
+        User::factory()->create(['full_name' => 'Deleted Person'])->delete();
 
-        $this->actingAs($this->admin('admin'), 'admin')
+        $admin = $this->admin('admin');
+
+        // The page is a shell; the accounts come from the JSON endpoint.
+        $this->actingAs($admin, 'admin')
             ->get(route('admin.users.index'))
             ->assertOk()
-            ->assertSee('Adaeze Okafor')
-            ->assertSee('Banned Person')
-            ->assertDontSee('Deleted Person');
+            ->assertSee('id="usrBody"', false)
+            ->assertSee('js/admin/users.js', false);
 
-        $this->actingAs($this->admin('admin'), 'admin')
-            ->get(route('admin.users.index', ['q' => 'Adaeze']))
-            ->assertOk()
-            ->assertSee('Adaeze Okafor')
-            ->assertDontSee('Banned Person');
+        $names = static fn ($response): array => collect($response->json('rows'))->pluck('name')->all();
 
-        $this->actingAs($this->admin('admin'), 'admin')
-            ->get(route('admin.users.index', ['state' => 'banned']))
-            ->assertOk()
-            ->assertSee('Banned Person')
-            ->assertDontSee('Adaeze Okafor');
+        $default = $this->actingAs($admin, 'admin')->getJson(route('admin.users.data'))->assertOk();
+        $this->assertContains('Adaeze Okafor', $names($default));
+        $this->assertContains('Banned Person', $names($default));
+        $this->assertNotContains('Deleted Person', $names($default));
+        $this->assertSame(2, $default->json('meta.total'));
+        $this->assertArrayHasKey('all', $default->json('counts'));
+        $this->assertCount(4, $default->json('stats'));
 
-        $this->actingAs($this->admin('admin'), 'admin')
-            ->get(route('admin.users.index', ['deleted' => 'only']))
-            ->assertOk()
-            ->assertSee('Deleted Person')
-            ->assertDontSee('Adaeze Okafor');
+        $search = $this->actingAs($admin, 'admin')->getJson(route('admin.users.data', ['q' => 'Adaeze']))->assertOk();
+        $this->assertSame(['Adaeze Okafor'], $names($search));
+
+        $banned = $this->actingAs($admin, 'admin')->getJson(route('admin.users.data', ['state' => 'banned']))->assertOk();
+        $this->assertSame(['Banned Person'], $names($banned));
+        $this->assertSame('banned', $banned->json('filters.state'));
+
+        $deleted = $this->actingAs($admin, 'admin')->getJson(route('admin.users.data', ['deleted' => 'only']))->assertOk();
+        $this->assertSame(['Deleted Person'], $names($deleted));
+        $this->assertTrue($deleted->json('rows.0.trashed'));
     }
 
     public function test_every_account_tab_renders(): void

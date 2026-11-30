@@ -22,8 +22,8 @@ trait ProvidesDemoAccountPassword
             return $password;
         }
 
-        if (app()->environment(['production', 'local', 'testing'])) {
-            $generated = Str::password(8);
+        if (app()->environment(['local', 'testing'])) {
+            $generated = Str::password(24);
 
             $this->command?->warn(
                 'SYSTEM_ACCOUNT_PASSWORD is missing or too weak; using a one-off demo password: '.$generated
@@ -42,12 +42,13 @@ trait ProvidesDemoAccountPassword
 
     private function isAcceptableDemoPassword(string $password): bool
     {
-        if (mb_strlen($password) < 8) {
+        if (mb_strlen($password) < 12) {
             return false;
         }
 
         return ! in_array(mb_strtolower($password), [
             'password123!',
+            'meandmyson',
             'adminadmin12',
             'changeme1234',
             'letmein12345',

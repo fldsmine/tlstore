@@ -2,16 +2,12 @@
 
 namespace App\Features\Admin\Http\Controllers\Web;
 
-use App\Application\Actions\Campaigns\DecideCampaignOrder;
-use App\Application\Actions\Moderation\DecideAdShare;
-use App\Application\Actions\Moderation\DecideManualDeposit;
-use App\Application\Actions\Moderation\DecideReviewSubmission;
-use App\Application\Actions\Moderation\SettleWithdrawal;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Models\AdShareEvent;
-use App\Models\AuditLog;
+use App\Features\Admin\Support\AdminPermissions;
 use App\Models\Admin;
 use App\Models\AppReport;
+use App\Models\AuditLog;
 use App\Models\ManualDepositSubmission;
 use App\Models\ReviewSubmission;
 use App\Models\ReviewQuestion;
@@ -143,42 +139,73 @@ final class AdminConsoleController
         return back()->with('success', 'Questionnaire version published.');
     }
 
-    public function moderationProof(string $module, string $record)
-    {
-        $this->authorizeModule($module);
-        $path = match ($module) {
-            'deposit-moderation' => ManualDepositSubmission::query()->findOrFail($record)->proof_storage_path,
-            'share-moderation' => AdShareEvent::query()->findOrFail($record)->evidence['screenshot_path'] ?? null,
-            default => abort(404),
-        };
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
-
-        return Storage::disk('local')->download($path);
-    }
-
     public function dashboard(): View
     {
-        $metrics = [
-            ['label' => 'Users', 'value' => User::query()->count(), 'icon' => 'people', 'url' => route('admin.users.index')],
-            ['label' => 'Active subscriptions', 'value' => DB::table('user_subscriptions')->where('status', 'active')->count(), 'icon' => 'subscriptions'],
-            ['label' => 'Review approvals', 'value' => ReviewSubmission::query()->where('status', 'pending_review')->count(), 'icon' => 'reviews'],
-            ['label' => 'Ad shares', 'value' => AdShareEvent::query()->where('status', 'pending_validation')->count(), 'icon' => 'campaign'],
-            ['label' => 'Manual deposits', 'value' => ManualDepositSubmission::query()->where('status', 'submitted')->count(), 'icon' => 'deposits'],
-            ['label' => 'Withdrawals', 'value' => WithdrawalRequest::query()->where('status', 'pending')->count(), 'icon' => 'withdrawals'],
-            ['label' => 'User campaign orders', 'value' => UserCampaignOrder::query()->where('status', 'pending')->count(), 'icon' => 'orders'],
-            ['label' => 'Open app reports', 'value' => AppReport::query()->whereIn('status', ['pending', 'open', 'new'])->count(), 'icon' => 'reports'],
-        ];
-        $recentAudit = AuditLog::query()->with('adminActor:id,full_name,email')->latest()->limit(12)->get();
+        $admin = Auth::guard('admin')->user();
+        $role = $admin?->role;
+
+        // The overview only shows queues and counts the signed-in role may
+        // actually open; the policy lives in config/admin_permissions.php.
+        $can = static fn (string $area): bool => AdminPermissions::allows($role, $area);
+
+        $metrics = [];
+        if ($can('users')) {
+            $metrics[] = ['label' => 'Users', 'value' => User::query()->count(), 'icon' => 'people', 'url' => route('admin.users.index')];
+        }
+        if ($can('content')) {
+            $metrics[] = ['label' => 'Active subscriptions', 'value' => DB::table('user_subscriptions')->where('status', 'active')->count(), 'icon' => 'subscriptions', 'url' => route('admin.subscription-groups.index')];
+        }
+        if ($can('moderation.reviews')) {
+            $metrics[] = ['label' => 'Review approvals', 'value' => ReviewSubmission::query()->where('status', 'pending_review')->count(), 'icon' => 'reviews', 'url' => route('admin.reviews.index')];
+        }
+        if ($can('moderation.social')) {
+            $metrics[] = ['label' => 'Ad shares', 'value' => AdShareEvent::query()->where('status', 'pending_validation')->count(), 'icon' => 'campaign', 'url' => route('admin.ad-shares.index')];
+        }
+        if ($can('moderation.deposits')) {
+            $metrics[] = ['label' => 'Manual deposits', 'value' => ManualDepositSubmission::query()->where('status', 'submitted')->count(), 'icon' => 'deposits', 'url' => route('admin.deposits.index')];
+        }
+        if ($can('withdrawals')) {
+            $metrics[] = ['label' => 'Withdrawals', 'value' => WithdrawalRequest::query()->where('status', 'pending')->count(), 'icon' => 'withdrawals'];
+        }
+        if ($can('campaigns')) {
+            $metrics[] = ['label' => 'User campaign orders', 'value' => UserCampaignOrder::query()->where('status', 'pending')->count(), 'icon' => 'orders'];
+        }
+        if ($can('moderation.reports')) {
+            $metrics[] = ['label' => 'Open app reports', 'value' => AppReport::query()->whereIn('status', ['pending', 'open', 'new'])->count(), 'icon' => 'reports'];
+        }
+
+        $canViewAudit = $can('operations');
+        $recentAudit = $canViewAudit
+            ? AuditLog::query()->with('adminActor:id,full_name,email')->latest()->limit(12)->get()
+            : collect();
+
+        $pendingModules = [];
+        if ($can('moderation.reviews')) {
+            $pendingModules[] = ['label' => 'App reviews', 'url' => route('admin.reviews.index')];
+        }
+        if ($can('moderation.social')) {
+            $pendingModules[] = ['label' => 'Ad shares', 'url' => route('admin.ad-shares.index')];
+        }
+        if ($can('moderation.deposits')) {
+            $pendingModules[] = ['label' => 'Manual deposits', 'url' => route('admin.deposits.index')];
+        }
+        if ($can('withdrawals')) {
+            $pendingModules[] = ['label' => 'Withdrawals', 'url' => route('admin.withdrawals.index')];
+        }
+        if ($can('campaigns')) {
+            $pendingModules[] = ['label' => 'Campaign requests', 'url' => route('admin.campaigns.index')];
+        }
+        if ($can('moderation.reports')) {
+            $pendingModules[] = ['label' => 'App reports', 'url' => route('admin.modules.index', 'app-reports')];
+        }
 
         return view('admin.dashboard', [
             'title' => 'Overview',
-            'admin' => Auth::guard('admin')->user(),
+            'admin' => $admin,
             'metrics' => $metrics,
             'recentAudit' => $recentAudit,
-            'pendingModules' => [
-                'review-moderation', 'share-moderation', 'deposit-moderation',
-                'withdrawal-moderation', 'campaign-orders', 'app-reports',
-            ],
+            'pendingModules' => $pendingModules,
+            'canViewAudit' => $canViewAudit,
         ]);
     }
 
@@ -337,7 +364,7 @@ final class AdminConsoleController
         $definition = $this->module($module);
         $this->authorizeModule($module);
         $data = $request->validate([
-            'decision' => ['required', 'string', Rule::in(['approved', 'rejected', 'paid'])],
+            'decision' => ['required', 'string', Rule::in(['approved', 'rejected'])],
             'reason_code' => ['nullable', 'string', 'max:80'],
             'reason' => ['nullable', 'string', 'max:2000'],
             'provider_reference' => ['nullable', 'string', 'max:191'],
@@ -346,39 +373,6 @@ final class AdminConsoleController
 
         try {
             match ($module) {
-                'review-moderation' => app(DecideReviewSubmission::class)->handle(
-                    $admin,
-                    ReviewSubmission::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason_code'] ?? null,
-                    $data['reason'] ?? null,
-                ),
-                'share-moderation' => app(DecideAdShare::class)->handle(
-                    $admin,
-                    AdShareEvent::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason_code'] ?? null,
-                    $data['reason'] ?? null,
-                ),
-                'deposit-moderation' => app(DecideManualDeposit::class)->handle(
-                    $admin,
-                    ManualDepositSubmission::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason'] ?? null,
-                ),
-                'withdrawal-moderation' => app(SettleWithdrawal::class)->handle(
-                    $admin,
-                    WithdrawalRequest::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['provider_reference'] ?? null,
-                    $data['reason'] ?? null,
-                ),
-                'campaign-orders' => app(DecideCampaignOrder::class)->handle(
-                    $admin,
-                    UserCampaignOrder::query()->findOrFail($record),
-                    $data['decision'],
-                    $data['reason'] ?? null,
-                ),
                 'app-reports' => $this->decideAppReport($admin, $record, $data),
                 default => abort(404),
             };
@@ -420,22 +414,8 @@ final class AdminConsoleController
     {
         /** @var Admin|null $admin */
         $admin = Auth::guard('admin')->user();
-        $role = (string) ($admin?->role ?? '');
-        if ($role === 'super_admin') {
-            return;
-        }
-        if ($role === 'admin') {
-            abort_unless(! in_array($module, ['admins', 'system-settings'], true), 403);
 
-            return;
-        }
-        $allowed = match ($role) {
-            'content_admin' => ['apps', 'review-campaigns', 'ads', 'subscription-groups', 'subscription-plans', 'package-addons', 'review-questions', 'review-templates', 'announcements', 'faqs', 'testimonials', 'legal-documents', 'countries', 'regions', 'region-countries', 'social-handles', 'app-versions'],
-            'moderator' => ['review-moderation', 'share-moderation', 'social-follow-activity', 'app-reports', 'campaign-orders'],
-            'finance' => ['deposit-moderation', 'withdrawal-moderation', 'payment-options', 'withdrawal-options', 'banks'],
-            default => [],
-        };
-        abort_unless(in_array($module, $allowed, true), 403);
+        abort_unless(AdminPermissions::allowsModule($admin?->role, $module), 403);
     }
 
     private function validatedValues(Request $request, array $definition, ?Model $record = null): array

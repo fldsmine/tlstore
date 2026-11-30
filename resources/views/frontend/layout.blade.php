@@ -19,7 +19,7 @@
     <meta property="og:title" content="@yield('title', $defaultTitle)">
     <meta property="og:description" content="@yield('description', $defaultDescription)">
     <meta property="og:url" content="@yield('canonical', url()->current())">
-    <meta property="og:image" content="@yield('og_image', asset('images/tlstore.png'))">
+    <meta property="og:image" content="@yield('og_image', asset('images/tlstore.jpg'))">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="{{ asset('images/favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">

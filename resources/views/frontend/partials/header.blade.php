@@ -5,7 +5,7 @@
 @endphp
 <header class="site-header" id="siteHeader">
     <div class="wrap hdr">
-        <a class="brand" href="{{ url('/') }}" aria-label="{{ $appName }} home">
+        <a class="" href="{{ url('/') }}" aria-label="{{ $appName }} home">
             <img src="{{ asset('images/logo-long.png') }}" alt="{{ $appName }}" width="150" height="34">
         </a>
         <nav class="nav-links" aria-label="Primary">

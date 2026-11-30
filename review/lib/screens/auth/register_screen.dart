@@ -16,6 +16,7 @@ import '../../widgets/country_picker.dart';
 import '../legal_document_screen.dart';
 import '../home_screen.dart';
 import 'account_access_screen.dart';
+import 'login_screen.dart';
 import 'two_factor_challenge_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -288,7 +289,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               state: error.accountState!,
               reason: error.accountReason ?? error.message,
               supportEmail: error.supportEmail,
-              onLogout: () => Navigator.of(context).pop(),
+              onLogout: _closeRegister,
             ),
           ),
         );
@@ -302,6 +303,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _loadingProvider = null;
         });
     }
+  }
+
+  /// Registration can be the only route on the stack — a referral deep link or
+  /// the intro gate opens it with `pushAndRemoveUntil` / `pushReplacement`, so
+  /// there is nothing underneath to pop back to. Popping in that case left an
+  /// empty navigator (a blank page); open sign-in instead.
+  void _closeRegister() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+    );
   }
 
   void _policy(String label) {
@@ -320,8 +336,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => Navigator.of(context).pop(),
+          key: const Key('register-back'),
+          icon: Icon(
+            Navigator.of(context).canPop()
+                ? Icons.arrow_back_rounded
+                : Icons.close_rounded,
+          ),
+          tooltip: Navigator.of(context).canPop() ? 'Back' : 'Sign in',
+          onPressed: _closeRegister,
         ),
       ),
       body: SafeArea(
@@ -546,7 +568,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 17),
             Center(
               child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _closeRegister,
                 child: const Text(
                   'Already have an account?  Sign in',
                   style: TextStyle(

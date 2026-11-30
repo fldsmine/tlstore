@@ -1,13 +1,9 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
 @php
     $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
 @endphp
-@include('admin.users._header', ['tab' => 'withdrawals'])
-
 <div class="grid detail-grid" style="align-items:start">
     <section class="card">
         <div class="section-head"><h2>Withdrawal summary</h2><span class="badge">{{ number_format($requests->total()) }} requests</span></div>
@@ -24,7 +20,7 @@
     <section class="card">
         <div class="section-head">
             <h2>Payout method</h2>
-            <a class="link" href="{{ route('admin.modules.index', 'withdrawal-options') }}">Methods →</a>
+            <a class="link" href="{{ route('admin.withdrawal-options.index') }}">Methods →</a>
         </div>
         @if($account->payoutProfile)
             <div class="detail-row"><span>Saved option</span><strong>{{ $account->payoutProfile->option?->name ?? 'Method #'.$account->payoutProfile->withdrawal_option_id }}</strong></div>
@@ -36,7 +32,7 @@
 </div>
 
 <section class="card" style="margin-top:18px">
-    <div class="section-head"><h2>Withdrawal requests</h2><a class="link" href="{{ route('admin.modules.index', 'withdrawal-moderation') }}">Withdrawal moderation →</a></div>
+    <div class="section-head"><h2>Withdrawal requests</h2><a class="link" href="{{ route('admin.withdrawals.index') }}">Withdrawals workspace →</a></div>
     <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>Wallet</th><th>Amount</th><th>Fee</th><th>Method</th><th>Status</th><th>Requested</th><th>Processed</th><th>Note</th></tr></thead>
         <tbody>
@@ -62,7 +58,7 @@
 </section>
 
 <section class="card" style="margin-top:18px">
-    <div class="section-head"><h2>Manual deposit submissions</h2><a class="link" href="{{ route('admin.modules.index', 'deposit-moderation') }}">Deposit moderation →</a></div>
+    <div class="section-head"><h2>Manual deposit submissions</h2><a class="link" href="{{ route('admin.deposits.index') }}">Deposit moderation →</a></div>
     <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>Amount</th><th>Bank reference</th><th>Status</th><th>Submitted</th><th>Reviewed</th></tr></thead>
         <tbody>
@@ -81,4 +77,3 @@
         </tbody>
     </table></div>
 </section>
-@endsection

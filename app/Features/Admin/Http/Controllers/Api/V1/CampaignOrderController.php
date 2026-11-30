@@ -27,6 +27,11 @@ final class CampaignOrderController
         ]);
         $result = $decide->handle($request->user(), $order, $data['decision'], $data['note'] ?? null);
 
-        return response()->json(['data' => $result, 'message' => $data['decision'] === 'rejected' ? 'Campaign rejected and top-up funds refunded.' : 'Campaign approved.']);
+        return response()->json([
+            'data' => $result,
+            'message' => $data['decision'] === 'rejected'
+                ? 'Campaign rejected. The campaign budget was refunded to the top-up wallet; the service fee is non-refundable.'
+                : 'Campaign approved.',
+        ]);
     }
 }

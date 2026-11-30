@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\EnsureAdminAccount;
+use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureUserAccount;
 use App\Http\Middleware\EnsureTwoFactorAuthenticated;
 
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin.account' => EnsureAdminAccount::class,
+            'admin.role' => EnsureAdminRole::class,
             'user.account' => EnsureUserAccount::class,
             'user.two-factor' => EnsureTwoFactorAuthenticated::class,
         ]);

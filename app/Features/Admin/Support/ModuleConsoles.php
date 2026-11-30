@@ -1,0 +1,1157 @@
+<?php
+
+namespace App\Features\Admin\Support;
+
+use App\Application\Money\CurrencyMinorUnits;
+use App\Enums\BillingInterval;
+use App\Enums\CampaignStatus;
+use App\Enums\ReviewQuestionType;
+use App\Models\Ad;
+use App\Models\App as StoreApp;
+use App\Models\AppVersion;
+use App\Models\PackageAddon;
+use App\Models\ReviewQuestion;
+use App\Models\ReviewTemplate;
+use App\Models\ReviewTemplateVersion;
+use App\Models\ReviewTemplateVersionQuestion;
+use App\Models\SubscriptionGroup;
+use App\Models\SubscriptionPlan;
+use App\Models\UserPackageAddon;
+use App\Models\UserRankLevel;
+use App\Models\UserSubscription;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+
+/**
+ * Definitions for the module consoles that replace the generic
+ * `/admin/modules/{module}` CRUD screens: the marketplace catalog (apps, ads),
+ * packages (subscription plans, add-ons, ranking levels) and platform content
+ * (question templates, the question bank, app releases).
+ *
+ * Each definition drives the same Blade shell and jQuery layer: the query and
+ * filters, the card the console renders, the stat strip, and the fields of the
+ * slide-over editor (which double as the server-side validation rules).
+ */
+final class ModuleConsoles
+{
+    /** Resources that have a dedicated console. */
+    public const RESOURCES = [
+        'apps', 'ads', 'subscription-plans', 'package-addons',
+        'review-templates', 'review-questions', 'app-versions', 'rank-levels',
+    ];
+
+    public static function has(string $resource): bool
+    {
+        return in_array($resource, self::RESOURCES, true);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function get(string $resource): array
+    {
+        return match ($resource) {
+            'apps' => self::apps(),
+            'ads' => self::ads(),
+            'subscription-plans' => self::plans(),
+            'package-addons' => self::addons(),
+            'review-templates' => self::reviewTemplates(),
+            'review-questions' => self::reviewQuestions(),
+            'app-versions' => self::appVersions(),
+            'rank-levels' => self::rankLevels(),
+        };
+    }
+
+    // -----------------------------------------------------------------------
+    // App catalog
+    // -----------------------------------------------------------------------
+
+    private static function apps(): array
+    {
+        $status = ['active' => 'Active', 'inactive' => 'Inactive', 'archived' => 'Archived'];
+
+        return [
+            'key' => 'apps',
+            'label' => 'App catalog',
+            'noun' => 'app',
+            'eyebrow' => 'Marketplace',
+            'title' => 'App catalog',
+            'subtitle' => 'Every store listing customers can review, with its reward, store rating and campaign limits.',
+            'icon' => '▣',
+            'model' => StoreApp::class,
+            'deletable' => false,
+            'creatable' => true,
+            'search' => ['name', 'developer', 'category', 'short_code'],
+            'search_placeholder' => 'Search apps, developers or categories…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest first',
+                'name' => 'Name A → Z',
+                'rating' => 'Highest store rating',
+                'reviews' => 'Most store reviews',
+            ],
+            'filters' => [
+                ['key' => 'store', 'label' => 'Store', 'options' => self::distinct(StoreApp::class, 'store')],
+                ['key' => 'status', 'label' => 'Status', 'options' => $status],
+                ['key' => 'featured', 'label' => 'Placement', 'options' => ['1' => 'Featured only', '0' => 'Standard only']],
+            ],
+            'query' => static fn (): Builder => StoreApp::query()->withCount('screenshots'),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['store'] ?? '') !== '', fn (Builder $q) => $q->where('store', $f['store']))
+                    ->when(($f['status'] ?? '') !== '', fn (Builder $q) => $q->where('status', $f['status']))
+                    ->when(($f['featured'] ?? '') !== '', fn (Builder $q) => $q->where('featured', $f['featured'] === '1'));
+
+                match ($f['sort'] ?? 'newest') {
+                    'name' => $query->orderByRaw('LOWER(name)'),
+                    'rating' => $query->orderByDesc('rating')->orderByDesc('total_reviews'),
+                    'reviews' => $query->orderByDesc('total_reviews'),
+                    default => $query->orderByDesc('created_at')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (StoreApp $app): array {
+                $currency = strtoupper((string) ($app->currency ?: 'USD'));
+
+                return [
+                    'title' => (string) $app->name,
+                    'subtitle' => trim(($app->developer ?: 'Unknown developer').' · '.($app->category ?: 'Uncategorised'), ' ·'),
+                    'media' => $app->app_icon,
+                    'initials' => Str::upper(Str::substr((string) $app->short_code ?: (string) $app->name, 0, 2)),
+                    'badge' => ['label' => ucfirst((string) ($app->status ?: 'active')), 'tone' => self::toneForStatus((string) ($app->status ?: 'active'))],
+                    'facts' => [
+                        ['label' => 'Store', 'value' => (string) ($app->store ?: '—')],
+                        ['label' => 'Rating', 'value' => number_format((float) $app->rating, 1).' ★'],
+                        ['label' => 'Store reviews', 'value' => number_format((int) $app->total_reviews)],
+                        ['label' => 'Review reward', 'value' => number_format((float) $app->review_reward, 2).' '.$currency],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'featured', 'label' => 'Featured', 'on' => (bool) $app->featured],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Listings', 'value' => number_format(StoreApp::query()->count()), 'icon' => '▣', 'hint' => 'Apps in the catalog'],
+                ['label' => 'Live', 'value' => number_format(StoreApp::query()->where('status', 'active')->count()), 'icon' => '✓', 'hint' => 'Visible to customers'],
+                ['label' => 'Featured', 'value' => number_format(StoreApp::query()->where('featured', true)->count()), 'icon' => '★', 'hint' => 'Shown first in the app'],
+                ['label' => 'Store reviews', 'value' => number_format((int) StoreApp::query()->sum('total_reviews')), 'icon' => '☰', 'hint' => 'Combined store totals'],
+            ],
+            'fields' => [
+                self::field('name', 'App name', 'Identity', 'text', ['required', 'string', 'max:180']),
+                self::field('short_code', 'Short code', 'Identity', 'text', ['required', 'string', 'max:12'], ['help' => 'Unique handle used by the mobile app.']),
+                self::field('developer', 'Developer', 'Identity', 'text', ['required', 'string', 'max:180']),
+                self::field('category', 'Category', 'Identity', 'text', ['required', 'string', 'max:100']),
+                self::field('store', 'Store', 'Identity', 'select', ['required', 'string', 'max:80'], ['options' => ['Google Play' => 'Google Play', 'Apple App Store' => 'Apple App Store', 'Samsung Galaxy Store' => 'Samsung Galaxy Store']]),
+                self::field('brand_color', 'Brand colour', 'Identity', 'color', ['required', 'string', 'max:7'], ['default' => '#08734f']),
+                self::field('description', 'Description', 'Identity', 'textarea', ['required', 'string', 'max:4000']),
+                self::field('store_link', 'Store link', 'Identity', 'url', ['nullable', 'url', 'max:255']),
+
+                self::field('rating', 'Store rating', 'Metrics & rewards', 'decimal', ['nullable', 'numeric', 'min:0', 'max:5'], ['help' => 'Out of 5, as shown on the store.']),
+                self::field('total_reviews', 'Store review count', 'Metrics & rewards', 'number', ['nullable', 'integer', 'min:0'], ['default' => 0]),
+                self::field('review_reward', 'Reward per review', 'Metrics & rewards', 'decimal', ['nullable', 'numeric', 'min:0'], ['help' => 'Display reward in major currency units.']),
+                self::field('maximum_review', 'Maximum reviews', 'Metrics & rewards', 'number', ['nullable', 'integer', 'min:0'], ['help' => 'Campaign cap per review listing.']),
+                self::field('paid_amount', 'Campaign budget', 'Metrics & rewards', 'decimal', ['nullable', 'numeric', 'min:0']),
+                self::field('currency', 'Currency', 'Metrics & rewards', 'text', ['nullable', 'string', 'size:3'], ['default' => 'USD']),
+                self::field('location', 'Location', 'Metrics & rewards', 'text', ['nullable', 'string', 'max:32']),
+
+                self::field('status', 'Status', 'Visibility', 'select', ['required', 'in:active,inactive,archived'], ['options' => $status, 'default' => 'active']),
+                self::field('featured', 'Featured listing', 'Visibility', 'toggle', ['boolean'], ['help' => 'Featured apps lead the marketplace rails.']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Ads listings
+    // -----------------------------------------------------------------------
+
+    private static function ads(): array
+    {
+        $status = [];
+        foreach (CampaignStatus::cases() as $case) {
+            $status[$case->value] = Str::headline($case->value);
+        }
+
+        return [
+            'key' => 'ads',
+            'label' => 'Ads listings',
+            'noun' => 'campaign',
+            'eyebrow' => 'Marketplace',
+            'title' => 'Ads listings',
+            'subtitle' => 'Social share campaigns, their reward pool and the share slots still available.',
+            'icon' => '◈',
+            'model' => Ad::class,
+            'deletable' => true,
+            'creatable' => true,
+            'search' => ['title', 'campaign_key', 'type', 'destination_url'],
+            'search_placeholder' => 'Search campaigns, keys or destination URLs…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest first',
+                'ending' => 'Ending soonest',
+                'pool' => 'Largest reward pool',
+                'shares' => 'Most approved shares',
+            ],
+            'filters' => [
+                ['key' => 'status', 'label' => 'Status', 'options' => $status],
+                ['key' => 'type', 'label' => 'Platform', 'options' => self::distinct(Ad::class, 'type')],
+                ['key' => 'featured', 'label' => 'Placement', 'options' => ['1' => 'Featured only', '0' => 'Standard only']],
+            ],
+            'query' => static fn (): Builder => Ad::query(),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['status'] ?? '') !== '', fn (Builder $q) => $q->where('status', $f['status']))
+                    ->when(($f['type'] ?? '') !== '', fn (Builder $q) => $q->where('type', $f['type']))
+                    ->when(($f['featured'] ?? '') !== '', fn (Builder $q) => $q->where('featured', $f['featured'] === '1'));
+
+                match ($f['sort'] ?? 'newest') {
+                    'ending' => $query->orderByRaw('COALESCE(ends_at, "9999-12-31")')->orderByDesc('id'),
+                    'pool' => $query->orderByDesc('paid_amount'),
+                    'shares' => $query->orderByDesc('total_share'),
+                    default => $query->orderByDesc('created_at')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (Ad $ad): array {
+                $currency = strtoupper((string) ($ad->currency ?: 'USD'));
+                $status = $ad->status instanceof CampaignStatus ? $ad->status : CampaignStatus::tryFrom((string) $ad->status);
+                $approved = (int) $ad->total_share;
+                $max = (int) $ad->maximum_share;
+
+                return [
+                    'title' => (string) $ad->title,
+                    'subtitle' => trim(Str::headline((string) ($ad->type ?: 'others')).' · '.($ad->campaign_key ?: 'no key'), ' ·'),
+                    'media' => $ad->creative_path,
+                    'initials' => Str::upper(Str::substr((string) ($ad->title ?: 'AD'), 0, 2)),
+                    'badge' => [
+                        'label' => $status ? Str::headline($status->value) : 'Draft',
+                        'tone' => self::toneForStatus($status?->value ?? 'draft'),
+                    ],
+                    'facts' => [
+                        ['label' => 'Reward pool', 'value' => number_format((float) $ad->paid_amount, 2).' '.$currency],
+                        ['label' => 'Per share', 'value' => number_format((float) $ad->share_reward, 2).' '.$currency],
+                        ['label' => 'Approved shares', 'value' => number_format($approved).' / '.($max > 0 ? number_format($max) : '∞')],
+                        ['label' => 'Ends', 'value' => $ad->ends_at?->format('d M Y') ?: 'Open-ended'],
+                    ],
+                    'progress' => $max > 0 ? (int) max(0, min(100, round($approved / $max * 100))) : null,
+                    'toggles' => [
+                        ['key' => 'featured', 'label' => 'Featured', 'on' => (bool) $ad->featured],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Campaigns', 'value' => number_format(Ad::query()->count()), 'icon' => '◈', 'hint' => 'All ad campaigns'],
+                ['label' => 'Live', 'value' => number_format(Ad::query()->where('status', CampaignStatus::Active->value)->count()), 'icon' => '✓', 'hint' => 'Accepting shares'],
+                ['label' => 'Approved shares', 'value' => number_format((int) Ad::query()->sum('total_share')), 'icon' => '↗', 'hint' => 'Shares paid out'],
+                ['label' => 'Featured', 'value' => number_format(Ad::query()->where('featured', true)->count()), 'icon' => '★', 'hint' => 'Pinned in the app'],
+            ],
+            'fields' => [
+                self::field('title', 'Campaign title', 'Campaign', 'text', ['required', 'string', 'max:180']),
+                self::field('campaign_key', 'Campaign key', 'Campaign', 'text', ['required', 'string', 'max:64'], ['help' => 'Stable identifier used by the mobile app.']),
+                self::field('type', 'Platform / type', 'Campaign', 'text', ['required', 'string', 'max:48'], ['help' => 'For example whatsapp, x, instagram or others.']),
+                self::field('description', 'Instructions', 'Campaign', 'textarea', ['nullable', 'string', 'max:4000']),
+                self::field('share_message', 'Share message', 'Campaign', 'textarea', ['nullable', 'string', 'max:2000']),
+                self::field('destination_url', 'Target URL', 'Campaign', 'url', ['nullable', 'url', 'max:255']),
+
+                self::field('paid_amount', 'Reward pool', 'Rewards & slots', 'decimal', ['required', 'numeric', 'min:0'], ['help' => 'Total budget in major currency units.']),
+                self::field('share_reward', 'Reward per share', 'Rewards & slots', 'decimal', ['required', 'numeric', 'min:0']),
+                self::field('currency', 'Currency', 'Rewards & slots', 'text', ['required', 'string', 'size:3'], ['default' => 'USD']),
+                self::field('maximum_share', 'Maximum shares', 'Rewards & slots', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('total_share', 'Approved shares', 'Rewards & slots', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('location', 'Location', 'Rewards & slots', 'text', ['nullable', 'string', 'max:32']),
+
+                self::field('status', 'Status', 'Schedule & visibility', 'select', ['required', 'in:'.implode(',', array_map(static fn (CampaignStatus $case): string => $case->value, CampaignStatus::cases()))], ['options' => $status, 'default' => CampaignStatus::Draft->value]),
+                self::field('starts_at', 'Starts at', 'Schedule & visibility', 'datetime', ['nullable', 'date']),
+                self::field('ends_at', 'Ends at', 'Schedule & visibility', 'datetime', ['nullable', 'date', 'after_or_equal:starts_at']),
+                self::field('featured', 'Featured campaign', 'Schedule & visibility', 'toggle', ['boolean']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Subscription plans
+    // -----------------------------------------------------------------------
+
+    private static function plans(): array
+    {
+        $intervals = [];
+        foreach (BillingInterval::cases() as $case) {
+            $intervals[$case->value] = Str::headline($case->value);
+        }
+
+        return [
+            'key' => 'subscription-plans',
+            'label' => 'Subscription plans',
+            'noun' => 'plan',
+            'eyebrow' => 'Packages & rewards',
+            'title' => 'Subscription plans',
+            'subtitle' => 'Pricing, referral economics and the task limits each plan unlocks.',
+            'icon' => '◫',
+            'model' => SubscriptionPlan::class,
+            'deletable' => false,
+            'creatable' => true,
+            'search' => ['name', 'plan_key', 'tier_key', 'product_type'],
+            'search_placeholder' => 'Search plans by name, key or tier…',
+            'default_sort' => 'price',
+            'sorts' => [
+                'price' => 'Price: low → high',
+                'price_desc' => 'Price: high → low',
+                'name' => 'Name A → Z',
+                'newest' => 'Newest first',
+            ],
+            'filters' => [
+                ['key' => 'group', 'label' => 'Group', 'options' => SubscriptionGroup::query()->orderBy('sort_order')->orderBy('name')->pluck('name', 'id')->all()],
+                ['key' => 'interval', 'label' => 'Billing', 'options' => $intervals],
+                ['key' => 'active', 'label' => 'Availability', 'options' => ['1' => 'Active only', '0' => 'Inactive only']],
+            ],
+            'query' => static fn (): Builder => SubscriptionPlan::query()->with('group:id,name')->withCount('subscriptions'),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['group'] ?? '') !== '', fn (Builder $q) => $q->where('subscription_group_id', (int) $f['group']))
+                    ->when(($f['interval'] ?? '') !== '', fn (Builder $q) => $q->where('billing_interval', $f['interval']))
+                    ->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'));
+
+                match ($f['sort'] ?? 'price') {
+                    'price_desc' => $query->orderByDesc('price_minor'),
+                    'name' => $query->orderByRaw('LOWER(name)'),
+                    'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+                    default => $query->orderBy('price_minor'),
+                };
+            },
+            'card' => static function (SubscriptionPlan $plan): array {
+                $currency = strtoupper((string) ($plan->currency ?: 'USD'));
+                $interval = $plan->billing_interval instanceof BillingInterval ? $plan->billing_interval->value : (string) $plan->billing_interval;
+                $productType = $plan->product_type instanceof \BackedEnum ? (string) $plan->product_type->value : (string) $plan->product_type;
+
+                return [
+                    'title' => (string) $plan->name,
+                    'subtitle' => trim(($plan->plan_key ?: 'no-key').' · '.($plan->group?->name ?: Str::headline($productType)), ' ·'),
+                    'media' => null,
+                    'initials' => Str::upper(Str::substr((string) $plan->tier_key ?: (string) $plan->name, 0, 2)),
+                    'badge' => [
+                        'label' => $plan->is_active ? 'Active' : 'Inactive',
+                        'tone' => $plan->is_active ? 'green' : 'muted',
+                    ],
+                    'facts' => [
+                        ['label' => 'Price / term', 'value' => self::money((int) $plan->price_minor, $currency).' '.$currency],
+                        ['label' => 'Billing', 'value' => Str::headline($interval ?: 'monthly').' ×'.max(1, (int) $plan->duration_count)],
+                        ['label' => 'Subscribers', 'value' => number_format((int) ($plan->subscriptions_count ?? 0))],
+                        ['label' => 'Review limit', 'value' => $plan->max_review_tasks ? number_format((int) $plan->max_review_tasks).' tasks' : 'Unlimited'],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_active', 'label' => 'Available', 'on' => (bool) $plan->is_active],
+                        ['key' => 'is_special', 'label' => 'Featured', 'on' => (bool) $plan->is_special],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Plans', 'value' => number_format(SubscriptionPlan::query()->count()), 'icon' => '◫', 'hint' => 'Across every group'],
+                ['label' => 'Active', 'value' => number_format(SubscriptionPlan::query()->where('is_active', true)->count()), 'icon' => '✓', 'hint' => 'Purchasable right now'],
+                ['label' => 'Subscribers', 'value' => number_format(UserSubscription::query()->count()), 'icon' => '♙', 'hint' => 'Subscription records'],
+                ['label' => 'Featured', 'value' => number_format(SubscriptionPlan::query()->where('is_special', true)->count()), 'icon' => '★', 'hint' => 'Highlighted tier'],
+            ],
+            'fields' => [
+                self::field('name', 'Plan name', 'Identity', 'text', ['required', 'string', 'max:180']),
+                self::field('plan_key', 'Plan key', 'Identity', 'text', ['required', 'string', 'max:64']),
+                self::field('subscription_group_id', 'Group', 'Identity', 'select', ['nullable', 'integer', 'exists:subscription_groups,id'], ['options' => SubscriptionGroup::query()->orderBy('sort_order')->orderBy('name')->pluck('name', 'id')->all()]),
+                self::field('product_type', 'Product type', 'Identity', 'select', ['required', 'string', 'max:32'], ['options' => ['marketplace_access' => 'Marketplace access'], 'default' => 'marketplace_access']),
+                self::field('tier_key', 'Tier key', 'Identity', 'text', ['nullable', 'string', 'max:64']),
+
+                self::field('billing_interval', 'Billing interval', 'Pricing', 'select', ['required', 'in:weekly,monthly,quarterly'], ['options' => $intervals, 'default' => 'monthly']),
+                self::field('duration_count', 'Term count', 'Pricing', 'number', ['required', 'integer', 'min:1'], ['default' => 1, 'help' => 'How many billing intervals the term lasts.']),
+                self::field('price_minor', 'Price (minor units)', 'Pricing', 'number', ['required', 'integer', 'min:0'], ['help' => 'Stored in minor units, e.g. 150000 = ₦1,500.00.']),
+                self::field('currency', 'Currency', 'Pricing', 'text', ['required', 'string', 'size:3'], ['default' => 'NGN']),
+                self::field('discount', 'Discount (%)', 'Pricing', 'decimal', ['nullable', 'numeric', 'min:0', 'max:100']),
+                self::field('bonus', 'Welcome bonus', 'Pricing', 'decimal', ['nullable', 'numeric', 'min:0']),
+
+                self::field('max_review_tasks', 'Review task limit', 'Limits', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('max_ad_shares', 'Ad share limit', 'Limits', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('daily_task_limit', 'Daily task limit', 'Limits', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('task_reward_minor', 'Reward per review (minor)', 'Limits', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('minimum_withdrawal_minor', 'Minimum withdrawal (minor)', 'Limits', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('daily_revenue_minor', 'Daily earnings cap (minor)', 'Limits', 'number', ['nullable', 'integer', 'min:0']),
+                self::field('eligible_app_store', 'Eligible store', 'Limits', 'text', ['nullable', 'string', 'max:100']),
+                self::field('eligible_app_category', 'Eligible category', 'Limits', 'text', ['nullable', 'string', 'max:100']),
+
+                self::field('is_active', 'Available for purchase', 'Visibility', 'toggle', ['boolean']),
+                self::field('is_special', 'Featured plan', 'Visibility', 'toggle', ['boolean']),
+                self::field('addons', 'Requires add-on', 'Visibility', 'toggle', ['boolean'], ['help' => 'Plan only unlocks package add-ons when switched on.']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Package add-ons
+    // -----------------------------------------------------------------------
+
+    private static function addons(): array
+    {
+        $intervals = [];
+        foreach (BillingInterval::cases() as $case) {
+            $intervals[$case->value] = Str::headline($case->value);
+        }
+
+        return [
+            'key' => 'package-addons',
+            'label' => 'Package addons',
+            'noun' => 'add-on',
+            'eyebrow' => 'Packages & rewards',
+            'title' => 'Package addons',
+            'subtitle' => 'Optional proxy packages sold on top of a subscription plan, and who is entitled to use them.',
+            'icon' => '◧',
+            'model' => PackageAddon::class,
+            'deletable' => true,
+            'creatable' => true,
+            'search' => ['name', 'addon_key'],
+            'search_placeholder' => 'Search add-ons by name or key…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest first',
+                'name' => 'Name A → Z',
+                'price' => 'Price: low → high',
+                'users' => 'Most customers',
+            ],
+            'filters' => [
+                ['key' => 'plan', 'label' => 'Plan', 'options' => SubscriptionPlan::query()->orderBy('name')->pluck('name', 'id')->all()],
+                ['key' => 'active', 'label' => 'Availability', 'options' => ['1' => 'Available', '0' => 'Disabled']],
+            ],
+            'delete_blocker' => static fn (PackageAddon $addon): ?string => $addon->purchases()->exists()
+                ? 'This add-on has recorded entitlements. Disable it instead — deleting it would break purchased access.'
+                : null,
+            'query' => static fn (): Builder => PackageAddon::query()->with('plan:id,name')->withCount('purchases'),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['plan'] ?? '') !== '', fn (Builder $q) => $q->where('subscription_plan_id', (int) $f['plan']))
+                    ->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'));
+
+                match ($f['sort'] ?? 'newest') {
+                    'name' => $query->orderByRaw('LOWER(name)'),
+                    'price' => $query->orderBy('price_minor'),
+                    'users' => $query->orderByDesc('purchases_count'),
+                    default => $query->orderByDesc('created_at')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (PackageAddon $addon): array {
+                $currency = strtoupper((string) ($addon->currency ?: 'USD'));
+                $interval = (string) $addon->billing_interval;
+
+                return [
+                    'title' => (string) $addon->name,
+                    'subtitle' => trim(($addon->addon_key ?: 'no-key').' · '.($addon->plan?->name ?: 'No plan attached'), ' ·'),
+                    'media' => null,
+                    'initials' => Str::upper(Str::substr((string) $addon->addon_key ?: (string) $addon->name, 0, 2)),
+                    'badge' => [
+                        'label' => $addon->is_active ? 'Available' : 'Disabled',
+                        'tone' => $addon->is_active ? 'green' : 'muted',
+                    ],
+                    'facts' => [
+                        ['label' => 'Price / term', 'value' => self::money((int) $addon->price_minor, $currency).' '.$currency],
+                        ['label' => 'Discount', 'value' => number_format((float) $addon->discount, 0).'%'],
+                        ['label' => 'Customers', 'value' => number_format((int) ($addon->purchases_count ?? 0))],
+                        ['label' => 'Term', 'value' => Str::headline($interval ?: 'monthly').' ×'.max(1, (int) $addon->duration_count)],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_active', 'label' => 'Available', 'on' => (bool) $addon->is_active],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Add-ons', 'value' => number_format(PackageAddon::query()->count()), 'icon' => '◧', 'hint' => 'Catalog packages'],
+                ['label' => 'Available', 'value' => number_format(PackageAddon::query()->where('is_active', true)->count()), 'icon' => '✓', 'hint' => 'Visible at checkout'],
+                ['label' => 'Entitlements', 'value' => number_format(UserPackageAddon::query()->count()), 'icon' => '☰', 'hint' => 'Recorded purchases'],
+                ['label' => 'Customers', 'value' => number_format(UserPackageAddon::query()->distinct()->count('user_id')), 'icon' => '♙', 'hint' => 'Unique buyers'],
+            ],
+            'fields' => [
+                self::field('name', 'Display name', 'Identity', 'text', ['required', 'string', 'max:120']),
+                self::field('addon_key', 'Add-on key', 'Identity', 'text', ['required', 'string', 'max:64'], ['help' => 'Stable key copied to purchased entitlements.']),
+                self::field('subscription_plan_id', 'Subscription plan', 'Identity', 'select', ['required', 'integer', 'exists:subscription_plans,id'], ['options' => SubscriptionPlan::query()->orderBy('name')->pluck('name', 'id')->all()]),
+
+                self::field('price_minor', 'Price (minor units)', 'Price & term', 'number', ['required', 'integer', 'min:0'], ['help' => 'Stored in minor units, e.g. 1024 = $10.24.']),
+                self::field('currency', 'Currency', 'Price & term', 'text', ['required', 'string', 'size:3'], ['default' => 'USD']),
+                self::field('billing_interval', 'Billing interval', 'Price & term', 'select', ['required', 'in:weekly,monthly,quarterly,yearly'], ['options' => $intervals + ['yearly' => 'Yearly'], 'default' => 'monthly']),
+                self::field('duration_count', 'Term count', 'Price & term', 'number', ['nullable', 'integer', 'min:1'], ['default' => 1]),
+                self::field('discount', 'Discount (%)', 'Price & term', 'decimal', ['nullable', 'numeric', 'min:0', 'max:100'], ['default' => 0]),
+
+                self::field('is_active', 'Available for purchase', 'Visibility', 'toggle', ['boolean'], ['help' => 'Existing entitlements are never changed by this switch.']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Question templates
+    // -----------------------------------------------------------------------
+
+    private static function reviewTemplates(): array
+    {
+        $status = ['draft' => 'Draft', 'published' => 'Published', 'archived' => 'Archived'];
+
+        return [
+            'key' => 'review-templates',
+            'label' => 'Question templates',
+            'noun' => 'template',
+            'eyebrow' => 'Platform content',
+            'title' => 'Question templates',
+            'subtitle' => 'Questionnaire families, the versions customers answer, and how many questions each published version locks in.',
+            'icon' => '☰',
+            'model' => ReviewTemplate::class,
+            'deletable' => false,
+            'creatable' => true,
+            'search' => ['name', 'template_key', 'description'],
+            'search_placeholder' => 'Search templates by name or key…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest first',
+                'name' => 'Name A → Z',
+                'versions' => 'Most versions',
+            ],
+            'filters' => [
+                ['key' => 'status', 'label' => 'Status', 'options' => $status],
+            ],
+            'query' => static fn (): Builder => ReviewTemplate::query()->withCount([
+                'versions',
+                'versions as published_versions_count' => static fn (Builder $q) => $q->where('status', 'published'),
+            ]),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['status'] ?? '') !== '', fn (Builder $q) => $q->where('status', $f['status']));
+
+                match ($f['sort'] ?? 'newest') {
+                    'name' => $query->orderByRaw('LOWER(name)'),
+                    'versions' => $query->orderByDesc('versions_count'),
+                    default => $query->orderByDesc('created_at')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (ReviewTemplate $template): array {
+                $status = (string) ($template->status ?: 'draft');
+
+                return [
+                    'title' => (string) $template->name,
+                    'subtitle' => trim(
+                        ($template->template_key ?: 'no-key').' · '.($template->description ? Str::limit($template->description, 70) : 'No description'),
+                        ' ·'
+                    ),
+                    'media' => null,
+                    'initials' => Str::upper(Str::substr((string) ($template->template_key ?: $template->name), 0, 2)),
+                    'badge' => ['label' => Str::headline($status), 'tone' => self::toneForStatus($status)],
+                    'facts' => [
+                        ['label' => 'Versions', 'value' => number_format((int) ($template->versions_count ?? 0))],
+                        ['label' => 'Published', 'value' => number_format((int) ($template->published_versions_count ?? 0))],
+                        ['label' => 'Status', 'value' => Str::headline($status)],
+                        ['label' => 'Created', 'value' => $template->created_at?->format('d M Y') ?: '—'],
+                    ],
+                    'progress' => null,
+                    'toggles' => [],
+                    'links' => [
+                        [
+                            'label' => 'Versions & questions',
+                            'href' => route('admin.review-templates.versions', $template->id),
+                        ],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Templates', 'value' => number_format(ReviewTemplate::query()->count()), 'icon' => '☰', 'hint' => 'Questionnaire families'],
+                ['label' => 'Published versions', 'value' => number_format(ReviewTemplateVersion::query()->where('status', 'published')->count()), 'icon' => '✓', 'hint' => 'Answerable by customers'],
+                ['label' => 'Questions', 'value' => number_format(ReviewQuestion::query()->count()), 'icon' => '☑', 'hint' => 'In the shared bank'],
+                ['label' => 'Locked in use', 'value' => number_format(self::lockedQuestionCount()), 'icon' => '⚿', 'hint' => 'Questions in published versions'],
+            ],
+            'fields' => [
+                self::field('name', 'Template name', 'Identity', 'text', ['required', 'string', 'max:180']),
+                self::field('template_key', 'Template key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_templates,template_key,{ignore}'], ['help' => 'Stable key used by the mobile app.']),
+                self::field('description', 'Description', 'Identity', 'textarea', ['nullable', 'string', 'max:2000']),
+                self::field('status', 'Status', 'Visibility', 'select', ['required', 'in:draft,published,archived'], ['options' => $status, 'default' => 'draft']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Review questions
+    // -----------------------------------------------------------------------
+
+    private static function reviewQuestions(): array
+    {
+        $types = [];
+        foreach (ReviewQuestionType::cases() as $case) {
+            $types[$case->value] = Str::headline($case->value);
+        }
+
+        return [
+            'key' => 'review-questions',
+            'label' => 'Review questions',
+            'noun' => 'question',
+            'eyebrow' => 'Platform content',
+            'title' => 'Review questions',
+            'subtitle' => 'The shared question bank — prompt, answer type, options and attention checks — reused by every questionnaire version.',
+            'icon' => '☑',
+            'model' => ReviewQuestion::class,
+            'deletable' => true,
+            'creatable' => true,
+            'search' => ['question_key', 'prompt', 'step_name', 'hint'],
+            'search_placeholder' => 'Search prompts, keys or steps…',
+            'default_sort' => 'step',
+            'sorts' => [
+                'step' => 'Step order',
+                'newest' => 'Newest first',
+                'key' => 'Key A → Z',
+            ],
+            'filters' => [
+                ['key' => 'type', 'label' => 'Type', 'options' => $types],
+                ['key' => 'step', 'label' => 'Step', 'options' => self::distinct(ReviewQuestion::class, 'step_name')],
+                ['key' => 'attention', 'label' => 'Attention', 'options' => ['1' => 'Attention checks', '0' => 'Standard questions']],
+            ],
+            'query' => static fn (): Builder => ReviewQuestion::query()->withCount([
+                'templateVersionLinks as published_links_count' => static fn (Builder $q) => $q->whereHas(
+                    'templateVersion',
+                    static fn (Builder $version) => $version->where('status', 'published'),
+                ),
+            ]),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['type'] ?? '') !== '', fn (Builder $q) => $q->where('type', $f['type']))
+                    ->when(($f['step'] ?? '') !== '', fn (Builder $q) => $q->where('step_name', $f['step']))
+                    ->when(($f['attention'] ?? '') !== '', fn (Builder $q) => $q->where('is_attention_check', $f['attention'] === '1'));
+
+                match ($f['sort'] ?? 'step') {
+                    'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+                    'key' => $query->orderBy('question_key'),
+                    default => $query->orderBy('step_order')->orderBy('question_order')->orderBy('id'),
+                };
+            },
+            'card' => static function (ReviewQuestion $question): array {
+                $type = $question->type instanceof ReviewQuestionType
+                    ? $question->type
+                    : ReviewQuestionType::tryFrom((string) $question->type);
+                $optionCount = is_array($question->options) ? count($question->options) : 0;
+                $locked = (int) ($question->published_links_count ?? 0) > 0;
+
+                return [
+                    'title' => Str::limit((string) ($question->prompt ?: 'Question '.$question->question_key), 96),
+                    'subtitle' => trim(($question->question_key ?: 'no-key').' · '.($question->step_name ?: 'No step'), ' ·'),
+                    'media' => null,
+                    'initials' => Str::upper(Str::substr((string) ($question->question_key ?: 'Q'), 0, 2)),
+                    'badge' => [
+                        'label' => $type ? Str::headline($type->value) : 'Question',
+                        'tone' => $question->is_attention_check ? 'gold' : 'muted',
+                    ],
+                    'facts' => [
+                        ['label' => 'Step', 'value' => (string) ($question->step_name ?: '—')],
+                        ['label' => 'Order', 'value' => (int) $question->step_order.'.'.(int) $question->question_order],
+                        ['label' => 'Options', 'value' => $optionCount > 0 ? number_format($optionCount) : 'None'],
+                        ['label' => 'Public versions', 'value' => $locked ? 'Locked' : 'Free to edit'],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_attention_check', 'label' => 'Attention check', 'on' => (bool) $question->is_attention_check],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Questions', 'value' => number_format(ReviewQuestion::query()->count()), 'icon' => '☑', 'hint' => 'In the shared bank'],
+                ['label' => 'Steps', 'value' => number_format(ReviewQuestion::query()->distinct()->count('step_name')), 'icon' => '≡', 'hint' => 'Sections in use'],
+                ['label' => 'Attention checks', 'value' => number_format(ReviewQuestion::query()->where('is_attention_check', true)->count()), 'icon' => '◉', 'hint' => 'Rushed-answer traps'],
+                ['label' => 'Locked', 'value' => number_format(self::lockedQuestionCount()), 'icon' => '⚿', 'hint' => 'Frozen in a published version'],
+            ],
+            'fields' => [
+                self::field('question_key', 'Question key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_questions,question_key,{ignore}']),
+                self::field('step_name', 'Step / section', 'Identity', 'text', ['required', 'string', 'max:120']),
+                self::field('step_order', 'Step number', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),
+                self::field('question_order', 'Order in step', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),
+                self::field('prompt', 'Question prompt', 'Copy', 'textarea', ['required', 'string', 'max:2000']),
+                self::field('hint', 'Helper text', 'Copy', 'textarea', ['nullable', 'string', 'max:2000']),
+
+                self::field('type', 'Answer type', 'Answers', 'select', ['required', 'in:'.implode(',', array_map(static fn (ReviewQuestionType $case): string => $case->value, ReviewQuestionType::cases()))], ['options' => $types, 'default' => 'single_choice']),
+                self::field('options', 'Answer options', 'Answers', 'list', ['nullable', 'string', 'max:4000'], ['help' => 'One option per line. Used by single and multiple choice questions.']),
+                self::field('settings', 'Advanced settings (JSON)', 'Answers', 'json', ['nullable', 'string'], ['help' => 'Scale limits or risk option indexes, e.g. {"scale":{"min":1,"max":5}}.']),
+
+                self::field('is_attention_check', 'Attention check', 'Quality', 'toggle', ['boolean'], ['help' => 'Marks this question as a rushed-answer trap.']),
+                self::field('attention_check_answer', 'Required answer', 'Quality', 'text', ['nullable', 'string', 'max:255'], ['help' => 'The option the reviewer must pick, e.g. Somewhat.']),
+            ],
+            'update_blocker' => static fn (ReviewQuestion $question): ?string => self::questionLocked($question)
+                ? 'This question is part of a published questionnaire version. Build a new version to change it.'
+                : null,
+            'delete_blocker' => static fn (ReviewQuestion $question): ?string => self::questionLocked($question)
+                ? 'This question is part of a published questionnaire version, so it cannot be deleted.'
+                : null,
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // App versions
+    // -----------------------------------------------------------------------
+
+    private static function appVersions(): array
+    {
+        $platforms = ['android' => 'Android', 'ios' => 'iOS'];
+        $statuses = ['live' => 'Live', 'scheduled' => 'Scheduled', 'draft' => 'Draft', 'inactive' => 'Inactive'];
+
+        return [
+            'key' => 'app-versions',
+            'label' => 'App versions',
+            'noun' => 'release',
+            'eyebrow' => 'Configuration',
+            'title' => 'App versions',
+            'subtitle' => 'Every Android and iOS release, the build the app insists on, and which versions answer update checks.',
+            'icon' => '⇪',
+            'model' => AppVersion::class,
+            'deletable' => true,
+            'creatable' => true,
+            'search' => ['version_name', 'title', 'release_notes'],
+            'search_placeholder' => 'Search releases by version, title or notes…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest build',
+                'oldest' => 'Oldest build',
+                'version' => 'Version name',
+            ],
+            'filters' => [
+                ['key' => 'status', 'label' => 'Status', 'options' => $statuses],
+                ['key' => 'platform', 'label' => 'Platform', 'options' => $platforms],
+            ],
+            'query' => static fn (): Builder => AppVersion::query()->with('creator:id,full_name'),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['platform'] ?? '') !== '', fn (Builder $q) => $q->where('platform', $f['platform']));
+
+                $now = now();
+                match ($f['status'] ?? '') {
+                    'live' => $query->where('is_active', true)->whereNotNull('published_at')->where('published_at', '<=', $now),
+                    'scheduled' => $query->where('is_active', true)->where('published_at', '>', $now),
+                    'draft' => $query->whereNull('published_at'),
+                    'inactive' => $query->where('is_active', false)->whereNotNull('published_at'),
+                    default => null,
+                };
+
+                match ($f['sort'] ?? 'newest') {
+                    'oldest' => $query->orderBy('build_number')->orderBy('id'),
+                    'version' => $query->orderByDesc('version_name')->orderByDesc('build_number'),
+                    default => $query->orderByDesc('build_number')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (AppVersion $version): array {
+                $status = self::versionStatus($version);
+
+                return [
+                    'title' => 'v'.$version->version_name.' · '.Str::headline((string) $version->platform),
+                    'subtitle' => $version->title ?: Str::limit((string) ($version->release_notes ?: 'No release notes'), 70),
+                    'media' => null,
+                    'initials' => (string) $version->platform === 'ios' ? 'iOS' : 'APK',
+                    'badge' => ['label' => Str::headline($status), 'tone' => self::toneForStatus($status)],
+                    'facts' => [
+                        ['label' => 'Build', 'value' => '#'.number_format((int) $version->build_number)],
+                        ['label' => 'Minimum build', 'value' => (int) $version->minimum_supported_build > 0 ? '#'.number_format((int) $version->minimum_supported_build) : 'None'],
+                        ['label' => 'Published', 'value' => $version->published_at?->format('d M Y H:i') ?: 'Not scheduled'],
+                        ['label' => 'Policy', 'value' => $version->force_update ? 'Force update' : 'Optional update'],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_active', 'label' => 'Live', 'on' => (bool) $version->is_active],
+                        ['key' => 'force_update', 'label' => 'Force update', 'on' => (bool) $version->force_update],
+                    ],
+                    'links' => array_values(array_filter([
+                        $version->direct_download_url ? ['label' => 'Download', 'href' => $version->direct_download_url, 'external' => true] : null,
+                        $version->play_store_url ? ['label' => 'Play Store', 'href' => $version->play_store_url, 'external' => true] : null,
+                        $version->app_store_url ? ['label' => 'App Store', 'href' => $version->app_store_url, 'external' => true] : null,
+                    ])),
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Releases', 'value' => number_format(AppVersion::query()->count()), 'icon' => '⇪', 'hint' => 'All platforms'],
+                ['label' => 'Live Android', 'value' => number_format(self::liveVersionQuery('android')->count()), 'icon' => '▶', 'hint' => 'Serving update checks'],
+                ['label' => 'Live iOS', 'value' => number_format(self::liveVersionQuery('ios')->count()), 'icon' => '▶', 'hint' => 'Serving update checks'],
+                ['label' => 'Force update', 'value' => number_format(AppVersion::query()->where('force_update', true)->where('is_active', true)->count()), 'icon' => '!', 'hint' => 'Blocks older builds'],
+            ],
+            'fields' => [
+                self::field('platform', 'Platform', 'Release', 'select', ['required', 'in:android,ios'], ['options' => $platforms, 'default' => 'android']),
+                self::field('version_name', 'Version name', 'Release', 'text', ['required', 'string', 'max:32'], ['default' => '', 'help' => 'Shown to users, e.g. 1.4.0.']),
+                self::field('build_number', 'Build number', 'Release', 'number', ['required', 'integer', 'min:1', 'max:4294967295'], ['help' => 'Must increase with every release for the same platform.']),
+                self::field('minimum_supported_build', 'Minimum supported build', 'Release', 'number', ['required', 'integer', 'min:0', 'max:4294967295'], ['default' => 0, 'help' => 'Older builds are told to update.']),
+                self::field('title', 'Release title', 'Release', 'text', ['nullable', 'string', 'max:180']),
+                self::field('release_notes', 'Release notes', 'Release', 'textarea', ['nullable', 'string', 'max:5000']),
+
+                self::field('direct_download_url', 'Direct download URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
+                self::field('play_store_url', 'Google Play URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
+                self::field('app_store_url', 'App Store URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
+
+                self::field('is_active', 'Active', 'Policy', 'toggle', ['boolean'], ['help' => 'Inactive releases are hidden from update checks.']),
+                self::field('force_update', 'Force update', 'Policy', 'toggle', ['boolean'], ['help' => 'Require builds below the minimum to update before using the app.']),
+                self::field('published_at', 'Publish at', 'Policy', 'datetime', ['nullable', 'date'], ['help' => 'Leave empty for a draft, pick a future time to schedule the rollout.']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Ranking levels
+    // -----------------------------------------------------------------------
+
+    private static function rankLevels(): array
+    {
+        return [
+            'key' => 'rank-levels',
+            'label' => 'Ranking levels',
+            'noun' => 'level',
+            'eyebrow' => 'Packages & rewards',
+            'title' => 'Ranking levels',
+            'subtitle' => 'Referral qualification thresholds and the monthly reward each ranking level pays out.',
+            'icon' => '★',
+            'model' => UserRankLevel::class,
+            'area' => 'content.rank-levels',
+            'deletable' => false,
+            'creatable' => true,
+            'search' => ['name'],
+            'search_placeholder' => 'Search levels by name…',
+            'default_sort' => 'level',
+            'sorts' => [
+                'level' => 'Level number',
+                'reward' => 'Highest reward',
+                'order' => 'Display order',
+            ],
+            'filters' => [
+                ['key' => 'active', 'label' => 'Availability', 'options' => ['1' => 'Active only', '0' => 'Paused only']],
+            ],
+            'query' => static fn (): Builder => UserRankLevel::query()->withCount('qualifications'),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'));
+
+                match ($f['sort'] ?? 'level') {
+                    'reward' => $query->orderByDesc('monthly_reward_usd'),
+                    'order' => $query->orderBy('sort_order')->orderBy('level'),
+                    default => $query->orderBy('level'),
+                };
+            },
+            'card' => static function (UserRankLevel $level): array {
+                $months = (int) $level->reward_duration_months;
+                $icon = trim((string) $level->icon);
+
+                return [
+                    'title' => 'Level '.$level->level.' · '.$level->name,
+                    'subtitle' => 'Qualifies at '.number_format((int) $level->minimum_subscribed_referrals).' subscribed referrals · $'
+                        .number_format((float) $level->minimum_referral_cash_inflow_usd, 2).' referred inflow',
+                    'media' => null,
+                    'initials' => ($icon !== '' && Str::length($icon) <= 4 && ! Str::startsWith($icon, ['http://', 'https://']))
+                        ? $icon
+                        : Str::upper(Str::substr((string) $level->name, 0, 2)),
+                    'badge' => [
+                        'label' => $level->is_active ? 'Active' : 'Paused',
+                        'tone' => $level->is_active ? 'green' : 'muted',
+                    ],
+                    'facts' => [
+                        ['label' => 'Monthly reward', 'value' => '$'.number_format((float) $level->monthly_reward_usd, 2)],
+                        ['label' => 'Duration', 'value' => number_format($months).' month'.($months === 1 ? '' : 's')],
+                        ['label' => 'Qualified users', 'value' => number_format((int) ($level->qualifications_count ?? 0))],
+                        ['label' => 'Display order', 'value' => number_format((int) $level->sort_order)],
+                    ],
+                    'progress' => null,
+                    'toggles' => [
+                        ['key' => 'is_active', 'label' => 'Active', 'on' => (bool) $level->is_active],
+                    ],
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Levels', 'value' => number_format(UserRankLevel::query()->count()), 'icon' => '★', 'hint' => 'Ranking ladder'],
+                ['label' => 'Active', 'value' => number_format(UserRankLevel::query()->where('is_active', true)->count()), 'icon' => '✓', 'hint' => 'Paying rewards'],
+                ['label' => 'Paused', 'value' => number_format(UserRankLevel::query()->where('is_active', false)->count()), 'icon' => '⊘', 'hint' => 'Hidden from qualification'],
+                ['label' => 'Monthly payout', 'value' => '$'.number_format((float) UserRankLevel::query()->where('is_active', true)->sum('monthly_reward_usd'), 2), 'icon' => '$', 'hint' => 'If every active level qualified'],
+            ],
+            'fields' => [
+                self::field('level', 'Level number', 'Identity', 'number', ['required', 'integer', 'min:1', 'max:255', 'unique:user_rank_levels,level,{ignore}'], ['help' => 'Unique position on the ladder.']),
+                self::field('name', 'Level name', 'Identity', 'text', ['required', 'string', 'max:60']),
+                self::field('icon', 'Icon', 'Identity', 'text', ['nullable', 'string', 'max:500'], ['help' => 'Emoji or image URL shown beside the level.']),
+
+                self::field('minimum_subscribed_referrals', 'Minimum subscribed referrals', 'Qualification', 'number', ['required', 'integer', 'min:0'], ['default' => 0]),
+                self::field('minimum_referral_cash_inflow_usd', 'Minimum referred inflow (USD)', 'Qualification', 'decimal', ['required', 'numeric', 'min:0'], ['default' => 0]),
+                self::field('minimum_user_cash_inflow_usd', 'Minimum personal inflow (USD)', 'Qualification', 'decimal', ['required', 'numeric', 'min:0'], ['default' => 0]),
+
+                self::field('monthly_reward_usd', 'Monthly reward (USD)', 'Reward', 'decimal', ['required', 'numeric', 'min:0'], ['default' => 0]),
+                self::field('reward_duration_months', 'Reward duration (months)', 'Reward', 'number', ['required', 'integer', 'min:1', 'max:255'], ['default' => 1]),
+
+                self::field('sort_order', 'Display order', 'Visibility', 'number', ['required', 'integer', 'min:0', 'max:255'], ['default' => 0]),
+                self::field('is_active', 'Active', 'Visibility', 'toggle', ['boolean'], ['help' => 'Paused levels stop qualifying new users and stop paying.']),
+            ],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers
+    // -----------------------------------------------------------------------
+
+    /**
+     * @param  array<int, string>  $rules
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    private static function field(string $name, string $label, string $group, string $type = 'text', array $rules = [], array $extra = []): array
+    {
+        return array_merge([
+            'name' => $name,
+            'label' => $label,
+            'group' => $group,
+            'type' => $type,
+            'rules' => $rules,
+            'required' => in_array('required', $rules, true),
+        ], $extra);
+    }
+
+    /**
+     * Distinct values of a column, used to build filter options.
+     *
+     * @return array<string, string>
+     */
+    private static function distinct(string $model, string $column): array
+    {
+        /** @var Model $instance */
+        $instance = new $model();
+
+        return $instance->newQuery()
+            ->whereNotNull($column)
+            ->where($column, '!=', '')
+            ->distinct()
+            ->orderBy($column)
+            ->pluck($column, $column)
+            ->map(static fn ($value): string => (string) $value)
+            ->all();
+    }
+
+    /** A question is frozen once it belongs to a published questionnaire version. */
+    private static function questionLocked(ReviewQuestion $question): bool
+    {
+        return $question->templateVersionLinks()
+            ->whereHas('templateVersion', static fn (Builder $query) => $query->where('status', 'published'))
+            ->exists();
+    }
+
+    private static function lockedQuestionCount(): int
+    {
+        return ReviewTemplateVersionQuestion::query()
+            ->whereHas('templateVersion', static fn (Builder $query) => $query->where('status', 'published'))
+            ->distinct()
+            ->count('review_question_id');
+    }
+
+    /** live / scheduled / draft / inactive, derived the same way the filters are. */
+    public static function versionStatus(AppVersion $version): string
+    {
+        if ($version->published_at === null) {
+            return 'draft';
+        }
+
+        if (! $version->is_active) {
+            return 'inactive';
+        }
+
+        return $version->published_at->isFuture() ? 'scheduled' : 'live';
+    }
+
+    private static function liveVersionQuery(string $platform): Builder
+    {
+        return AppVersion::query()
+            ->where('platform', $platform)
+            ->where('is_active', true)
+            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now());
+    }
+
+    public static function toneForStatus(string $status): string
+    {
+        return match ($status) {
+            'active', 'available', 'published', 'live' => 'green',
+            'paused', 'pending', 'pending_review', 'under_review', 'draft', 'scheduled' => 'gold',
+            'rejected', 'archived', 'ended', 'exhausted', 'inactive', 'disabled' => 'muted',
+            default => 'muted',
+        };
+    }
+
+    public static function money(int $minor, string $currency): string
+    {
+        return number_format(CurrencyMinorUnits::fromMinor($minor, $currency), CurrencyMinorUnits::precision($currency));
+    }
+
+    /**
+     * Field values for the editor, from a model instance.
+     *
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, mixed>
+     */
+    public static function valuesFor(Model $model, array $fields): array
+    {
+        $values = [];
+
+        foreach ($fields as $field) {
+            $name = (string) $field['name'];
+            $raw = $model->getAttribute($name);
+
+            if ($raw instanceof \BackedEnum) {
+                $raw = $raw->value;
+            } elseif ($raw instanceof \DateTimeInterface) {
+                $raw = $raw->format('Y-m-d\TH:i');
+            } elseif (is_array($raw)) {
+                $raw = $field['type'] === 'list'
+                    ? implode("\n", array_map(static fn ($item): string => is_scalar($item) ? (string) $item : json_encode($item, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $raw))
+                    : json_encode($raw, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+
+            $values[$name] = $raw;
+        }
+
+        return $values;
+    }
+
+    /**
+     * Default field values for a new record.
+     *
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, mixed>
+     */
+    public static function defaultsFor(array $fields): array
+    {
+        $values = [];
+
+        foreach ($fields as $field) {
+            $values[(string) $field['name']] = $field['default'] ?? ($field['type'] === 'toggle' ? false : null);
+        }
+
+        return $values;
+    }
+
+    /**
+     * Validation rules keyed by field name.
+     *
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, array<int, string>>
+     */
+    public static function rulesFor(array $fields): array
+    {
+        $rules = [];
+
+        foreach ($fields as $field) {
+            $fieldRules = (array) ($field['rules'] ?? []);
+
+            // Toggles always arrive as booleans from the console form.
+            if ($field['type'] === 'toggle' && ! in_array('boolean', $fieldRules, true)) {
+                $fieldRules[] = 'boolean';
+            }
+
+            // JSON fields are edited as raw text and validated as JSON.
+            if ($field['type'] === 'json' && ! in_array('json', $fieldRules, true)) {
+                $fieldRules[] = 'json';
+            }
+
+            if ($fieldRules !== []) {
+                $rules[(string) $field['name']] = $fieldRules;
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<int, string>
+     */
+    public static function togglesFor(array $fields): array
+    {
+        return array_values(array_map(
+            static fn (array $field): string => (string) $field['name'],
+            array_filter($fields, static fn (array $field): bool => $field['type'] === 'toggle'),
+        ));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function publicPayload(string $resource, array $definition): array
+    {
+        $fields = [];
+        foreach ($definition['fields'] as $field) {
+            unset($field['rules']);
+            // Options must always serialise as an object so JS can iterate them.
+            $field['options'] = (array) ($field['options'] ?? []);
+            $fields[] = $field;
+        }
+
+        return [
+            'key' => $resource,
+            'label' => $definition['label'],
+            'noun' => $definition['noun'],
+            'title' => $definition['title'],
+            'subtitle' => $definition['subtitle'],
+            'eyebrow' => $definition['eyebrow'],
+            'icon' => $definition['icon'],
+            'deletable' => (bool) $definition['deletable'],
+            'creatable' => (bool) $definition['creatable'],
+            'searchPlaceholder' => $definition['search_placeholder'],
+            'sorts' => $definition['sorts'],
+            'defaultSort' => $definition['default_sort'],
+            'filters' => array_map(static fn (array $filter): array => [
+                'key' => $filter['key'],
+                'label' => $filter['label'],
+                'options' => (object) $filter['options'],
+            ], $definition['filters']),
+            'fields' => $fields,
+            'toggles' => self::togglesFor($definition['fields']),
+            'endpoints' => [
+                'data' => route('admin.console.data', $resource),
+                'store' => route('admin.console.store', $resource),
+                'update' => route('admin.console.update', [$resource, '__id__']),
+                'toggle' => route('admin.console.toggle', [$resource, '__id__']),
+                'destroy' => route('admin.console.destroy', [$resource, '__id__']),
+                'advanced' => route('admin.modules.edit', [$resource, '__id__']),
+            ],
+        ];
+    }
+
+    /**
+     * Convert validated console input back into column values: `list` fields
+     * are newline separated text, `json` fields are raw JSON text.
+     *
+     * @param  array<string, mixed>  $input
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, mixed>
+     */
+    public static function castValidated(array $input, array $fields): array
+    {
+        foreach ($fields as $field) {
+            $name = (string) $field['name'];
+
+            if (! array_key_exists($name, $input) || ! is_string($input[$name])) {
+                continue;
+            }
+
+            if ($field['type'] === 'list') {
+                $lines = preg_split('/\R/', $input[$name]) ?: [];
+                $lines = array_values(array_filter(array_map('trim', $lines), static fn (string $line): bool => $line !== ''));
+                $input[$name] = $lines === [] ? null : $lines;
+            } elseif ($field['type'] === 'json') {
+                $input[$name] = json_decode($input[$name], true);
+            }
+        }
+
+        return $input;
+    }
+
+    /**
+     * Normalise submitted values before validation (empty strings to null).
+     *
+     * @param  array<string, mixed>  $input
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, mixed>
+     */
+    public static function normaliseInput(array $input, array $fields): array
+    {
+        foreach ($fields as $field) {
+            $name = (string) $field['name'];
+
+            if (! array_key_exists($name, $input)) {
+                if ($field['type'] === 'toggle') {
+                    $input[$name] = false;
+                }
+
+                continue;
+            }
+
+            $value = $input[$name];
+
+            if ($field['type'] === 'toggle') {
+                $input[$name] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            } elseif ($value === '') {
+                $input[$name] = null;
+            }
+        }
+
+        return array_intersect_key($input, array_flip(array_map(static fn (array $field): string => (string) $field['name'], $fields)));
+    }
+}

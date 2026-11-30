@@ -11,6 +11,7 @@ use App\Models\PaymentTransaction;
 use App\Models\Transaction;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -26,9 +27,6 @@ use Throwable;
  */
 final class GatewayPaymentAdminController
 {
-    /** Roles allowed to work on money. */
-    public const ROLES = ['super_admin', 'admin', 'finance'];
-
     public function index(Request $request): View
     {
         $this->authorize();
@@ -195,11 +193,11 @@ final class GatewayPaymentAdminController
 
     private function authorize(): void
     {
-        abort_unless(in_array((string) $this->admin()->role, self::ROLES, true), 403);
+        abort_unless(AdminPermissions::allows($this->admin()->role, 'gateway-payments'), 403);
     }
 
     private function authorizeSuperAdmin(): void
     {
-        abort_unless((string) $this->admin()->role === 'super_admin', 403);
+        abort_unless(AdminPermissions::allows($this->admin()->role, 'gateway-balances'), 403);
     }
 }

@@ -1,14 +1,10 @@
-@extends('admin.layout')
-@section('content')
 @php
     $adminRole = (string) (auth('admin')->user()?->role ?? '');
 @endphp
 @php
     $money = fn ($minor, $currency) => number_format(\App\Application\Money\CurrencyMinorUnits::fromMinor((int) $minor, (string) $currency), \App\Application\Money\CurrencyMinorUnits::precision((string) $currency));
-    $canAdjust = in_array($adminRole, ['super_admin', 'admin', 'finance'], true);
+    $canAdjust = \App\Features\Admin\Support\AdminPermissions::allows($adminRole, 'users.wallet');
 @endphp
-@include('admin.users._header', ['tab' => 'wallet'])
-
 <div class="grid detail-grid" style="align-items:start">
     <section class="card">
         <div class="section-head"><h2>Balances</h2><span class="badge">{{ $wallets->count() }} {{ $wallets->count() === 1 ? 'wallet' : 'wallets' }}</span></div>
@@ -39,7 +35,7 @@
     <section class="card">
         <div class="section-head"><h2>Manual adjustment</h2>@unless($canAdjust)<span class="badge">Finance only</span>@endunless</div>
         @if($canAdjust && ! $account->trashed())
-            <form method="POST" action="{{ route('admin.users.action', [$account->id, 'wallet-adjustment']) }}" class="form-grid">
+            <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'wallet-adjustment']) }}" class="form-grid">
                 @csrf
                 <div class="field">
                     <label for="wallet_type">Wallet</label>
@@ -76,7 +72,7 @@
 <section class="card" style="margin-top:18px">
     <div class="section-head">
         <h2>Ledger entries</h2>
-        <form method="GET" action="{{ route('admin.users.wallet', $account->id) }}" class="row-actions">
+        <form data-uw-filter method="GET" action="{{ route('admin.users.wallet', $account->id) }}" class="row-actions">
             <select class="select" name="type" style="width:auto">
                 <option value="">All wallets</option>
                 @foreach($walletTypes as $type)
@@ -110,4 +106,3 @@
     </table></div>
     <div class="pagination"><span>Showing {{ $entries->firstItem() ?? 0 }}–{{ $entries->lastItem() ?? 0 }} of {{ $entries->total() }}</span>{{ $entries->links() }}</div>
 </section>
-@endsection
