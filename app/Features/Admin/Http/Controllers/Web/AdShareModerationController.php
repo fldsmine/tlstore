@@ -5,6 +5,7 @@ namespace App\Features\Admin\Http\Controllers\Web;
 use App\Application\Actions\Moderation\DecideAdShare;
 use App\Application\Money\CurrencyMinorUnits;
 use App\Features\Admin\Support\AdminPermissions;
+use App\Features\Admin\Support\ProofPreview;
 use App\Models\AdShareEvent;
 use App\Models\AdShareTask;
 use App\Models\Admin;
@@ -207,14 +208,20 @@ final class AdShareModerationController
         ]);
     }
 
-    public function proof(int $event): StreamedResponse
+    /**
+     * Stream the share screenshot. Inline by default so the queue can preview it
+     * in a dialog; `?download=1` saves it instead.
+     */
+    public function proof(Request $request, int $event): StreamedResponse
     {
         $this->authorizeAccess();
 
         $path = AdShareEvent::query()->findOrFail($event)->evidence['screenshot_path'] ?? null;
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->download($path);
+        return $request->boolean('download')
+            ? Storage::disk('local')->download($path)
+            : Storage::disk('local')->response($path);
     }
 
     // -----------------------------------------------------------------------
@@ -332,13 +339,18 @@ final class AdShareModerationController
             $sections[] = ['title' => 'Decision history', 'rows' => $decisions];
         }
 
+        $proof = ProofPreview::evidence(
+            $evidence['screenshot_path'] ?? null,
+            route('admin.ad-shares.proof', $event->id),
+            route('admin.ad-shares.proof', ['event' => $event->id, 'download' => 1]),
+            'Screenshot',
+        );
+
         return array_merge($row, [
             'sections' => $sections,
             'answers' => [],
             'answers_empty' => true,
-            'evidence' => filled($evidence['screenshot_path'] ?? null)
-                ? [['label' => 'Download screenshot', 'url' => route('admin.ad-shares.proof', $event->id)]]
-                : [],
+            'evidence' => $proof === [] ? [] : [$proof],
             'decision_notes' => 'Approving credits the share reward to the user\'s Share wallet. The user is notified either way.',
             'reason_codes' => self::REASON_CODES,
         ]);

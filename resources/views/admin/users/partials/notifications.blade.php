@@ -76,7 +76,7 @@
                 <td><span class="badge {{ $device->revoked_at ? 'red' : 'green' }}">{{ $device->revoked_at ? 'Revoked' : 'Active' }}</span></td>
                 <td>
                     @if(! $device->revoked_at && $isModerator)
-                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-device']) }}" data-confirm='Revoke this device token?'>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-device']) }}" data-confirm='Revoke this device token? Push notifications will stop on that device.' data-confirm-title='Revoke device' data-confirm-label='Revoke device' data-confirm-tone='danger'>
                             @csrf
                             <input type="hidden" name="device_id" value="{{ $device->id }}">
                             <button class="button danger small" type="submit">Revoke</button>

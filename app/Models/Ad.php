@@ -18,7 +18,7 @@ class Ad extends Model
 
     protected $table = 'ads';
     protected $fillable = [
-        'campaign_key', 'title', 'type', 'description', 'share_message', 'owner_id', 'creative_path',
+        'campaign_key', 'title', 'type', 'description', 'use_info', 'share_message', 'owner_id', 'creative_path',
         'user_campaign_order_id',
         'destination_url', 'paid_amount', 'location', 'currency', 'total_share', 'reserved_share',
         'share_reward', 'maximum_share', 'status', 'starts_at', 'ends_at', 'featured',
@@ -31,6 +31,7 @@ class Ad extends Model
         'maximum_share' => 'integer',
         'status' => CampaignStatus::class,
         'featured' => 'boolean',
+        'use_info' => 'boolean',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
     ];

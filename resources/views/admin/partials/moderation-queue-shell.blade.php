@@ -88,7 +88,7 @@
             <span class="mq-foot-note" id="mqFootNote"></span>
             <button type="button" class="button danger" id="mqReject" hidden>{{ $queue['reject_label'] }}</button>
             <button type="button" class="button" id="mqApprove" hidden>{{ $queue['approve_label'] }}</button>
-            <a class="button secondary" id="mqProof" hidden target="_blank" rel="noopener">Open proof</a>
+            <button type="button" class="button secondary" id="mqProof" hidden>View proof</button>
             <button type="button" class="button secondary" data-mq-close>Close</button>
         </footer>
     </aside>

@@ -7,7 +7,10 @@ import '../core/currency/money.dart';
 import '../services/auth_api.dart';
 import '../utils/receipt_delivery.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/withdrawal_pin_sheet.dart';
 import '../widgets/withdrawal_receipt_dialog.dart';
+import 'payment_details_setup_screen.dart';
+import 'subscriptions_screen.dart';
 
 class PayoutScreen extends StatefulWidget {
   const PayoutScreen({
@@ -45,6 +48,8 @@ class _PayoutScreenState extends State<PayoutScreen> {
   Map<String, dynamic> _packagePlan = const {};
   Map<String, dynamic> _subscriptionContext = const {};
   Map<String, dynamic> _savedPayoutProfile = const {};
+  Map<String, dynamic> _user = const {};
+  bool _openingSetup = false;
   String _preferredCurrency = 'USD';
 
   List<String> get _fields => (_option?['fields'] as List? ?? const [])
@@ -221,6 +226,9 @@ class _PayoutScreenState extends State<PayoutScreen> {
                   ((_wallet?['id'] as num?)?.toInt() ?? widget.walletId))
               .firstOrNull ?? wallets.firstOrNull;
       final packagePlan = _planForWallet(selectedWallet, subscriptionContext);
+      final userMap = user is Map<String, dynamic>
+          ? user
+          : const <String, dynamic>{};
       if (!mounted) return;
       setState(() {
         _preferredCurrency = (user is Map<String, dynamic>
@@ -239,6 +247,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
             ? Map<String, dynamic>.from(user['payout_profile'] as Map)
             : const {};
         _subscriptionContext = subscriptionContext;
+        _user = userMap;
         _packagePlan = packagePlan;
         _wallet = selectedWallet;
         final oldOptionId = (_option?['id'] as num?)?.toInt();
@@ -499,6 +508,8 @@ class _PayoutScreenState extends State<PayoutScreen> {
           backgroundColor: colors.surface,
           surfaceTintColor: Colors.transparent,
           actions: [
+            // Read-only history stays reachable while setup is incomplete so a
+            // lapsed plan cannot hide payouts that were already requested.
             IconButton(onPressed: _loading || _submitting || _error != null ? null : _showActivity,
                 tooltip: 'Recent activity', icon: const Icon(Icons.history_rounded)),
             IconButton(onPressed: _loading || _submitting ? null : _load,
@@ -506,6 +517,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
           ],
         ),
         body: _loading ? _loadingView() : _error != null ? _errorView() :
+          !_setupComplete ? _setupGateView() :
           ListView(
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -533,7 +545,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
               ]),
             ))],
           ),
-        bottomNavigationBar: _loading || _error != null ? null : SafeArea(
+        bottomNavigationBar: _loading || _error != null || !_setupComplete ? null : SafeArea(
           top: false,
           child: Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -564,6 +576,288 @@ class _PayoutScreenState extends State<PayoutScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  // The same three checks HomeScreen's setup card uses: an active plan, a
+  // withdrawal PIN and saved payout details. The payout form stays locked
+  // until every one of them is true.
+  bool get _hasActivePlan => _subscriptionContext['active_marketplace'] is Map;
+  bool get _hasPayoutProfile => _savedPayoutProfile.isNotEmpty;
+  int get _setupStepsDone =>
+      (_hasActivePlan ? 1 : 0) +
+      (_securityPinSet ? 1 : 0) +
+      (_hasPayoutProfile ? 1 : 0);
+  bool get _setupComplete => _setupStepsDone == 3;
+  String get _nextSetupLabel => !_hasActivePlan
+      ? 'Activate a plan'
+      : !_securityPinSet
+      ? 'Set withdrawal PIN'
+      : 'Add payment details';
+
+  Future<void> _continueSetup() async {
+    if (_openingSetup) return;
+    _openingSetup = true;
+    try {
+      if (!_hasActivePlan) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => SubscriptionsScreen(
+            api: widget.api,
+            token: widget.token,
+            user: _user,
+          ),
+        ));
+      } else if (!_securityPinSet) {
+        final saved = await showWithdrawalPinSheet(
+          context,
+          api: widget.api,
+          token: widget.token,
+          endpoint: 'me/security-pin',
+          title: 'Create a withdrawal PIN',
+          requireAccountPassword: _user['has_password'] == true,
+        );
+        if (saved && mounted) showAuthMessage(context, 'Withdrawal PIN saved.');
+      } else {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PaymentDetailsSetupScreen(
+            api: widget.api,
+            token: widget.token,
+            user: _user,
+          ),
+        ));
+      }
+    } finally {
+      _openingSetup = false;
+    }
+    if (mounted) await _load();
+  }
+
+  Widget _setupGateView() {
+    final colors = Theme.of(context).colorScheme;
+    final progress = _setupStepsDone / 3;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: colors.outlineVariant, width: .8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.shadow.withValues(alpha: .06),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: colors.primary.withValues(alpha: .09),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.rocket_launch_rounded,
+                              color: colors.primary,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Complete Your Setup',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                        color: colors.onSurface,
+                                      ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Payouts unlock once your setup is done',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '${(progress * 100).round()}%',
+                              style: TextStyle(
+                                color: colors.onPrimaryContainer,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 6,
+                          backgroundColor: colors.surfaceContainerHighest,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _setupStepRow(
+                        colors,
+                        done: _hasActivePlan,
+                        title: 'Activate a plan',
+                        caption: 'Marketplace access is required to cash out',
+                      ),
+                      const SizedBox(height: 10),
+                      _setupStepRow(
+                        colors,
+                        done: _securityPinSet,
+                        title: 'Set your withdrawal PIN',
+                        caption: 'Approve each payout with a 4-digit PIN',
+                      ),
+                      const SizedBox(height: 10),
+                      _setupStepRow(
+                        colors,
+                        done: _hasPayoutProfile,
+                        title: 'Add payment details',
+                        caption: 'Tell us where the money should land',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: _openingSetup ? null : _continueSetup,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                  child: Text(
+                    _nextSetupLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton(
+                    onPressed: _openingSetup
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
+                    child: const Text('Go back'),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: Text(
+                    '${_setupStepsDone} of 3 steps completed',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _setupStepRow(
+    ColorScheme colors, {
+    required bool done,
+    required String title,
+    required String caption,
+  }) {
+    final accent = done ? colors.tertiary : colors.primary;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: .12),
+            shape: BoxShape.circle,
+            border: Border.all(color: accent.withValues(alpha: .35)),
+          ),
+          child: Icon(
+            done ? Icons.check_rounded : Icons.lock_outline_rounded,
+            size: 16,
+            color: accent,
+          ),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: done ? colors.onSurfaceVariant : colors.onSurface,
+                  decoration: done ? TextDecoration.lineThrough : null,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                caption,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          done ? 'Done' : 'Pending',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .4,
+            color: accent,
+          ),
+        ),
+      ],
     );
   }
 

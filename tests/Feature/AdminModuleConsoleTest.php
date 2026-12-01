@@ -329,6 +329,49 @@ class AdminModuleConsoleTest extends TestCase
         $this->assertNotNull($app->fresh());
     }
 
+    public function test_the_ads_editor_saves_the_instruction_guide_toggle(): void
+    {
+        $fields = collect(\App\Features\Admin\Support\ModuleConsoles::get('ads')['fields'])->keyBy('name');
+        $this->assertSame('toggle', $fields['use_info']['type'], 'The ads editor must expose use_info as a switch.');
+
+        $ad = $this->ad();
+        $admin = $this->admin('admin');
+
+        $this->actingAs($admin, 'admin')
+            ->patchJson(route('admin.console.update', ['ads', $ad->id]), [
+                'campaign_key' => $ad->campaign_key,
+                'title' => $ad->title,
+                'type' => $ad->type,
+                'description' => "Open the link and share it with five friends.\nReply to this post when done.",
+                'use_info' => true,
+                'paid_amount' => 5000,
+                'share_reward' => 25,
+                'currency' => 'USD',
+                'status' => 'active',
+            ])
+            ->assertOk()
+            ->assertJsonPath('row.values.use_info', true);
+
+        $this->assertTrue((bool) $ad->refresh()->use_info);
+
+        $this->actingAs($admin, 'admin')
+            ->patchJson(route('admin.console.update', ['ads', $ad->id]), [
+                'campaign_key' => $ad->campaign_key,
+                'title' => $ad->title,
+                'type' => $ad->type,
+                'description' => 'Share to five friends.',
+                'use_info' => false,
+                'paid_amount' => 5000,
+                'share_reward' => 25,
+                'currency' => 'USD',
+                'status' => 'active',
+            ])
+            ->assertOk()
+            ->assertJsonPath('row.values.use_info', false);
+
+        $this->assertFalse((bool) $ad->refresh()->use_info);
+    }
+
     public function test_invalid_and_unknown_switches_are_rejected(): void
     {
         $admin = $this->admin('super_admin');

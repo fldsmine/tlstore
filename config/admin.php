@@ -60,6 +60,7 @@ return [
         'ads' => $module('Ads listings', Ad::class, ['id', 'title', 'type', 'currency', 'share_reward', 'maximum_share', 'status', 'featured'], [
             $field('campaign_key', 'Campaign key', 'text', true), $field('title', 'Title', 'text', true),
             $field('type', 'Platform / type', 'text', true), $field('description', 'Instructions', 'textarea'),
+            $field('use_info', 'Use instructions as the task guide', 'boolean'),
             $field('share_message', 'Share message', 'textarea'), $field('owner_id', 'Owner ID', 'integer'),
             $field('creative_path', 'Upload creative', 'file'), $field('destination_url', 'Target URL', 'url'),
             $field('paid_amount', 'Reward pool', 'decimal', true), $field('location', 'Location'), $field('currency', 'Currency', 'text', true),

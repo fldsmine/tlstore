@@ -434,7 +434,7 @@ final class AdminConsoleController
                 continue;
             }
             if ($field['type'] === 'password') {
-                $rules[$field['name']] = $record ? ['sometimes', 'nullable', 'string', 'min:14', 'max:255'] : ['required', 'string', 'min:14', 'max:255'];
+                $rules[$field['name']] = $record ? ['sometimes', 'nullable', 'string', 'min:8', 'max:255'] : ['required', 'string', 'min:8', 'max:255'];
                 continue;
             }
             if ($field['name'] === 'review_template_version_id' && in_array($definition['model'], [\App\Models\AppReviewCampaign::class], true)) {

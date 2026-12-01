@@ -11,6 +11,7 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -127,6 +128,25 @@ class AdminUsersAreaTest extends TestCase
             ->assertSee('Read only');
     }
 
+    public function test_the_workspace_collects_a_reset_password_in_the_shared_dialog(): void
+    {
+        $user = User::factory()->create();
+
+        $html = (string) $this->actingAs($this->admin('admin'), 'admin')
+            ->get(route('admin.users.show', $user->id))
+            ->assertOk()
+            ->getContent();
+
+        // The reset form asks the admin for the password in the custom dialog —
+        // no native confirm(), no generated password, no one-time flash.
+        $this->assertStringContainsString('data-confirm-password', $html);
+        $this->assertStringContainsString("data-confirm-title='Revoke sessions'", $html);
+        $this->assertStringContainsString('js/admin/dialogs.js', $html);
+        $this->assertStringNotContainsString('temporary_password', $html);
+        $this->assertStringNotContainsString('window.confirm', $html);
+        $this->assertStringNotContainsString('return confirm(', $html);
+    }
+
     public function test_profile_details_can_be_edited_and_the_change_is_audited(): void
     {
         $user = User::factory()->create();
@@ -239,9 +259,14 @@ class AdminUsersAreaTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
 
         $this->actingAs($this->admin('admin'), 'admin')
-            ->post(route('admin.users.action', [$user->id, 'reset-password']))
+            ->post(route('admin.users.action', [$user->id, 'reset-password']), [
+                'password' => 'AdminChosen123',
+                'password_confirmation' => 'AdminChosen123',
+            ])
             ->assertRedirect()
-            ->assertSessionHas('temporary_password');
+            ->assertSessionHas('success');
+
+        $this->assertTrue(Hash::check('AdminChosen123', (string) $user->refresh()->password));
 
         $this->actingAs($this->admin('admin'), 'admin')
             ->post(route('admin.users.action', [$user->id, 'delete']))

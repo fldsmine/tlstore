@@ -20,6 +20,9 @@ class ApiConfig {
     final base = Uri.parse(baseUrl.endsWith('/') ? baseUrl : '$baseUrl/');
     return base.resolve(path);
   }
+  static bool useSocialLogin() {
+    return false;
+  }
 
   static bool isAppWebsiteLink(Uri uri) {
     if (uri.scheme != 'http' && uri.scheme != 'https') return false;

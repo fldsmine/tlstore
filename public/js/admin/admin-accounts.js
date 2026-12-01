@@ -262,7 +262,7 @@
 
         $drawerTitle.text(row ? 'Edit ' + row.name : 'New administrator');
         $drawerSubtitle.text(row ? row.email : 'Identity, role and console access');
-        $footNote.text(row ? 'Password is optional when editing.' : 'A password of 14+ characters is required.');
+        $footNote.text(row ? 'Password is optional when editing.' : 'A password of 8+ characters is required.');
         $save.text(row ? 'Save changes' : 'Create account');
 
         $name.val(row ? row.name : '');
@@ -272,7 +272,7 @@
         $passwordToggle.text('Show');
         $passwordHint.text(row
             ? 'Leave blank to keep the current password. A new password signs this administrator out everywhere.'
-            : 'Required. Minimum 14 characters — the account is created with it.');
+            : 'Required. Minimum 8 characters — the account is created with it.');
 
         setActive(row ? row.active : true);
     }
@@ -312,11 +312,11 @@
             return;
         }
         if (!editing && !body.password) {
-            $formError.prop('hidden', false).text('Set a password of at least 14 characters.');
+            $formError.prop('hidden', false).text('Set a password of at least 8 characters.');
             return;
         }
-        if (body.password && body.password.length < 14) {
-            $formError.prop('hidden', false).text('Passwords must be at least 14 characters.');
+        if (body.password && body.password.length < 8) {
+            $formError.prop('hidden', false).text('Passwords must be at least 8 characters.');
             return;
         }
 

@@ -9,7 +9,7 @@
         <div class="section-head">
             <h2>API sessions</h2>
             @if($isStaffEditor && $tokens->isNotEmpty())
-                <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" data-confirm='Revoke every API session for this account?'>
+                <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" data-confirm='Revoke every API session for this account? The app will ask them to sign in again.' data-confirm-title='Revoke sessions' data-confirm-label='Revoke sessions' data-confirm-tone='danger'>
                     @csrf
                     <button class="button danger small" type="submit">Revoke all</button>
                 </form>

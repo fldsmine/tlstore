@@ -501,24 +501,31 @@
         var id = Number($card.data('id'));
         var title = String($card.data('title') || 'this record');
 
-        if (!window.confirm('Delete “' + title + '”? This cannot be undone.')) {
-            return;
-        }
+        TLDialog.confirm({
+            title: 'Delete record',
+            message: 'Delete “' + title + '”? This cannot be undone.',
+            confirmLabel: 'Delete record',
+            tone: 'danger'
+        }).then(function (confirmed) {
+            if (!confirmed) {
+                return;
+            }
 
-        $card.addClass('is-busy');
+            $card.addClass('is-busy');
 
-        ajax({ url: cfg.endpoints.destroy.replace('__id__', id), method: 'DELETE' })
-            .done(function (response) {
-                if (response.stats) {
-                    renderStats(response.stats);
-                }
-                toast(response.message || 'Deleted.');
-                load();
-            })
-            .fail(function (xhr) {
-                $card.removeClass('is-busy');
-                toast(firstError(xhr) || 'Could not delete that record.', true);
-            });
+            ajax({ url: cfg.endpoints.destroy.replace('__id__', id), method: 'DELETE' })
+                .done(function (response) {
+                    if (response.stats) {
+                        renderStats(response.stats);
+                    }
+                    toast(response.message || 'Deleted.');
+                    load();
+                })
+                .fail(function (xhr) {
+                    $card.removeClass('is-busy');
+                    toast(firstError(xhr) || 'Could not delete that record.', true);
+                });
+        });
     });
 
     $form.on('submit', function (event) {

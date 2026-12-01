@@ -289,12 +289,27 @@
             '<div class="mq-answers">' + items + '</div></section>';
     }
 
+    function proofMeta(item) {
+        return [item.size, item.mime].filter(function (part) {
+            return !!part;
+        }).join(' · ');
+    }
+
     function renderEvidence(record) {
         if (!record.evidence || !record.evidence.length) {
             return '';
         }
         var links = record.evidence.map(function (item) {
-            return '<a href="' + esc(item.url) + '" target="_blank" rel="noopener">' + esc(item.label) + ' ↗</a>';
+            // Clicking opens the proof in the preview dialog (proof-preview.js);
+            // the file is streamed inline, so nothing is downloaded unless the
+            // admin presses "Save image" inside it.
+            return '<button type="button" class="mq-evidence-btn"' +
+                ' data-proof-url="' + esc(item.url) + '"' +
+                ' data-proof-download="' + esc(item.download_url || '') + '"' +
+                ' data-proof-type="' + esc(item.type || 'image') + '"' +
+                ' data-proof-label="' + esc(item.label) + '"' +
+                ' data-proof-meta="' + esc(proofMeta(item)) + '">' +
+                esc(item.label) + ' <span aria-hidden="true">⌕</span></button>';
         }).join('');
         return '<section class="mq-panel"><h4>Evidence</h4><div class="mq-evidence">' + links + '</div></section>';
     }
@@ -318,8 +333,14 @@
         $reject.prop('hidden', !pending).prop('disabled', false);
         $footNote.text(record.decision_notes || ('Waiting ' + record.waiting));
 
-        var proofUrl = (record.evidence && record.evidence.length) ? record.evidence[0].url : '';
-        $proof.attr('href', proofUrl || '#').prop('hidden', !proofUrl);
+        var proof = (record.evidence && record.evidence.length) ? record.evidence[0] : null;
+        $proof
+            .prop('hidden', !proof)
+            .attr('data-proof-url', proof ? proof.url : '')
+            .attr('data-proof-download', proof ? (proof.download_url || '') : '')
+            .attr('data-proof-type', proof ? (proof.type || 'image') : 'image')
+            .attr('data-proof-label', proof ? proof.label : 'Proof')
+            .attr('data-proof-meta', proof ? proofMeta(proof) : '');
 
         $drawer.prop('hidden', false);
         $('body').addClass('mq-drawer-open');

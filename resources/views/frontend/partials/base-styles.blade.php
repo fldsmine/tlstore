@@ -131,7 +131,7 @@
             .mobile-menu.open{display:grid;position:absolute;top:76px;left:16px;right:16px;gap:4px;padding:14px;border-radius:18px;background:rgba(7,31,23,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 60px -30px rgba(0,0,0,.9);backdrop-filter:blur(18px)}
             .mobile-menu a{padding:12px 14px;border-radius:11px;color:#dcefe4;font-weight:600;font-size:15px}
             .mobile-menu a:hover{background:rgba(255,255,255,.07)}
-            .mobile-menu .btn{margin-top:6px;width:100%}
+            .mobile-menu .btn{margin-top:6px;width:100%;color: #000;font-weight: 800;}
             .footer-grid{grid-template-columns:1fr 1fr;gap:26px}
         }
         @media (max-width:620px){

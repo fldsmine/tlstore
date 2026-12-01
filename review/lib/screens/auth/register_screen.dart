@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../config/api_config.dart';
 import '../../services/auth_api.dart';
 import '../../services/social_auth_client.dart';
 import '../../widgets/auth_components.dart';
@@ -493,15 +494,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
             AuthField(
               controller: _password,
               label: 'Create password *',
-              hint: 'At least 10 characters',
+              hint: 'At least 8 characters',
               icon: Icons.lock_outline_rounded,
               obscureText: _hidePassword,
               onToggleVisibility: () =>
                   setState(() => _hidePassword = !_hidePassword),
               textInputAction: TextInputAction.next,
               validator: (value) {
-                if (value == null || value.length < 10)
-                  return 'Use at least 10 characters.';
+                if (value == null || value.length < 8)
+                  return 'Use at least 8 characters.';
                 if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
                     !RegExp(r'[0-9]').hasMatch(value))
                   return 'Include at least one letter and one number.';
@@ -510,7 +511,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Use 10 or more characters, including a letter and a number.',
+              'Use 8 or more characters, including a letter and a number.',
               style: TextStyle(color: mutedInk, fontSize: 11),
             ),
             const SizedBox(height: 15),
@@ -534,6 +535,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 18),
             const AuthDivider(),
             const SizedBox(height: 14),
+            ApiConfig.useSocialLogin() ? 
             AuthProviderButtons(
               loadingProvider: _submitting
                   ? (_loadingProvider ?? 'email')
@@ -548,7 +550,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   _submitSocial('google', {'id_token': idToken}),
                 ),
               ),
-            ),
+            ):const SizedBox.shrink(),
             const SizedBox(height: 16),
             Wrap(
               children: [

@@ -33,7 +33,7 @@ final class AuthController
             'country_code' => ['required', 'string', 'size:2', 'exists:countries,code'],
             'preferred_currency' => ['nullable', 'string', 'size:3'],
             'referral_code' => ['nullable', 'string', 'max:64'],
-            'password' => ['required', 'confirmed', Password::min(10)],
+            'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 
         if (! Country::query()->where('code', $data['country_code'])->where('is_available', true)->exists()) {
@@ -165,7 +165,7 @@ final class AuthController
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email', 'max:191'],
-            'password' => ['required', 'confirmed', Password::min(10)],
+            'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 
         $status = PasswordBroker::reset($data, function (\App\Models\User $user, string $password): void {
@@ -231,7 +231,7 @@ final class AuthController
     {
         $data = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'confirmed', Password::min(10)],
+            'password' => ['required', 'confirmed', Password::min(8)],
         ]);
         if (! Hash::check($data['current_password'], $request->user()->password ?? '')) {
             return response()->json(['message' => 'The current password is incorrect.'], 422);

@@ -58,9 +58,6 @@
         <a class="button secondary" href="{{ route('admin.users.index') }}">← All users</a>
     </div>
 </div>
-@if(session('temporary_password'))
-    <div class="flash">Temporary password (shown once): <code>{{ session('temporary_password') }}</code></div>
-@endif
 <nav class="usertabs">
     @foreach($tabs as $key => [$label, $url, $count])
         <a class="{{ ($tab ?? 'overview') === $key ? 'active' : '' }}" href="{{ $url }}" data-uw-tab="{{ $key }}" data-uw-url="{{ $url }}">

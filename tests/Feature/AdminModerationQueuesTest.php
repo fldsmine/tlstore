@@ -281,7 +281,7 @@ class AdminModerationQueuesTest extends TestCase
         $this->assertSame(1, Notification::query()->where('user_id', $deposit->user_id)->where('type', 'manual_deposit_decision')->count());
     }
 
-    public function test_the_deposit_proof_route_streams_the_upload_and_404s_without_one(): void
+    public function test_the_deposit_proof_route_streams_inline_and_only_downloads_on_request(): void
     {
         Storage::fake('local');
 
@@ -290,9 +290,18 @@ class AdminModerationQueuesTest extends TestCase
         $withoutProof = $this->deposit($this->user());
         Storage::disk('local')->put('proofs/deposit.png', 'png-bytes');
 
-        $this->actingAs($admin, 'admin')
+        // The queue previews the upload, so the default answer is inline…
+        $inline = $this->actingAs($admin, 'admin')
             ->get(route('admin.deposits.proof', $withProof->id))
             ->assertOk();
+        $this->assertStringStartsWith('inline', (string) $inline->headers->get('content-disposition'));
+        $this->assertStringContainsString('deposit.png', (string) $inline->headers->get('content-disposition'));
+
+        // …and `download=1` is the explicit save from the preview dialog.
+        $attachment = $this->actingAs($admin, 'admin')
+            ->get(route('admin.deposits.proof', ['deposit' => $withProof->id, 'download' => 1]))
+            ->assertOk();
+        $this->assertStringStartsWith('attachment', (string) $attachment->headers->get('content-disposition'));
 
         $this->actingAs($admin, 'admin')
             ->get(route('admin.deposits.proof', $withoutProof->id))
@@ -301,6 +310,30 @@ class AdminModerationQueuesTest extends TestCase
         $this->actingAs($this->admin('moderator'), 'admin')
             ->get(route('admin.deposits.proof', $withProof->id))
             ->assertForbidden();
+    }
+
+    public function test_the_deposit_record_advertises_an_inline_preview_and_a_download_for_the_proof(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('proofs/deposit.png', 'png-bytes');
+
+        $deposit = $this->deposit($this->user(), ['proof_storage_path' => 'proofs/deposit.png']);
+
+        $record = $this->actingAs($this->admin('finance'), 'admin')
+            ->getJson(route('admin.deposits.show', $deposit->id))
+            ->assertOk()
+            ->json('record');
+
+        $this->assertCount(1, $record['evidence']);
+        $proof = $record['evidence'][0];
+        $this->assertSame('Payment proof', $proof['label']);
+        $this->assertSame(route('admin.deposits.proof', $deposit->id), $proof['url']);
+        $this->assertSame(
+            route('admin.deposits.proof', ['deposit' => $deposit->id, 'download' => 1]),
+            $proof['download_url']
+        );
+        $this->assertSame('image', $proof['type'], 'A png is previewed, not downloaded.');
+        $this->assertSame('9 B', $proof['size']);
     }
 
     // -----------------------------------------------------------------------
@@ -485,6 +518,11 @@ class AdminModerationQueuesTest extends TestCase
         $this->assertContains('Risk signals', array_column($record['sections'], 'title'));
         $this->assertCount(1, $record['evidence']);
         $this->assertSame(route('admin.ad-shares.proof', $event->id), $record['evidence'][0]['url']);
+        $this->assertSame(
+            route('admin.ad-shares.proof', ['event' => $event->id, 'download' => 1]),
+            $record['evidence'][0]['download_url']
+        );
+        $this->assertSame('image', $record['evidence'][0]['type']);
     }
 
     public function test_approving_a_share_credits_the_share_wallet_and_notifies_the_user(): void
@@ -541,7 +579,20 @@ class AdminModerationQueuesTest extends TestCase
         ]);
     }
 
-    public function test_the_share_proof_route_serves_the_stored_screenshot(): void
+    public function test_the_queue_page_loads_the_proof_preview_instead_of_opening_a_new_window(): void
+    {
+        $html = (string) $this->actingAs($this->admin('moderator'), 'admin')
+            ->get(route('admin.ad-shares.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('id="mqProof"', $html);
+        $this->assertStringContainsString('>View proof</button>', $html);
+        $this->assertStringContainsString('js/admin/proof-preview.js', $html);
+        $this->assertStringNotContainsString('target="_blank" rel="noopener">Open proof', $html);
+    }
+
+    public function test_the_share_proof_route_serves_the_stored_screenshot_inline(): void
     {
         Storage::fake('local');
         $event = $this->shareEvent('Proof Promo', $this->user(), 'pending_validation', [
@@ -549,9 +600,15 @@ class AdminModerationQueuesTest extends TestCase
         ]);
         Storage::disk('local')->put('shares/proof.jpg', 'jpg-bytes');
 
-        $this->actingAs($this->admin('moderator'), 'admin')
+        $inline = $this->actingAs($this->admin('moderator'), 'admin')
             ->get(route('admin.ad-shares.proof', $event->id))
             ->assertOk();
+        $this->assertStringStartsWith('inline', (string) $inline->headers->get('content-disposition'));
+
+        $attachment = $this->actingAs($this->admin('moderator'), 'admin')
+            ->get(route('admin.ad-shares.proof', ['event' => $event->id, 'download' => 1]))
+            ->assertOk();
+        $this->assertStringStartsWith('attachment', (string) $attachment->headers->get('content-disposition'));
 
         $this->actingAs($this->admin('moderator'), 'admin')
             ->get(route('admin.ad-shares.proof', $this->shareEvent('Empty Promo', $this->user(), 'pending_validation')->id))

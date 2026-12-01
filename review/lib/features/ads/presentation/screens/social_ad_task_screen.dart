@@ -37,6 +37,11 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
   bool _opening = false;
   bool _submitting = false;
 
+  /// Proof upload stays locked until the user has opened the task link once.
+  /// The flag is persisted per task so an app restart does not ask again.
+  bool _opened = false;
+  bool _checkingOpened = true;
+
   Map<String, dynamic> get _ad => widget.task['ad'] is Map
       ? Map<String, dynamic>.from(widget.task['ad'] as Map)
       : const {};
@@ -61,11 +66,27 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
     isMinor: false,
   );
 
+  int get _taskId => (widget.task['id'] as num?)?.toInt() ?? 0;
+  Object get _userId => widget.user['id'] ?? 'local';
+
   @override
   void initState() {
     super.initState();
     _postUrl.text = _ad['destination_url']?.toString() ?? '';
+    _restoreOpened();
     _loadHandle();
+  }
+
+  Future<void> _restoreOpened() async {
+    final opened = await widget.api.adShareTaskOpened(
+      userId: _userId,
+      taskId: _taskId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _opened = opened;
+      _checkingOpened = false;
+    });
   }
 
   @override
@@ -99,8 +120,15 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
     setState(() => _opening = true);
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted)
+      if (opened) {
+        await widget.api.markAdShareTaskOpened(
+          userId: _userId,
+          taskId: _taskId,
+        );
+        if (mounted) setState(() => _opened = true);
+      } else if (mounted) {
         showAuthMessage(context, 'Could not open the task link.');
+      }
     } catch (_) {
       if (mounted) showAuthMessage(context, 'Could not open the task link.');
     } finally {
@@ -108,7 +136,18 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
     }
   }
 
+  void _requireProceed() {
+    showAuthMessage(
+      context,
+      'Tap Proceed to task first. The upload unlocks once the task is open.',
+    );
+  }
+
   Future<void> _pickScreenshot() async {
+    if (!_opened) {
+      _requireProceed();
+      return;
+    }
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
@@ -140,6 +179,10 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
   }
 
   Future<void> _submit() async {
+    if (!_opened) {
+      _requireProceed();
+      return;
+    }
     final uri = Uri.tryParse(_postUrl.text.trim());
     if (_proof?.bytes == null) {
       showAuthMessage(context, 'Add a screenshot of your completed task.');
@@ -158,6 +201,10 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
         fileField: 'screenshot',
         fileBytes: _proof!.bytes!,
         fileName: _proof!.name,
+      );
+      await widget.api.clearAdShareTaskOpened(
+        userId: _userId,
+        taskId: _taskId,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -183,6 +230,10 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
     final colors = theme.colorScheme;
     final image = MediaUrl.resolve(_ad['creative_path']?.toString());
     final description = _ad['description']?.toString().trim() ?? '';
+    // Sponsors can hand over their own guide; then the app shows it as-is
+    // instead of the four steps it composes from the ad fields.
+    final useInfo = _ad['use_info'] == true || _ad['use_info']?.toString() == '1';
+    final customGuide = useInfo && description.isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('Task details')),
       body: ListView(
@@ -264,24 +315,34 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _step(
-                    '1',
-                    description.isEmpty
-                        ? 'Complete the task described by the sponsor.'
-                        : description,
-                  ),
-                  _step(
-                    '2',
-                    'Tap Proceed to task to open the $_platformName link.',
-                  ),
-                  _step(
-                    '3',
-                    'Complete the requested action on $_platformName.',
-                  ),
-                  _step(
-                    '4',
-                    'Take a screenshot, return here, and send it as proof.',
-                  ),
+                  if (customGuide)
+                    Text(
+                      description,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        height: 1.5,
+                      ),
+                    )
+                  else ...[
+                    _step(
+                      '1',
+                      description.isEmpty
+                          ? 'Complete the task described by the sponsor.'
+                          : description,
+                    ),
+                    _step(
+                      '2',
+                      'Tap Proceed to task to open the $_platformName link.',
+                    ),
+                    _step(
+                      '3',
+                      'Complete the requested action on $_platformName.',
+                    ),
+                    _step(
+                      '4',
+                      'Take a screenshot, return here, and send it as proof.',
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -342,13 +403,19 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.open_in_new_rounded),
-              label: const Text('Proceed to task'),
+                  : Icon(
+                      _opened
+                          ? Icons.check_circle_rounded
+                          : Icons.open_in_new_rounded,
+                    ),
+              label: Text(_opened ? 'Open task link again' : 'Proceed to task'),
             ),
           ),
           const SizedBox(height: 5),
           Text(
-            'Opens ${_ad['destination_url'] ?? 'the task link'}. When finished, come back here to send your proof.',
+            _opened
+                ? 'Task opened. Take a screenshot on $_platformName, then send it here as proof.'
+                : 'Opens ${_ad['destination_url'] ?? 'the task link'}. Proof upload unlocks once you have opened it.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -365,7 +432,9 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
           ),
           const SizedBox(height: 11),
           InkWell(
-            onTap: _submitting ? null : _pickScreenshot,
+            onTap: _submitting || _checkingOpened
+                ? null
+                : (_opened ? _pickScreenshot : _requireProceed),
             borderRadius: BorderRadius.circular(16),
             child: Container(
               height: 150,
@@ -388,7 +457,8 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
                         fit: BoxFit.cover,
                       ),
                     )
-                  : Column(
+                  : _opened
+                  ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
@@ -411,6 +481,32 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
                           ),
                         ),
                       ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          color: colors.onSurfaceVariant,
+                          size: 28,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Upload locked',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Proceed to task first — the upload unlocks once the link is open.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ),
@@ -428,7 +524,9 @@ class _SocialAdTaskScreenState extends State<SocialAdTaskScreen> {
           SizedBox(
             height: 52,
             child: FilledButton(
-              onPressed: _submitting ? null : _submit,
+              onPressed: _submitting || _checkingOpened || !_opened
+                  ? null
+                  : _submit,
               child: _submitting
                   ? const CircularProgressIndicator()
                   : const Text('Send proof'),

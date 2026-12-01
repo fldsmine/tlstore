@@ -62,10 +62,23 @@
         if (editor.classList.contains('source-mode')) return;
         canvas.focus(); document.execCommand('formatBlock', false, button.dataset.block); sync();
     }));
-    editor.querySelector('[data-link]').addEventListener('click', () => {
+    editor.querySelector('[data-link]').addEventListener('click', async () => {
         if (editor.classList.contains('source-mode')) return;
-        const url = prompt('Enter the link URL (https://, mailto: or tel:)');
-        if (url && /^(https?:\/\/|mailto:|tel:)/i.test(url)) { canvas.focus(); document.execCommand('createLink', false, url); sync(); }
+        const values = await window.TLDialog.open({
+            title: 'Insert link',
+            message: 'Where should the selected text point?',
+            confirmLabel: 'Insert link',
+            fields: [{
+                name: 'url',
+                label: 'Link URL',
+                placeholder: 'https://example.com',
+                required: true,
+                help: 'https://, mailto: or tel: links only.'
+            }]
+        });
+        if (!values) return;
+        const url = values.url.trim();
+        if (/^(https?:\/\/|mailto:|tel:)/i.test(url)) { canvas.focus(); document.execCommand('createLink', false, url); sync(); }
     });
     editor.querySelector('[data-source-toggle]').addEventListener('click', event => {
         if (!editor.classList.contains('source-mode')) { source.value = canvas.innerHTML; editor.classList.add('source-mode'); event.currentTarget.textContent = 'Visual editor'; }

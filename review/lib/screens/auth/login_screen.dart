@@ -5,6 +5,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:review/config/api_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/auth_api.dart';
@@ -472,6 +473,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 21),
             const AuthDivider(),
             const SizedBox(height: 15),
+            ApiConfig.useSocialLogin() ? 
             AuthProviderButtons(
               loadingProvider: _loading
                   ? (_loadingProvider ?? 'email')
@@ -486,7 +488,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   _submitSocial('google', {'id_token': idToken}),
                 ),
               ),
-            ),
+            ):const SizedBox.shrink(),
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

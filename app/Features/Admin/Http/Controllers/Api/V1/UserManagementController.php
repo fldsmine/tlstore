@@ -13,7 +13,6 @@ use App\Models\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -240,25 +239,38 @@ final class UserManagementController
         return response()->json(['message' => 'Wallet adjusted.', 'data' => $entry->load('wallet')], 201);
     }
 
+    /**
+     * The administrator supplies the new password — nothing is generated — so it
+     * is validated like any other password (8 characters, confirmed) and never
+     * returned in the response.
+     */
     public function resetPassword(Request $request, User $user): JsonResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);
+        $data = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+            'reason' => ['nullable', 'string', 'min:4', 'max:500'],
+        ], [
+            'password.confirmed' => 'The two passwords do not match.',
+        ], [
+            'password' => 'new password',
+        ]);
+
         if ($user->trashed()) {
             throw ValidationException::withMessages(['user' => 'A deleted account cannot have its password reset.']);
         }
-        $temporaryPassword = Str::password(18);
-        $user->forceFill(['password' => $temporaryPassword])->save();
+
+        $user->forceFill(['password' => $data['password']])->save();
         $user->tokens()->delete();
         AuditLog::query()->create([
             'actor_admin_id' => $request->user()->id,
             'action' => 'user.password_reset_by_admin',
             'entity_type' => 'user',
             'entity_id' => (string) $user->id,
-            'after_values' => ['reason' => $data['reason'], 'tokens_revoked' => true],
+            'after_values' => ['reason' => $data['reason'] ?? null, 'tokens_revoked' => true],
             'created_at' => now(),
         ]);
 
-        return response()->json(['message' => 'Password reset. Share the temporary password securely; it is shown only once.', 'data' => ['temporary_password' => $temporaryPassword]]);
+        return response()->json(['message' => 'Password updated. Every session was signed out; share the new password securely.']);
     }
 
     public function destroy(Request $request, User $user): JsonResponse
