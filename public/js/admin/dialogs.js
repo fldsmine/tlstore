@@ -19,7 +19,10 @@
  *     confirmLabel: 'Reset password',
  *     cancelLabel: 'Cancel',
  *     tone: 'danger' | 'primary',
- *     fields: [{ name, label, type, placeholder, help, required, minLength, match, autocomplete }]
+ *     fields: [{ name, label, type, placeholder, help, required, minLength, match, autocomplete }],
+ *     content: Node,           // arbitrary body (the proof preview puts an <img> here)
+ *     wide: true,              // roomier card for content, max ~1080px
+ *     confirmLabel: null       // no confirm button: the dialog is informational
  *   }
  *
  * Declarative API
@@ -106,10 +109,13 @@
             title: settings.title || 'Please confirm',
             message: settings.message || '',
             detail: settings.detail || '',
-            confirmLabel: settings.confirmLabel || 'Confirm',
+            // `confirmLabel: null` means the dialog only informs (no primary button).
+            confirmLabel: settings.confirmLabel === null ? null : (settings.confirmLabel || 'Confirm'),
             cancelLabel: settings.cancelLabel || 'Cancel',
             tone: settings.tone === 'danger' ? 'danger' : 'primary',
-            fields: Array.isArray(settings.fields) ? settings.fields : []
+            fields: Array.isArray(settings.fields) ? settings.fields : [],
+            content: settings.content || null,
+            wide: settings.wide === true
         };
     }
 
@@ -128,6 +134,9 @@
             dialog.setAttribute('role', settings.tone === 'danger' ? 'alertdialog' : 'dialog');
             dialog.setAttribute('aria-modal', 'true');
             dialog.setAttribute('aria-labelledby', 'tl-dialog-title');
+            if (settings.wide) {
+                dialog.classList.add('is-wide');
+            }
 
             var title = element('h3', 'tl-dialog-title', settings.title);
             title.id = 'tl-dialog-title';
@@ -139,6 +148,15 @@
             }
             if (settings.detail) {
                 body.appendChild(element('p', 'tl-dialog-detail', settings.detail));
+            }
+            if (settings.content) {
+                var content = element('div', 'tl-dialog-content');
+                if (settings.content.nodeType === 1) {
+                    content.appendChild(settings.content);
+                } else {
+                    content.textContent = String(settings.content);
+                }
+                body.appendChild(content);
             }
 
             settings.fields.forEach(function (field) {
@@ -168,16 +186,22 @@
             cancel.type = 'button';
             cancel.setAttribute('data-tl-cancel', '');
 
-            var confirm = element(
-                'button',
-                settings.tone === 'danger' ? 'button danger' : 'button',
-                settings.confirmLabel
-            );
-            confirm.type = 'submit';
-            confirm.setAttribute('data-tl-confirm', '');
+            var confirm = null;
+
+            if (settings.confirmLabel !== null) {
+                confirm = element(
+                    'button',
+                    settings.tone === 'danger' ? 'button danger' : 'button',
+                    settings.confirmLabel
+                );
+                confirm.type = 'submit';
+                confirm.setAttribute('data-tl-confirm', '');
+            }
 
             actions.appendChild(cancel);
-            actions.appendChild(confirm);
+            if (confirm) {
+                actions.appendChild(confirm);
+            }
             body.appendChild(actions);
             dialog.appendChild(title);
             dialog.appendChild(body);
@@ -234,6 +258,9 @@
             function onKeydown(event) {
                 if (event.key === 'Escape') {
                     event.preventDefault();
+                    // The page may listen for Escape itself (moderation drawers do);
+                    // the open dialog owns the key while it is up.
+                    event.stopPropagation();
                     close(null);
                     return;
                 }
@@ -281,7 +308,11 @@
             current = { close: close };
 
             var firstField = settings.fields.length ? inputs[settings.fields[0].name].input : null;
-            (firstField || confirm).focus();
+            var focusTarget = firstField
+                || (settings.content && dialog.querySelector('.tl-dialog-content [data-tl-autofocus]'))
+                || confirm
+                || cancel;
+            focusTarget.focus();
         });
     }
 

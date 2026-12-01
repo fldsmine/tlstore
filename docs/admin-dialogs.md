@@ -62,6 +62,10 @@ TLDialog.open({
 });
 ```
 
+Dialog options beyond the confirm text: `content` (a DOM node appended to the
+body, as the proof viewer does), `wide: true` (up to ~1080px, for attachments)
+and `confirmLabel: null` (informational dialogs — only Cancel/Close is drawn).
+
 `fields[]` supports `type` (`text` or `password`), `label`, `help`,
 `placeholder`, `autocomplete`, `required`, `minLength` and `match` (name of
 another field the value must equal) plus `matchMessage`. Validation happens in
@@ -74,6 +78,25 @@ inside the dialog, Escape cancels, and focus returns to the element that opened
 it. Clicking the backdrop cancels; only one dialog is ever open (opening a
 second resolves the first as cancelled).
 
+## Proof preview (`TLProof`)
+
+`public/js/admin/proof-preview.js` builds on the dialog: any element carrying
+`data-proof-url` (plus optional `data-proof-download`, `data-proof-type`,
+`data-proof-label`, `data-proof-meta`) opens the upload in a wide dialog with
+zoom, *Save image* and *Open in new tab* — no new window, no forced download.
+Proof routes stream **inline** and only answer `Content-Disposition: attachment`
+for `?download=1`, which is exactly the Save button. Non-images and images that
+fail to load fall back to a message with the same two actions.
+
+```blade
+<button type="button" data-proof-url="{{ route('admin.deposits.proof', $d) }}"
+        data-proof-download="{{ route('admin.deposits.proof', ['deposit' => $d, 'download' => 1]) }}"
+        data-proof-type="image" data-proof-label="Payment proof">Payment proof</button>
+```
+
+While a dialog is open it also swallows Escape, so the moderation drawer behind
+it does not close at the same time.
+
 ## Where it is used
 
 - Users workspace: ban, reset password (`data-confirm-password`), revoke
@@ -82,6 +105,8 @@ second resolves the first as cancelled).
 - Legacy `/admin/modules/{module}` index: remove a record.
 - Review templates: publish a version.
 - Notifications editor: insert-link prompt (was `window.prompt`).
+- Moderation queues (deposits, ad shares) and the Telegram history: proof /
+  announcement image preview instead of a `target="_blank"` download.
 
 ## Verifying changes
 

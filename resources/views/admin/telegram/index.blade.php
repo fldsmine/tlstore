@@ -157,7 +157,11 @@
                         @if($message->hasAttachment())
                             <div style="margin-top:6px">
                                 @if($message->attachment_type === 'photo')
-                                    <a href="{{ route('admin.telegram.image', $message) }}" target="_blank" rel="noopener">
+                                    <a href="{{ route('admin.telegram.image', $message) }}"
+                                       data-proof-url="{{ route('admin.telegram.image', $message) }}"
+                                       data-proof-download="{{ route('admin.telegram.image', ['message' => $message, 'download' => 1]) }}"
+                                       data-proof-type="image"
+                                       data-proof-label="Announcement image">
                                         <img class="tg-thumb" src="{{ route('admin.telegram.image', $message) }}" alt="Announcement image">
                                     </a>
                                 @else

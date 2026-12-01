@@ -234,14 +234,16 @@ final class TelegramAdminController
     }
 
     /** Admin-only passthrough for uploaded announcement images (kept out of `public/`). */
-    public function image(TelegramMessage $message)
+    public function image(Request $request, TelegramMessage $message)
     {
         $this->authorizeAccess();
 
         $path = (string) $message->attachment_path;
         abort_if($path === '' || ! Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->response($path);
+        return $request->boolean('download')
+            ? Storage::disk('local')->download($path)
+            : Storage::disk('local')->response($path);
     }
 
     private function authorizeAccess(): void

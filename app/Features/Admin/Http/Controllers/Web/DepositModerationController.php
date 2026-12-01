@@ -5,6 +5,7 @@ namespace App\Features\Admin\Http\Controllers\Web;
 use App\Application\Actions\Moderation\DecideManualDeposit;
 use App\Application\Money\CurrencyMinorUnits;
 use App\Features\Admin\Support\AdminPermissions;
+use App\Features\Admin\Support\ProofPreview;
 use App\Models\Admin;
 use App\Models\ManualDepositSubmission;
 use Illuminate\Http\JsonResponse;
@@ -180,14 +181,20 @@ final class DepositModerationController
         ]);
     }
 
-    public function proof(int $deposit): StreamedResponse
+    /**
+     * Stream the uploaded proof. Inline by default so the queue can preview it in
+     * a dialog; `?download=1` saves it instead.
+     */
+    public function proof(Request $request, int $deposit): StreamedResponse
     {
         $this->authorizeAccess();
 
         $path = ManualDepositSubmission::query()->findOrFail($deposit)->proof_storage_path;
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->download($path);
+        return $request->boolean('download')
+            ? Storage::disk('local')->download($path)
+            : Storage::disk('local')->response($path);
     }
 
     // -----------------------------------------------------------------------
@@ -271,11 +278,16 @@ final class DepositModerationController
             ];
         }
 
+        $proof = ProofPreview::evidence(
+            $deposit->proof_storage_path,
+            route('admin.deposits.proof', $deposit->id),
+            route('admin.deposits.proof', ['deposit' => $deposit->id, 'download' => 1]),
+            'Payment proof',
+        );
+
         return array_merge($row, [
             'sections' => $sections,
-            'evidence' => filled($deposit->proof_storage_path)
-                ? [['label' => 'Download proof', 'url' => route('admin.deposits.proof', $deposit->id)]]
-                : [],
+            'evidence' => $proof === [] ? [] : [$proof],
             'history' => [],
             'decision_notes' => 'Approve credits the user\'s top-up wallet. Rejecting requires a reason; the user is notified either way.',
         ]);

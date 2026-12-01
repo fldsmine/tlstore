@@ -28,9 +28,9 @@ one script, `public/js/admin/moderation-queues.js`, with the per-page config in
 * a card list — avatar, subject, status badge, risk badge, four facts, reward
   amount, waiting time;
 * a right-hand drawer with the full record: the sections the controller
-  returns, evidence links, the reviewer's answers (reviews only, with the
-  risk-option and attention-check flags reused from the campaign report), risk
-  signals and the decision history;
+  returns, the proof attachment (opened in a preview dialog, see below), the
+  reviewer's answers (reviews only, with the risk-option and attention-check
+  flags reused from the campaign report), risk signals and the decision history;
 * a confirm dialog with an optional reason code (reviews and shares) and a
   reason that is required when rejecting.
 
@@ -69,6 +69,31 @@ reason fail validation (**422**, `required_if:decision,rejected`).
 
 Both 404 when the file is missing and 403 for roles outside the area. The old
 `/admin/modules/{module}/{record}/proof` route was removed with the modules.
+
+Proofs are **previewed in place**, not downloaded: the routes answer with
+`Content-Disposition: inline` by default (the browser would otherwise save the
+image the moment it opened) and only become an attachment when the URL carries
+`?download=1`. The record payload advertises both, built by
+`App\Features\Admin\Support\ProofPreview`:
+
+```json
+{
+  "label": "Payment proof",
+  "url": "…/admin/deposits/12/proof",
+  "download_url": "…/admin/deposits/12/proof?download=1",
+  "type": "image",
+  "mime": "image/png",
+  "size": "812 KB"
+}
+```
+
+The drawer's Evidence panel and its footer **View proof** button both carry
+`data-proof-url` / `data-proof-download` / `data-proof-type`, which
+`public/js/admin/proof-preview.js` turns into the preview dialog (zoom, *Save
+image*, open in a new tab). Non-images and broken images fall back to a message
+with the same save/open actions. The same component handles the Telegram
+announcement images (`admin.telegram.image`, also inline with `?download=1`).
+See [admin-dialogs.md](admin-dialogs.md).
 
 ## Roles
 

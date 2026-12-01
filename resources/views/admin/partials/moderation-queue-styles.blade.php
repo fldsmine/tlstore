@@ -57,7 +57,8 @@
     .mq-kv span{color:var(--muted);font-weight:700;font-size:10px;padding-top:2px;overflow-wrap:anywhere}
     .mq-kv strong{font-weight:700;overflow-wrap:anywhere}
     .mq-evidence{display:flex;flex-wrap:wrap;gap:8px}
-    .mq-evidence a{font-size:11px;font-weight:800;color:var(--green);text-decoration:none;border:1px solid #cfe6d9;border-radius:9px;padding:7px 11px;background:#f4faf7}
+    .mq-evidence a,.mq-evidence-btn{font-size:11px;font-weight:800;color:var(--green);text-decoration:none;border:1px solid #cfe6d9;border-radius:9px;padding:7px 11px;background:#f4faf7;cursor:pointer;font-family:inherit}
+    .mq-evidence a:hover,.mq-evidence-btn:hover{border-color:var(--green);background:#eef8f2}
     .mq-answers{display:flex;flex-direction:column;gap:10px}
     .mq-answer{border:1px solid #e8efe9;border-radius:11px;padding:10px 12px;background:#fbfdfb}
     .mq-answer.is-risk{border-color:#f0c9a8;background:#fff8f1}

@@ -26,6 +26,16 @@
         @keyframes tl-dialog-fade{from{opacity:0}to{opacity:1}}
         @keyframes tl-dialog-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
         @media(max-width:520px){.tl-dialog{padding:18px}.tl-dialog-actions{flex-direction:column-reverse}.tl-dialog-actions .button{width:100%}}
+        .tl-dialog.is-wide{max-width:min(1080px,96vw)}
+        .tl-dialog-content{margin-top:12px}
+        .tl-proof{display:grid;gap:10px}
+        .tl-proof-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+        .tl-proof-zoom{min-width:40px;text-align:center;font-size:11px;font-weight:800;color:var(--muted)}
+        .tl-proof-actions{margin-left:auto;display:flex;align-items:center;gap:7px}
+        .tl-proof-frame{display:grid;place-items:center;overflow:auto;max-height:70vh;padding:10px;border:1px solid var(--line);border-radius:14px;background:#0f231b}
+        .tl-proof-img{display:block;max-width:100%;max-height:68vh;border-radius:8px;background:#fff}
+        .tl-proof-fallback{margin:0;padding:30px 12px;color:#e4efe9;font-size:12.5px;line-height:1.6;text-align:center}
+        .tl-proof-caption{margin:0;font-size:11px;color:var(--muted)}
     </style>
     @stack('head')
 </head>
@@ -162,6 +172,7 @@
     </main>
 </div>
 <script src="{{ asset('js/admin/dialogs.js') }}"></script>
+<script src="{{ asset('js/admin/proof-preview.js') }}"></script>
 @stack('scripts')
 </body>
 </html>
