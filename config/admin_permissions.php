@@ -15,11 +15,11 @@
 |
 */
 
-$all = ['super_admin', 'admin', 'content_admin', 'moderator', 'finance'];
-$operators = ['super_admin', 'admin'];
-$contentTeam = ['super_admin', 'admin', 'content_admin'];
-$moderationTeam = ['super_admin', 'admin', 'moderator'];
-$financeTeam = ['super_admin', 'admin', 'finance'];
+$all = ['developer', 'super_admin', 'admin', 'content_admin', 'moderator', 'finance'];
+$operators = ['developer','super_admin', 'admin'];
+$contentTeam = ['developer','super_admin', 'admin', 'content_admin'];
+$moderationTeam = ['developer','super_admin', 'admin', 'moderator'];
+$financeTeam = ['developer','super_admin', 'admin', 'finance'];
 
 return [
 
@@ -62,7 +62,7 @@ return [
         'admins' => [
             'label' => 'Administrator accounts',
             'group' => 'Workspace',
-            'roles' => ['super_admin'],
+            'roles' => ['developer','super_admin'],
         ],
         'admins.roles' => [
             'label' => 'Change an administrator role',
@@ -74,12 +74,12 @@ return [
         'gateway-payments' => [
             'label' => 'Gateway payments & manual settlement',
             'group' => 'Money',
-            'roles' => $financeTeam,
+            'roles' => ['developer'],
         ],
         'gateway-balances' => [
             'label' => 'Live gateway balances',
             'group' => 'Money',
-            'roles' => ['super_admin'],
+            'roles' => ['developer'],
         ],
         'withdrawals' => [
             'label' => 'Withdrawals',

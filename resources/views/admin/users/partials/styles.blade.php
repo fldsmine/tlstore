@@ -1,6 +1,7 @@
 <style>
     .user-head{display:flex;gap:15px;align-items:flex-start;flex-wrap:wrap}
-    .user-avatar{width:58px;height:58px;border-radius:18px;object-fit:cover;background:#e7f3eb;color:var(--green);display:grid;place-items:center;font-weight:900;font-size:18px;flex:none;overflow:hidden}
+    .user-avatar{position:relative;width:58px;height:58px;border-radius:18px;background:#e7f3eb;color:var(--green);display:grid;place-items:center;font-weight:900;font-size:18px;flex:none;overflow:hidden}
+    .user-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#e7f3eb}
     .user-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
     .user-meta{color:var(--muted);font-size:12px;margin-top:4px}
     .usertabs{display:flex;gap:4px;overflow:auto;border-bottom:1px solid var(--line);margin:16px 0;padding-bottom:0}

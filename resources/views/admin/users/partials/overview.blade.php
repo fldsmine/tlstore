@@ -116,8 +116,8 @@
                 </select>
             </div>
             <div class="field"><label for="preferred_currency">Preferred currency</label><input class="input" id="preferred_currency" name="preferred_currency" maxlength="3" value="{{ old('preferred_currency', $account->preferred_currency) }}" @disabled(! $isStaffEditor)></div>
-            <div class="field"><label for="avatar">Avatar URL</label><input class="input" id="avatar" name="avatar" type="url" value="{{ old('avatar', $account->avatar) }}" @disabled(! $isStaffEditor)></div>
-            <div class="field"><label for="cover_image">Cover image URL</label><input class="input" id="cover_image" name="cover_image" type="url" value="{{ old('cover_image', $account->cover_image) }}" @disabled(! $isStaffEditor)></div>
+            <div class="field"><label for="avatar">Avatar URL</label><input class="input" id="avatar" name="avatar" type="url" value="{{ old('avatar', $account->avatar_url) }}" @disabled(! $isStaffEditor)></div>
+            <div class="field"><label for="cover_image">Cover image URL</label><input class="input" id="cover_image" name="cover_image" type="url" value="{{ old('cover_image', $account->cover_image_url) }}" @disabled(! $isStaffEditor)></div>
             <label class="checkline field full"><input type="hidden" name="is_member" value="0"><input type="checkbox" name="is_member" value="1" @checked((bool) old('is_member', $account->is_member)) @disabled(! $isStaffEditor)> <span>Member account (has active package)</span></label>
             @if($isStaffEditor)
                 <div class="field full"><button class="button" type="submit">Save profile</button></div>
