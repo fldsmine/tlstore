@@ -6,6 +6,8 @@ use App\Application\Money\CurrencyMinorUnits;
 use App\Enums\TransactionStatus;
 use App\Models\Transaction;
 use App\Models\WithdrawalRequest;
+use App\Models\App as AppListing;
+use App\Models\Ad;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
@@ -41,8 +43,21 @@ final class AccountHistoryController
             ? collect()
             : WithdrawalRequest::query()->whereIn('id', $withdrawalIds)->get()->keyBy('id');
 
-        $transactions->through(static function (Transaction $transaction) use ($withdrawalSnapshots): array {
+        // Enrich task transactions so clients can show the platform/store icon
+        // without making one extra API request per activity row.
+        $pageMeta = $transactions->getCollection()->map(fn (Transaction $transaction) => $transaction->meta ?? []);
+        $appIds = $pageMeta->pluck('app_id')->filter()->unique()->values();
+        $adIds = $pageMeta->pluck('ad_id')->filter()->unique()->values();
+        $appStores = $appIds->isEmpty() ? collect() : AppListing::query()->whereIn('id', $appIds)->pluck('store', 'id');
+        $adTypes = $adIds->isEmpty() ? collect() : Ad::query()->whereIn('id', $adIds)->pluck('type', 'id');
+
+        $transactions->through(static function (Transaction $transaction) use ($withdrawalSnapshots, $appStores, $adTypes): array {
             $meta = $transaction->meta ?? [];
+            if ($transaction->type->value === 'app_review' && isset($meta['app_id'])) {
+                $meta['app_store'] = $appStores->get($meta['app_id']);
+            } elseif ($transaction->type->value === 'ads_share' && isset($meta['ad_id'])) {
+                $meta['ad_type'] = $adTypes->get($meta['ad_id']);
+            }
             $currency = strtoupper((string) ($meta['currency'] ?? 'USD'));
             $amountMinor = CurrencyMinorUnits::toMinor($transaction->amount, $currency);
             $feeMinor = CurrencyMinorUnits::toMinor($transaction->fee, $currency);

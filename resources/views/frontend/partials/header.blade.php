@@ -6,7 +6,7 @@
 <header class="site-header" id="siteHeader">
     <div class="wrap hdr">
         <a class="" href="{{ url('/') }}" aria-label="{{ $appName }} home">
-            <img src="{{ asset('images/logo-long.png') }}" alt="{{ $appName }}" width="150" height="34">
+            <img src="{{ asset('images/logo.png') }}" alt="{{ $appName }}" width="150" height="34">
         </a>
         <nav class="nav-links" aria-label="Primary">
             <a href="{{ url('/') }}#features">Features</a>

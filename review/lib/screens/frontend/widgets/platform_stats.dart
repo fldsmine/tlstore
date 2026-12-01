@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
-import 'anim/anim_kit.dart';
+import 'anim/motion.dart';
+import 'anim/section_heading.dart';
 
 class PlatformStats extends StatelessWidget {
   final List<Map<String, dynamic>> stats;
@@ -19,7 +21,6 @@ class PlatformStats extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeading(
-          eyebrow: '',
           title: 'Platform Stats',
           description: 'Whats keeps us outstanding',
           trailing: Container(
@@ -31,11 +32,7 @@ class PlatformStats extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Floating(
-                  amplitude: 2.5,
-                  duration: const Duration(seconds: 2),
-                  child: Icon(Icons.trending_up_rounded, size: 15, color: colors.tertiary),
-                ),
+                Icon(Icons.trending_up_rounded, size: 15, color: colors.tertiary),
                 const SizedBox(width: 5),
                 Text(
                   'Our Growth',
@@ -54,20 +51,29 @@ class PlatformStats extends StatelessWidget {
             builder: (context, constraints) {
               final columns = constraints.maxWidth >= 760 ? 4 : 2;
               final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
-              return Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (var i = 0; i < stats.length; i++)
-                    SizedBox(
-                      width: width,
-                      child: Reveal(
-                        delay: Duration(milliseconds: 100 * (i % columns)),
-                        scale: .85,
-                        child: _tile(context, stats[i], i),
+              return InView(
+                duration: const Duration(milliseconds: 2200),
+                builder: (context, t) => Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (var i = 0; i < stats.length; i++)
+                      SizedBox(
+                        width: width,
+                        child: Pop(
+                          t: t,
+                          begin: i * .08,
+                          end: i * .08 + .35,
+                          child: _StatCard(
+                            stat: stats[i],
+                            // numbers count up slightly after the card lands
+                            progress: segment(t, i * .08 + .1, i * .08 + .75, Curves.easeOutCubic),
+                            seed: i,
+                          ),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               );
             },
           ),
@@ -76,54 +82,102 @@ class PlatformStats extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _tile(BuildContext context, Map<String, dynamic> stat, int index) {
+class _StatCard extends StatelessWidget {
+  const _StatCard({required this.stat, required this.progress, required this.seed});
+
+  final Map<String, dynamic> stat;
+  final double progress;
+  final int seed;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final accent = [colors.primary, colors.secondary, colors.tertiary][index % 3];
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+    return HoverLift(
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 52,
-            height: 52,
-            child: Loop(
-              duration: const Duration(seconds: 5),
-              builder: (context, t, child) => CustomPaint(
-                painter: _RingPainter(t, accent),
-                child: child,
-              ),
-              child: Center(
-                child: Icon(_statIcon(stat['icon']?.toString()), color: accent, size: 22),
-              ),
-            ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: colors.outlineVariant),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CountUpText(
-                  value: _text(stat['value'], '—'),
-                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+          child: Stack(
+            children: [
+              Positioned(
+                right: 10,
+                bottom: 8,
+                width: 74,
+                height: 38,
+                child: IgnorePointer(
+                  child: Loop(
+                    period: const Duration(seconds: 3),
+                    builder: (context, lt, _) => CustomPaint(
+                      painter: _BarsPainter(progress, lt, colors.primary, seed),
+                    ),
+                  ),
                 ),
-                Text(
-                  _text(stat['label'], 'Platform activity'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: CustomPaint(
+                        painter: _RingPainter(progress, colors.primary),
+                        child: Center(
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: colors.primary.withValues(alpha: .18),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              _statIcon(stat['icon']?.toString()),
+                              color: colors.primary,
+                              size: 21,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            countUpText(_text(stat['value'], '—'), progress),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          Text(
+                            _text(stat['label'], 'Platform activity'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -142,43 +196,71 @@ class PlatformStats extends StatelessWidget {
   };
 }
 
-/// A faint track with a comet-like arc sweeping around the icon.
+/// Ring that sweeps around the icon while the number counts up.
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.t, this.color);
+  _RingPainter(this.progress, this.color);
 
-  final double t;
+  final double progress;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final inner = rect.deflate(3);
-    canvas.drawCircle(
-      rect.center,
-      inner.width / 2,
-      Paint()..color = color.withValues(alpha: .14),
-    );
-    canvas.drawCircle(
-      rect.center,
-      inner.width / 2,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = color.withValues(alpha: .25),
-    );
+    final rect = (Offset.zero & size).deflate(2);
     canvas.drawArc(
-      inner,
-      2 * math.pi * t,
-      math.pi * .7,
+      rect,
+      0,
+      math.pi * 2,
       false,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
+        ..color = color.withValues(alpha: .15),
+    );
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      math.pi * 2 * .78 * progress,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
+        ..strokeWidth = 3
         ..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.t != t || old.color != color;
+  bool shouldRepaint(_RingPainter old) => old.progress != progress || old.color != color;
+}
+
+/// Faint growth bars that rise with the count and then breathe.
+class _BarsPainter extends CustomPainter {
+  _BarsPainter(this.progress, this.t, this.color, this.seed);
+
+  final double progress;
+  final double t;
+  final Color color;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = 6;
+    final bw = size.width / (n * 1.6);
+    for (var i = 0; i < n; i++) {
+      final base = .3 + .7 * ((math.sin((i + seed * 3) * 12.9898) * 43758.5453).abs() % 1);
+      final target = (i / (n - 1)) * .5 + base * .5; // trends upward
+      final breathe = 1 + .08 * math.sin((t + i / n) * math.pi * 2);
+      final h = size.height * target * progress * breathe;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(i * bw * 1.6, size.height - h, bw, h),
+          const Radius.circular(2),
+        ),
+        Paint()..color = color.withValues(alpha: .12 + .14 * (i / n)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) => old.progress != progress || old.t != t;
 }

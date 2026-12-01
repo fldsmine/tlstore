@@ -12,7 +12,7 @@
     | Optional: $brand = [
     |     'name' => 'TL Store',
     |     'domain' => 'tlstore.org',
-    |     'logo' => public_path('images/logo-long.png'),
+    |     'logo' => public_path('images/logo.png'),
     |     'google_badge' => public_path('images/pdf/google-play-badge.png'),
     |     'apple_badge' => public_path('images/pdf/app-store-badge.png'),
     |     'colors' => ['green' => '#0F6B4A', 'red' => '#E2432E', 'amber' => '#D9822B'],
@@ -42,7 +42,7 @@
         'domain' => parse_url((string) config('app.url'), PHP_URL_HOST)
             ?: (string) config('app.name', 'TL Store'),
         'legal' => null,
-        'logo' => public_path('images/logo-long.png'),
+        'logo' => public_path('images/logo.png'),
         'google_badge' => public_path('images/pdf/google-play-badge.png'),
         'apple_badge' => public_path('images/pdf/app-store-badge.png'),
     ], $brand ?? []);

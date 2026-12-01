@@ -6,7 +6,7 @@
     <div class="wrap">
         <div class="footer-grid">
             <div >
-                <img src="{{ asset('images/logo.png') }}" alt="{{ $appName }}" width="150" height="34">
+                <img src="{{ asset('images/tl-label.png') }}" alt="{{ $appName }}" width="150" height="34">
                 <p>The rewards platform for honest app reviews, sponsored campaigns and referrals — with a wallet you can audit line by line.</p>
             </div>
             <div class="footer-col">

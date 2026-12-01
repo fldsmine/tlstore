@@ -58,12 +58,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static const _earningsVisibilityKey = 'tlstore.hide_total_earnings';
   static const _deviceStorage = FlutterSecureStorage();
 
   late final AnimationController _drawerController;
   late final Animation<double> _drawerProgress;
+  late final AnimationController _greetingController;
   Future<void>? _earningsVisibilityReady;
   bool _hideTotalEarnings = false;
   bool _openingWithdrawalPin = false;
@@ -141,6 +142,10 @@ class _HomeScreenState extends State<HomeScreen>
       parent: _drawerController,
       curve: Curves.easeOutCubic,
     );
+    _greetingController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1900),
+    )..repeat(reverse: true);
     _loadDashboard();
     _loadUnreadNotificationCount();
     _loadAnnouncements();
@@ -206,6 +211,7 @@ class _HomeScreenState extends State<HomeScreen>
     _notificationTapSubscription?.cancel();
     _notificationReceivedSubscription?.cancel();
     _drawerController.dispose();
+    _greetingController.dispose();
     super.dispose();
   }
 
@@ -840,32 +846,41 @@ class _HomeScreenState extends State<HomeScreen>
     body: SafeArea(
       child: Column(
         children: [
-          _buildHeader(),
           if (widget.api.isImpersonating) _buildImpersonationBanner(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refreshHome,
               color: brandGreen,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
                 children: [
-                  _buildEarningsCard(),
-                  _buildAccountSetupCard(),
-                  _buildInlineAnnouncements(),
-                  _buildQuickAccess(),
-                  const SizedBox(height: 14),
-                  _buildCategoryTabs(),
-                  const SizedBox(height: 19),
-                  _buildWalletGrid(),
-                  const SizedBox(height: 23),
-                  _buildRecentHeading(),
-                  const SizedBox(height: 10),
-                  _buildTransactions(),
+                  _buildHeader(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildEarningsCard(),
+                        _buildAccountSetupCard(),
+                        _buildInlineAnnouncements(),
+                        _buildQuickAccess(),
+                        const SizedBox(height: 14),
+                        _buildCategoryTabs(),
+                        const SizedBox(height: 19),
+                        _buildWalletGrid(),
+                        const SizedBox(height: 23),
+                        _buildRecentHeading(),
+                        const SizedBox(height: 10),
+                        _buildTransactions(),
 
-                  if (_error != null) ...[
-                    const SizedBox(height: 15),
-                    _buildErrorCard(),
-                  ],
+                        if (_error != null) ...[
+                          const SizedBox(height: 15),
+                          _buildErrorCard(),
+                        ],
+
+                      ],
+                    ),
+                  ),
+
                 ],
               ),
             ),
@@ -1357,15 +1372,34 @@ class _HomeScreenState extends State<HomeScreen>
         children: [
           const SizedBox(width: 6),
 
-          IconButton(
-            onPressed: _toggleDrawer,
-            icon: AnimatedIcon(
-              icon: AnimatedIcons.menu_arrow,
-              progress: _drawerProgress,
-              color: const Color(0xFF18563D),
-              size: 29,
+          GestureDetector(
+            onTap: _toggleDrawer,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [brandGreen, ink],
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.2),
+                  blurRadius: 20,
+                ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                'assets/others/favicon.jpg',
+                fit: BoxFit.cover,
+                ),
+              ),
             ),
           ),
+
+          const SizedBox(width: 8),
 
           Expanded(
             child: GestureDetector(
@@ -1384,19 +1418,57 @@ class _HomeScreenState extends State<HomeScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Hi, $_displayName',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    'Review • Share • Earn',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface
-                          .withOpacity(0.7),
-                      fontSize: 10,
-                      letterSpacing: 0.5,
-                    ),
+                  AnimatedBuilder(
+                    animation: _greetingController,
+                    builder: (context, child) {
+                      final pulse = Curves.easeInOut.transform(
+                        _greetingController.value,
+                      );
+                      final colors = Theme.of(context).colorScheme;
+                      return Transform.translate(
+                        offset: Offset(0, -2.5 * pulse),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Hi, $_displayName',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    shadows: [
+                                      Shadow(
+                                        color: colors.primary.withValues(
+                                          alpha: .12 + pulse * .28,
+                                        ),
+                                        blurRadius: 2 + pulse * 9,
+                                      ),
+                                    ],
+                                  ),
+                            ),
+                            Text(
+                              'Review • Share • Earn',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: colors.onSurface.withValues(
+                                      alpha: .7,
+                                    ),
+                                    fontSize: 10,
+                                    letterSpacing: 0.5,
+                                    shadows: [
+                                      Shadow(
+                                        color: colors.primary.withValues(
+                                          alpha: .08 + pulse * .22,
+                                        ),
+                                        blurRadius: 1 + pulse * 6,
+                                      ),
+                                    ],
+                                  ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -2598,7 +2670,18 @@ class _HomeScreenState extends State<HomeScreen>
       child: SafeArea(
         top: false,
         child: Row(
-          children: List.generate(items.length, (index) {
+          children: [
+            IconButton(
+              tooltip: 'Open menu',
+              onPressed: _toggleDrawer,
+              icon: AnimatedIcon(
+                icon: AnimatedIcons.menu_arrow,
+                progress: _drawerProgress,
+                color: Theme.of(context).colorScheme.primary,
+                size: 25,
+              ),
+            ),
+            ...List.generate(items.length, (index) {
             final selected = _selectedNav == index;
             return Expanded(
               child: InkWell(
@@ -2650,7 +2733,8 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
             );
-          }),
+            }),
+          ],
         ),
       ),
     );

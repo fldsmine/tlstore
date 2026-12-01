@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:review/config/api_config.dart';
 import 'package:review/services/auth_api.dart';
@@ -5,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../about_screen.dart';
 import '../../legal_document_screen.dart';
+import 'anim/illustrations.dart';
+import 'anim/motion.dart';
 
 class FooterSection extends StatefulWidget {
 
@@ -67,23 +71,38 @@ class _FooterSectionState extends State<FooterSection> {
       'Built for people who make apps better.',
     );
     
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [colors.surfaceContainerHigh, const Color(0xFF5C519B)],
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [colors.surfaceContainerHigh, const Color(0xFF5C519B)],
+          ),
         ),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      child: Column(
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Art.fill(paint: paintFooterFx, period: Duration(seconds: 12)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
+              child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
+              Loop(
+                period: const Duration(seconds: 4),
+                builder: (context, t, child) => Transform.translate(
+                  offset: Offset(0, -3 * math.sin(t * math.pi * 2)),
+                  child: child,
+                ),
+                child: Container(
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
@@ -103,6 +122,7 @@ class _FooterSectionState extends State<FooterSection> {
                     fit: BoxFit.cover,
                   ),
                 ),
+              ),
               ),
               const SizedBox(width: 8),
               Text(
@@ -179,9 +199,12 @@ class _FooterSectionState extends State<FooterSection> {
             ),
           ],
         ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
-
   }
 
   String _text(Object? value, String fallback) {

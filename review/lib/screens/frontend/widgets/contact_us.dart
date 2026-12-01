@@ -4,7 +4,9 @@ import 'package:review/services/auth_api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../widgets/auth_components.dart';
+import '../../home_screen.dart';
 import '../../support_ticket_screen.dart';
+import 'anim/illustrations.dart';
 
 class ContactUs extends StatefulWidget {
 
@@ -163,12 +165,20 @@ class _ContactUsState extends State<ContactUs> {
                       size: 26,
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      'Get in Touch',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: colors.onSurface,
+                    Expanded(
+                      child: Text(
+                        'Get in Touch',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: colors.onSurface,
+                        ),
                       ),
+                    ),
+                    const Art(
+                      paint: paintPlane,
+                      designSize: Size(100, 60),
+                      width: 96,
+                      period: Duration(seconds: 4),
                     ),
                   ],
                 ),
@@ -323,19 +333,12 @@ class _ContactUsState extends State<ContactUs> {
                           TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
-                            autofillHints: const [AutofillHints.email],
                             decoration: const InputDecoration(
                               hintText: 'Email Address',
                               prefixIcon: Icon(Icons.email_outlined),
                             ),
-                            validator: (v) {
-                              final value = (v ?? '').trim();
-                              if (value.isEmpty) return 'Required';
-                              final at = value.indexOf('@');
-                              if (at <= 0 || at == value.length - 1 || !value.substring(at + 1).contains('.'))
-                                return 'Enter a valid email address';
-                              return null;
-                            },
+                            validator: (v) =>
+                                (v == null || v.trim().isEmpty) ? 'Required' : null,
                           ),
                           const SizedBox(height: 24),
                           TextFormField(
@@ -355,13 +358,8 @@ class _ContactUsState extends State<ContactUs> {
                               hintText: 'Your Message',
                               prefixIcon: Icon(Icons.message_outlined),
                             ),
-                            validator: (v) {
-                              final value = (v ?? '').trim();
-                              if (value.isEmpty) return 'Required';
-                              if (value.length < 10)
-                                return 'Please add a little more detail (10+ characters)';
-                              return null;
-                            },
+                            validator: (v) =>
+                                (v == null || v.trim().isEmpty) ? 'Required' : null,
                           ),
                           const SizedBox(height: 30),
                     Row(
