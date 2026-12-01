@@ -44,6 +44,7 @@ final class SystemSettingsController
             'sensitiveKeys' => [],
             'settingCount' => $settings->count(),
         ];
+		dd($data);
 
         if ($tab === 'environment') {
             $environment = app(EnvironmentSettingsManager::class);
