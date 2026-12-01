@@ -109,7 +109,7 @@ return [
         'moderation.deposits' => [
             'label' => 'Manual deposit moderation',
             'group' => 'Money',
-            'roles' => $financeTeam,
+            'roles' => ['developer'],
         ],
 
         // ----------------------------------------------- Marketplace & content
