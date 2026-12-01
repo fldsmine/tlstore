@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Application\Support\Media;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -57,6 +59,26 @@ class User extends Authenticatable
         'status' => UserStatus::class,
         'password' => 'hashed',
     ];
+
+    /**
+     * Public URL for the stored avatar.
+     *
+     * `users.avatar` holds whatever the writer stored: a disk-relative path
+     * ("avatar/user02.jpg"), a root-relative one ("/storage/avatar/user01.avif")
+     * or an absolute URL from a social login. Rendering the raw column breaks
+     * the relative ones (the browser resolves them against the current admin
+     * path), so both the admin console and the API read this normalised value.
+     */
+    protected function avatarUrl(): Attribute
+    {
+        return Attribute::make(get: fn (): ?string => Media::url($this->avatar));
+    }
+
+    /** Same normalisation for the profile cover image. */
+    protected function coverImageUrl(): Attribute
+    {
+        return Attribute::make(get: fn (): ?string => Media::url($this->cover_image));
+    }
 
     protected static function booted(): void
     {

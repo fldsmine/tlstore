@@ -78,6 +78,34 @@ class AdminUsersAjaxTest extends TestCase
         $this->assertSame(1, $filtered->json('counts.deleted'));
     }
 
+    public function test_the_directory_returns_a_usable_avatar_url_for_every_stored_shape(): void
+    {
+        $relative = User::factory()->create(['full_name' => 'Rel Photo', 'avatar' => 'avatar/user02.jpg']);
+        $rootRelative = User::factory()->create(['full_name' => 'Root Photo', 'avatar' => '/storage/avatar/user01.avif']);
+        $absolute = User::factory()->create(['full_name' => 'Abs Photo', 'avatar' => 'https://cdn.example.test/avatar/user03.png']);
+        $none = User::factory()->create(['full_name' => 'No Photo', 'avatar' => null]);
+
+        $rows = collect($this->actingAs($this->admin('admin'), 'admin')
+            ->getJson(route('admin.users.data', ['per_page' => 100]))
+            ->assertOk()
+            ->json('rows'))->keyBy('id');
+
+        // A disk-relative path used to be rendered as-is and the browser asked
+        // for /admin/users/avatar/… — it has to come back as a full URL.
+        $this->assertStringEndsWith('/storage/avatar/user02.jpg', (string) $rows[$relative->id]['avatar']);
+        $this->assertNotSame('avatar/user02.jpg', $rows[$relative->id]['avatar']);
+
+        // Rows that already stored /storage/… must not double the segment.
+        $this->assertStringEndsWith('/storage/avatar/user01.avif', (string) $rows[$rootRelative->id]['avatar']);
+        $this->assertStringNotContainsString('/storage/storage/', (string) $rows[$rootRelative->id]['avatar']);
+
+        // Absolute URLs (social logins) pass through untouched.
+        $this->assertSame('https://cdn.example.test/avatar/user03.png', $rows[$absolute->id]['avatar']);
+
+        // No photo: the console draws the initials instead.
+        $this->assertNull($rows[$none->id]['avatar']);
+    }
+
     public function test_the_directory_sorts_pages_and_escapes_search_wildcards(): void
     {
         User::factory()->create(['full_name' => 'Zulu Last', 'status' => 'active']);

@@ -50,6 +50,14 @@ wallet's currency, status label + tone, verified/banned/trashed flags, record
 counts, last device activity, joined date and the workspace URL. Money is
 formatted server-side so the browser never rounds.
 
+`avatar` is the **public URL**, not the raw column: `users.avatar` holds a
+disk-relative path (`avatar/user02.jpg`), a root-relative one
+(`/storage/avatar/user01.avif`) or an absolute URL from a social login, and
+`User::avatarUrl()` normalises all three through `Media::url()`. The directory
+and the account header draw the initials underneath the photo and drop the
+`<img>` on error, so a missing file degrades to the initials instead of a broken
+icon. The profile form pre-fills the same resolved value.
+
 `counts` is a facet: the chip counts keep every filter *except* `state`, so each
 chip shows what it would return — nine `COUNT` queries per directory request,
 which is nothing next to the paging query on an admin screen but worth knowing

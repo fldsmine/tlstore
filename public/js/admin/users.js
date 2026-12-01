@@ -197,9 +197,11 @@
         $empty.prop('hidden', true);
         $body.html(
             $.map(rows, function (row) {
-                var avatar = row.avatar
-                    ? '<div class="usr-avatar"><img src="' + esc(row.avatar) + '" alt=""></div>'
-                    : '<div class="usr-avatar">' + esc(row.initials) + '</div>';
+                // Initials stay under the photo so a missing file falls back to
+                // them (the image removes itself) instead of a broken icon.
+                var avatar = '<div class="usr-avatar">' + esc(row.initials) +
+                    (row.avatar ? '<img src="' + esc(row.avatar) + '" alt="" onerror="this.remove()">' : '') +
+                    '</div>';
                 var meta = [];
                 if (row.username) {
                     meta.push('@' + row.username);

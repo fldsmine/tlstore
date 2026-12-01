@@ -128,6 +128,46 @@ class AdminUsersAreaTest extends TestCase
             ->assertSee('Read only');
     }
 
+    public function test_the_workspace_renders_the_resolved_avatar_with_an_initials_fallback(): void
+    {
+        $user = User::factory()->create(['full_name' => 'Photo Person', 'avatar' => 'avatar/user02.jpg']);
+
+        $html = (string) $this->actingAs($this->admin('admin'), 'admin')
+            ->get(route('admin.users.show', $user->id))
+            ->assertOk()
+            ->getContent();
+
+        // The header points at the storage URL, not the bare column value.
+        $this->assertStringContainsString('/storage/avatar/user02.jpg', $html);
+        $this->assertStringNotContainsString('src="avatar/user02.jpg"', $html);
+
+        // The initials sit under the photo, so a missing file degrades to them.
+        $this->assertStringContainsString('user-avatar-initials', $html);
+        $this->assertStringContainsString('onerror="this.remove()"', $html);
+
+        // The profile form pre-fills the same resolved value it can save back.
+        $this->assertMatchesRegularExpression(
+            '#id="avatar"[^>]*value="[^"]*/storage/avatar/user02\.jpg"#',
+            $html
+        );
+    }
+
+    public function test_a_user_without_an_avatar_gets_initials_and_no_image(): void
+    {
+        $user = User::factory()->create(['full_name' => 'Bare Person', 'avatar' => null]);
+
+        $html = (string) $this->actingAs($this->admin('admin'), 'admin')
+            ->get(route('admin.users.show', $user->id))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('user-avatar-initials">BP<', $html);
+        // No photo at all: the avatar box holds the initials and nothing else,
+        // and the profile form has nothing to pre-fill.
+        $this->assertDoesNotMatchRegularExpression('#user-avatar-initials">BP</span>\s*<img#', $html);
+        $this->assertMatchesRegularExpression('#id="avatar"[^>]*value=""#', $html);
+    }
+
     public function test_the_workspace_collects_a_reset_password_in_the_shared_dialog(): void
     {
         $user = User::factory()->create();

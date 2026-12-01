@@ -17,10 +17,11 @@
 <div class="section-head">
     <div class="user-head">
         <div class="user-avatar">
-            @if($account->avatar)
-                <img src="{{ $account->avatar }}" alt="" style="width:100%;height:100%;object-fit:cover">
-            @else
-                {{ $initials ?: 'U' }}
+            {{-- Initials sit under the photo: if the file is missing the image
+                 removes itself and the initials show instead of a broken icon. --}}
+            <span class="user-avatar-initials">{{ $initials ?: 'U' }}</span>
+            @if($account->avatar_url)
+                <img src="{{ $account->avatar_url }}" alt="" onerror="this.remove()">
             @endif
         </div>
         <div>

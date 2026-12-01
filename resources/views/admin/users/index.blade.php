@@ -22,8 +22,8 @@
     .usr-row:focus-visible td{background:#eef7f1}
     .usr-row td a.button{position:relative;z-index:1}
     .usr-who{display:flex;gap:10px;align-items:center;min-width:0}
-    .usr-avatar{width:36px;height:36px;border-radius:12px;background:#e7f3eb;color:var(--green);display:grid;place-items:center;font-weight:900;font-size:12px;flex:none;overflow:hidden}
-    .usr-avatar img{width:100%;height:100%;object-fit:cover}
+    .usr-avatar{position:relative;width:36px;height:36px;border-radius:12px;background:#e7f3eb;color:var(--green);display:grid;place-items:center;font-weight:900;font-size:12px;flex:none;overflow:hidden}
+    .usr-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#e7f3eb}
     .usr-who strong{display:block;font-size:12px}
     .usr-who .muted{font-size:11px}
     .usr-wallet{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
