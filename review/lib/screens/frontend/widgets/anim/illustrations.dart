@@ -2,10 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'anim_kit.dart';
+import 'motion.dart';
 
-const _amber = Color(0xFFFFC857);
-const _mint = Color(0xFF3DDC97);
+// ── Palette used by every illustration (works on the dark landing theme) ──
+const kGold = Color(0xFFFFC94D);
+const kMint = Color(0xFF4ADE9C);
+const kViolet = Color(0xFF9D8DFF);
+const kPink = Color(0xFFFF7AB6);
+const kSky = Color(0xFF59C3FF);
+
+typedef ArtPaint = void Function(Canvas canvas, Size size, double t);
 
 // ===========================================================================
 // HERO: a phone being "reviewed" while reward chips orbit around it
@@ -25,7 +31,7 @@ class HeroArt extends StatelessWidget {
         width: 300,
         height: 260,
         child: Loop(
-          duration: const Duration(seconds: 10),
+          period: const Duration(seconds: 10),
           builder: (context, t, _) => _frame(context, t),
         ),
       ),
@@ -36,8 +42,8 @@ class HeroArt extends StatelessWidget {
     const tau = 2 * math.pi;
     final colors = Theme.of(context).colorScheme;
     final orbiters = <(IconData, Color)>[
-      (Icons.star_rounded, _amber),
-      (Icons.savings_rounded, _mint),
+      (Icons.star_rounded, kGold),
+      (Icons.savings_rounded, kMint),
       (Icons.campaign_rounded, const Color(0xFFFF7AB6)),
       (Icons.account_balance_wallet_rounded, const Color(0xFF7CC4FF)),
     ];
@@ -131,11 +137,11 @@ class HeroArt extends StatelessWidget {
   Widget _popup(String label) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
-      color: _mint,
+      color: kMint,
       borderRadius: BorderRadius.circular(999),
       boxShadow: [
         BoxShadow(
-          color: _mint.withValues(alpha: .5),
+          color: kMint.withValues(alpha: .5),
           blurRadius: 12,
         ),
       ],
@@ -259,7 +265,7 @@ class HeroArt extends StatelessWidget {
                               Icons.star_rounded,
                               size: 14,
                               color: i < lit
-                                  ? _amber
+                                  ? kGold
                                   : Colors.white.withValues(alpha: .22),
                             ),
                           ),
@@ -301,18 +307,18 @@ class HeroArt extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: _mint.withValues(alpha: .22),
+                      color: kMint.withValues(alpha: .22),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 12, color: _mint),
+                        Icon(Icons.check_circle_rounded, size: 12, color: kMint),
                         SizedBox(width: 4),
                         Text(
                           'Approved',
                           style: TextStyle(
-                            color: _mint,
+                            color: kMint,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                           ),
@@ -330,573 +336,643 @@ class HeroArt extends StatelessWidget {
   }
 }
 
-// ===========================================================================
-// HOW IT WORKS: one small looping scene per step
-// ===========================================================================
 
-class StepArt extends StatelessWidget {
-  const StepArt({
+/// Draws an animated illustration. `t` loops 0..1; painters only use whole
+/// multiples of t so the loop is seamless.
+///
+/// * `Art(paint: ..., designSize: Size(300, 320), height: 220)` scales a
+///   fixed design box to fit.
+/// * `Art.fill(paint: ...)` paints at the real size of its parent.
+class Art extends StatelessWidget {
+  const Art({
     super.key,
-    required this.index,
-    required this.color,
-    this.size = 64,
-  });
+    required this.paint,
+    this.designSize = const Size(100, 100),
+    this.width,
+    this.height,
+    this.period = const Duration(seconds: 6),
+    this.enabled = true,
+    this.restT = .25,
+  }) : fill = false;
 
-  final int index;
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: size,
-    height: size,
-    child: Loop(
-      duration: const Duration(seconds: 3),
-      builder: (context, t, _) => CustomPaint(
-        painter: _StepPainter(index % 4, color, t),
-      ),
-    ),
-  );
-}
-
-class _StepPainter extends CustomPainter {
-  _StepPainter(this.kind, this.color, this.t);
-
-  final int kind;
-  final Color color;
-  final double t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    final c = Offset(s / 2, s / 2);
-    canvas.drawCircle(c, s * .46, Paint()..color = color.withValues(alpha: .16));
-    switch (kind) {
-      case 0:
-        _register(canvas, s);
-      case 1:
-        _package(canvas, s, c);
-      case 2:
-        _task(canvas, s);
-      default:
-        _wallet(canvas, s);
-    }
-  }
-
-  void _register(Canvas canvas, double s) {
-    final fill = Paint()..color = color;
-    canvas.drawCircle(
-      Offset(s * .46, s * .5),
-      s * (.26 + .18 * t),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = color.withValues(alpha: .5 * (1 - t)),
-    );
-    canvas.drawCircle(Offset(s * .46, s * .38), s * .12, fill);
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(s * .46, s * .76), width: s * .44, height: s * .46),
-      math.pi,
-      math.pi,
-      true,
-      fill,
-    );
-    final pop = 1 + .12 * math.sin(2 * math.pi * t);
-    final badge = Offset(s * .76, s * .28);
-    canvas.drawCircle(badge, s * .13 * pop, Paint()..color = _mint);
-    final plus = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(badge.translate(-s * .06, 0), badge.translate(s * .06, 0), plus);
-    canvas.drawLine(badge.translate(0, -s * .06), badge.translate(0, s * .06), plus);
-  }
-
-  void _package(Canvas canvas, double s, Offset c) {
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(t * math.pi / 2);
-    canvas.drawPath(
-      starPath(Offset.zero, s * .34, points: 12, innerRatio: .8, rotation: 0),
-      Paint()..color = color,
-    );
-    canvas.restore();
-    final pulse = 1 + .1 * math.sin(2 * math.pi * t);
-    canvas.drawCircle(c, s * .2, Paint()..color = Colors.white.withValues(alpha: .92));
-    canvas.drawPath(
-      starPath(c, s * .13 * pulse, points: 5, innerRatio: .45),
-      Paint()..color = _amber,
-    );
-  }
-
-  void _task(Canvas canvas, double s) {
-    final fade = t > .9 ? (1 - t) / .1 : (t < .06 ? t / .06 : 1.0);
-    final card = RRect.fromRectAndRadius(
-      Rect.fromLTWH(s * .2, s * .14, s * .6, s * .62),
-      Radius.circular(s * .1),
-    );
-    canvas.drawRRect(card, Paint()..color = color.withValues(alpha: .2));
-    canvas.drawRRect(
-      card,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = color.withValues(alpha: .75),
-    );
-    final line = Paint()
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 3; i++) {
-      final q = clamp01((t * 1.6 - i * .25) / .3);
-      line.color = color.withValues(alpha: .6 * fade);
-      final y = s * (.3 + i * .14);
-      canvas.drawLine(Offset(s * .3, y), Offset(s * (.3 + .4 * q), y), line);
-    }
-    final badge = Offset(s * .72, s * .72);
-    canvas.drawCircle(badge, s * .17, Paint()..color = _mint.withValues(alpha: fade));
-    final check = Path()
-      ..moveTo(s * .64, s * .72)
-      ..lineTo(s * .70, s * .78)
-      ..lineTo(s * .80, s * .66);
-    final p = clamp01((t - .5) / .2);
-    for (final metric in check.computeMetrics()) {
-      canvas.drawPath(
-        metric.extractPath(0, metric.length * p),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = Colors.white.withValues(alpha: fade),
-      );
-    }
-  }
-
-  void _wallet(Canvas canvas, double s) {
-    for (var k = 0; k < 3; k++) {
-      final p = (t + k / 3) % 1;
-      final y = s * .02 + (s * .40 - s * .02) * Curves.easeIn.transform(p);
-      final alpha = p < .85 ? 1.0 : (1 - p) / .15;
-      final coin = Offset(s * (.34 + .16 * k), y);
-      canvas.drawCircle(coin, s * .075, Paint()..color = _amber.withValues(alpha: alpha));
-      canvas.drawCircle(
-        coin,
-        s * .045,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
-          ..color = Colors.white.withValues(alpha: .7 * alpha),
-      );
-    }
-    final body = RRect.fromRectAndRadius(
-      Rect.fromLTWH(s * .16, s * .40, s * .68, s * .42),
-      Radius.circular(s * .1),
-    );
-    canvas.drawRRect(body, Paint()..color = color);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(s * .16, s * .40, s * .68, s * .1),
-        Radius.circular(s * .06),
-      ),
-      Paint()..color = Colors.white.withValues(alpha: .22),
-    );
-    canvas.drawCircle(Offset(s * .72, s * .63), s * .05, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_StepPainter old) => old.t != t || old.color != color;
-}
-
-// ===========================================================================
-// VALUE ADDED SERVICES: airtime, data, tv, electricity, education
-// ===========================================================================
-
-class ServiceArt extends StatelessWidget {
-  const ServiceArt({
+  const Art.fill({
     super.key,
-    required this.kind,
-    required this.color,
-    this.size = 72,
-  });
+    required this.paint,
+    this.period = const Duration(seconds: 8),
+    this.enabled = true,
+    this.restT = .25,
+  }) : designSize = null,
+       width = null,
+       height = null,
+       fill = true;
 
-  /// One of: airtime, data, tv, electricity, education (anything else falls
-  /// back to a pulsing ring).
-  final String kind;
-  final Color color;
-  final double size;
-
-  static String kindFor(Map<String, dynamic> service) {
-    final icon = service['icon']?.toString() ?? '';
-    final key = service['key']?.toString().toLowerCase() ?? '';
-    return switch (icon) {
-      'phone_android' => 'airtime',
-      'wifi' => 'data',
-      'tv' => 'tv',
-      'bolt' => 'electricity',
-      'school' => 'education',
-      _ => key,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: size,
-    height: size,
-    child: Loop(
-      duration: const Duration(seconds: 3),
-      builder: (context, t, _) => CustomPaint(
-        painter: _ServicePainter(kind, color, t),
-      ),
-    ),
-  );
-}
-
-class _ServicePainter extends CustomPainter {
-  _ServicePainter(this.kind, this.color, this.t);
-
-  final String kind;
-  final Color color;
-  final double t;
-
-  static const _tau = 2 * math.pi;
-
-  Paint get _stroke => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    switch (kind) {
-      case 'airtime':
-        _airtime(canvas, s);
-      case 'data':
-        _data(canvas, s);
-      case 'tv':
-        _tv(canvas, s);
-      case 'electricity':
-        _electricity(canvas, s);
-      case 'education':
-        _education(canvas, s);
-      default:
-        canvas.drawCircle(
-          Offset(s / 2, s / 2),
-          s * (.2 + .25 * t),
-          _stroke
-            ..strokeWidth = 2.5
-            ..color = color.withValues(alpha: 1 - t),
-        );
-        canvas.drawCircle(Offset(s / 2, s / 2), s * .14, Paint()..color = color);
-    }
-  }
-
-  void _airtime(Canvas canvas, double s) {
-    final centre = Offset(s * .39, s * .48);
-    canvas.drawCircle(
-      centre,
-      s * (.1 + .38 * t),
-      _stroke
-        ..strokeWidth = 2
-        ..color = color.withValues(alpha: .5 * (1 - t)),
-    );
-    final phone = RRect.fromRectAndRadius(
-      Rect.fromLTWH(s * .22, s * .12, s * .34, s * .72),
-      Radius.circular(s * .08),
-    );
-    canvas.drawRRect(phone, Paint()..color = color.withValues(alpha: .16));
-    canvas.drawRRect(
-      phone,
-      _stroke
-        ..strokeWidth = 2.6
-        ..color = color,
-    );
-    canvas.drawCircle(Offset(s * .39, s * .76), s * .025, Paint()..color = color);
-    for (var i = 0; i < 4; i++) {
-      final level = .6 + .4 * math.sin(_tau * (t - i * .15));
-      final h = s * (.12 + .11 * i) * level;
-      final x = s * (.64 + i * .085);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, s * .78 - h, s * .05, h),
-          Radius.circular(s * .02),
-        ),
-        Paint()..color = color.withValues(alpha: .45 + .55 * level.clamp(0.0, 1.0)),
-      );
-    }
-  }
-
-  void _data(Canvas canvas, double s) {
-    final origin = Offset(s * .5, s * .74);
-    canvas.drawCircle(origin, s * .055, Paint()..color = color);
-    for (var i = 1; i <= 3; i++) {
-      final wave = (math.sin(_tau * (t - (i - 1) * .18)) + 1) / 2;
-      canvas.drawArc(
-        Rect.fromCircle(center: origin, radius: s * .17 * i),
-        -3 * math.pi / 4,
-        math.pi / 2,
-        false,
-        _stroke
-          ..strokeWidth = 3.6
-          ..color = color.withValues(alpha: .22 + .78 * wave),
-      );
-    }
-  }
-
-  void _tv(Canvas canvas, double s) {
-    final wiggle = math.sin(_tau * t) * s * .03;
-    final antenna = _stroke
-      ..strokeWidth = 2.2
-      ..color = color;
-    canvas.drawLine(Offset(s * .5, s * .28), Offset(s * .32 + wiggle, s * .08), antenna);
-    canvas.drawLine(Offset(s * .5, s * .28), Offset(s * .68 - wiggle, s * .08), antenna);
-
-    final screen = RRect.fromRectAndRadius(
-      Rect.fromLTWH(s * .12, s * .28, s * .76, s * .5),
-      Radius.circular(s * .09),
-    );
-    canvas.save();
-    canvas.clipRRect(screen);
-    canvas.drawRect(screen.outerRect, Paint()..color = color.withValues(alpha: .12));
-    const bars = 6;
-    final w = screen.width / bars;
-    for (var i = 0; i < bars; i++) {
-      final wave = (math.sin(_tau * (t - i / bars)) + 1) / 2;
-      canvas.drawRect(
-        Rect.fromLTWH(screen.left + w * i, screen.top, w, screen.height),
-        Paint()..color = color.withValues(alpha: .1 + .32 * wave),
-      );
-    }
-    canvas.restore();
-    canvas.drawRRect(
-      screen,
-      _stroke
-        ..strokeWidth = 2.6
-        ..color = color,
-    );
-    final pulse = 1 + .12 * math.sin(_tau * t * 2);
-    final cx = s * .5;
-    final cy = s * .53;
-    final r = s * .09 * pulse;
-    canvas.drawPath(
-      Path()
-        ..moveTo(cx - r * .7, cy - r)
-        ..lineTo(cx + r * 1.1, cy)
-        ..lineTo(cx - r * .7, cy + r)
-        ..close(),
-      Paint()..color = Colors.white.withValues(alpha: .92),
-    );
-    canvas.drawLine(
-      Offset(s * .34, s * .88),
-      Offset(s * .66, s * .88),
-      _stroke
-        ..strokeWidth = 2.6
-        ..color = color,
-    );
-  }
-
-  Path _bolt(double s) {
-    const pts = [
-      Offset(.60, .04),
-      Offset(.26, .56),
-      Offset(.47, .56),
-      Offset(.38, .96),
-      Offset(.76, .40),
-      Offset(.54, .40),
-      Offset(.68, .04),
-    ];
-    final path = Path()..moveTo(pts.first.dx * s, pts.first.dy * s);
-    for (final p in pts.skip(1)) {
-      path.lineTo(p.dx * s, p.dy * s);
-    }
-    return path..close();
-  }
-
-  void _electricity(Canvas canvas, double s) {
-    final glow = (math.sin(_tau * t) + 1) / 2;
-    canvas.drawPath(
-      _bolt(s),
-      Paint()
-        ..color = color.withValues(alpha: .35 + .4 * glow)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 5 + 5 * glow),
-    );
-    canvas.drawPath(_bolt(s), Paint()..color = color);
-    canvas.drawPath(
-      _bolt(s),
-      _stroke
-        ..strokeWidth = 1.4
-        ..color = Colors.white.withValues(alpha: .6),
-    );
-    final spark = _stroke
-      ..strokeWidth = 2.2
-      ..color = _amber;
-    const spots = [Offset(.14, .24), Offset(.86, .62), Offset(.18, .8), Offset(.84, .14)];
-    for (var k = 0; k < spots.length; k++) {
-      if (math.sin(_tau * (t * 3 + k * .27)) > .25) {
-        final p = Offset(spots[k].dx * s, spots[k].dy * s);
-        canvas.drawLine(p.translate(-s * .04, 0), p.translate(s * .04, 0), spark);
-        canvas.drawLine(p.translate(0, -s * .04), p.translate(0, s * .04), spark);
-      }
-    }
-  }
-
-  void _education(Canvas canvas, double s) {
-    final bob = math.sin(_tau * t) * s * .03;
-    final fill = Paint()..color = color;
-    canvas.drawPath(
-      Path()
-        ..moveTo(s * .27, s * .46 + bob)
-        ..lineTo(s * .27, s * .62 + bob)
-        ..quadraticBezierTo(s * .5, s * .78 + bob, s * .73, s * .62 + bob)
-        ..lineTo(s * .73, s * .46 + bob)
-        ..lineTo(s * .5, s * .56 + bob)
-        ..close(),
-      Paint()..color = color.withValues(alpha: .7),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(s * .5, s * .2 + bob)
-        ..lineTo(s * .92, s * .38 + bob)
-        ..lineTo(s * .5, s * .56 + bob)
-        ..lineTo(s * .08, s * .38 + bob)
-        ..close(),
-      fill,
-    );
-    final swing = math.sin(_tau * t * 2) * s * .025;
-    final end = Offset(s * .86 + swing, s * .62 + bob);
-    canvas.drawLine(
-      Offset(s * .86, s * .40 + bob),
-      end,
-      _stroke
-        ..strokeWidth = 2
-        ..color = _amber,
-    );
-    canvas.drawCircle(end, s * .035, Paint()..color = _amber);
-    for (var k = 0; k < 3; k++) {
-      final a = _tau * (t + k / 3);
-      final p = Offset(s * .5 + math.cos(a) * s * .42, s * .5 + math.sin(a) * s * .4);
-      canvas.drawPath(starPath(p, s * .06), Paint()..color = _amber);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ServicePainter old) =>
-      old.t != t || old.kind != kind || old.color != color;
-}
-
-// ===========================================================================
-// FAQ: floating "?" and "!" bubbles
-// ===========================================================================
-
-class FaqArt extends StatelessWidget {
-  const FaqArt({super.key});
+  final ArtPaint paint;
+  final Size? designSize;
+  final double? width;
+  final double? height;
+  final Duration period;
+  final bool enabled;
+  final double restT;
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    Widget bubble(String text, double size, Color color) => Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .2),
-        shape: BoxShape.circle,
-        border: Border.all(color: color.withValues(alpha: .5)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w900,
-          fontSize: size * .5,
+    Size? box;
+    if (!fill) {
+      final d = designSize ?? const Size(100, 100);
+      final w = width ?? (height != null ? height! * d.width / d.height : d.width);
+      final h = height ?? w * d.height / d.width;
+      box = Size(w, h);
+    }
+    return RepaintBoundary(
+      child: Loop(
+        period: period,
+        enabled: enabled,
+        restValue: restT,
+        builder: (context, t, _) => CustomPaint(
+          size: box ?? Size.infinite,
+          painter: _ArtPainter(paint, fill ? null : designSize, t),
         ),
-      ),
-    );
-
-    return SizedBox(
-      width: 74,
-      height: 58,
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            top: 12,
-            child: Floating(
-              amplitude: 5,
-              tilt: .1,
-              child: bubble('?', 38, colors.primary),
-            ),
-          ),
-          Positioned(
-            left: 38,
-            top: 0,
-            child: Floating(
-              amplitude: 4,
-              phase: .5,
-              duration: const Duration(seconds: 3),
-              child: bubble('!', 28, colors.tertiary),
-            ),
-          ),
-        ],
       ),
     );
   }
 }
 
-// ===========================================================================
-// Confetti that falls behind the leaderboard podium
-// ===========================================================================
+class _ArtPainter extends CustomPainter {
+  _ArtPainter(this.fn, this.design, this.t);
 
-class ConfettiRain extends StatelessWidget {
-  const ConfettiRain({super.key, required this.colors, this.count = 18});
-
-  final List<Color> colors;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: Loop(
-      duration: const Duration(seconds: 6),
-      builder: (context, t, _) => CustomPaint(
-        size: Size.infinite,
-        painter: _ConfettiPainter(t, colors, count),
-      ),
-    ),
-  );
-}
-
-class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.t, this.colors, this.count);
-
+  final ArtPaint fn;
+  final Size? design;
   final double t;
-  final List<Color> colors;
-  final int count;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty || colors.isEmpty) return;
-    final random = math.Random(21);
-    for (var i = 0; i < count; i++) {
-      final x = random.nextDouble() * size.width;
-      final offset = random.nextDouble();
-      final spin = (random.nextBool() ? 1 : -1) * (2 + random.nextInt(3));
-      final fall = (t + offset) % 1;
-      final y = fall * (size.height + 20) - 10;
-      final alpha = (1 - fall * fall * fall) * .85;
-      canvas.save();
-      canvas.translate(x + math.sin(fall * math.pi * 2) * 6, y);
-      canvas.rotate(fall * math.pi * spin);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(-2.5, -4, 5, 8),
-          const Radius.circular(1.5),
-        ),
-        Paint()..color = colors[i % colors.length].withValues(alpha: alpha),
+    final d = design;
+    if (d == null) {
+      fn(canvas, size, t);
+      return;
+    }
+    final s = math.min(size.width / d.width, size.height / d.height);
+    canvas.save();
+    canvas.translate(
+      (size.width - d.width * s) / 2,
+      (size.height - d.height * s) / 2,
+    );
+    canvas.scale(s, s);
+    fn(canvas, d, t);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ArtPainter old) =>
+      old.t != t || old.fn != fn || old.design != design;
+}
+
+// ── Small drawing helpers ──────────────────────────────────────────────
+double _s(double t, [double k = 1, double ph = 0]) =>
+    math.sin((t * k + ph) * math.pi * 2);
+double _p(double t, [double k = 1, double ph = 0]) => .5 + .5 * _s(t, k, ph);
+double _seg(double t, double a, double b, [Curve c = Curves.linear]) =>
+    segment(t, a, b, c);
+double _frac(double v) => v - v.floorToDouble();
+
+/// Deterministic pseudo-random 0..1.
+double _h(num i, num salt) {
+  final v = math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return v - v.floorToDouble();
+}
+
+Paint _fill(Color c) => Paint()..color = c;
+Paint _stroke(Color c, double w) => Paint()
+  ..color = c
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = w
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round;
+
+Path _starPath(Offset c, double r, [double inner = .46]) {
+  final p = Path();
+  for (var i = 0; i < 10; i++) {
+    final rad = i.isEven ? r : r * inner;
+    final a = -math.pi / 2 + i * math.pi / 5;
+    final pt = Offset(c.dx + rad * math.cos(a), c.dy + rad * math.sin(a));
+    if (i == 0) {
+      p.moveTo(pt.dx, pt.dy);
+    } else {
+      p.lineTo(pt.dx, pt.dy);
+    }
+  }
+  return p..close();
+}
+
+void _fillStar(Canvas c, Offset ctr, double r, double f, Color on, Color off) {
+  final path = _starPath(ctr, r);
+  c.drawPath(path, _fill(off));
+  if (f <= 0) return;
+  c.save();
+  c.clipRect(Rect.fromLTWH(ctr.dx - r, ctr.dy - r, 2 * r * f.clamp(0.0, 1.0), 2 * r));
+  c.drawPath(path, _fill(on));
+  c.restore();
+}
+
+void _sparkle(Canvas c, Offset o, double r, Color color) {
+  if (r <= 0) return;
+  final p = Path()
+    ..moveTo(o.dx, o.dy - r)
+    ..quadraticBezierTo(o.dx, o.dy, o.dx + r, o.dy)
+    ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy + r)
+    ..quadraticBezierTo(o.dx, o.dy, o.dx - r, o.dy)
+    ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy - r)
+    ..close();
+  c.drawPath(p, _fill(color));
+}
+
+void _coin(Canvas c, Offset o, double r, {double spin = 0, double alpha = 1}) {
+  if (r <= 0 || alpha <= 0) return;
+  final rx = r * (.2 + .8 * math.cos(spin).abs());
+  c.drawOval(
+    Rect.fromCenter(center: o, width: rx * 2, height: r * 2),
+    _fill(kGold.withValues(alpha: alpha)),
+  );
+  c.drawOval(
+    Rect.fromCenter(center: o, width: rx * 1.35, height: r * 1.35),
+    _stroke(const Color(0xFFB7791F).withValues(alpha: alpha), r * .14),
+  );
+}
+
+void _dashedCircle(Canvas c, Offset o, double r, Paint p,
+    {int dashes = 40, double rot = 0, double fill = .55}) {
+  final step = math.pi * 2 / dashes;
+  final rect = Rect.fromCircle(center: o, radius: r);
+  for (var i = 0; i < dashes; i++) {
+    c.drawArc(rect, rot + i * step, step * fill, false, p);
+  }
+}
+
+void _label(Canvas c, String text, Offset center, double size, Color color) {
+  final tp = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontSize: size,
+        color: color,
+        fontWeight: FontWeight.w900,
+        height: 1,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(c, center - Offset(tp.width / 2, tp.height / 2));
+  tp.dispose();
+}
+
+RRect _rr(double x, double y, double w, double h, double r) =>
+    RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r));
+
+// ═══════════════════════════ HERO ═══════════════════════════════════════
+/// Soft drifting colour + twinkling dots behind the hero.
+void paintAurora(Canvas c, Size s, double t) {
+  const cols = [kViolet, kPink, kSky];
+  for (var i = 0; i < 3; i++) {
+    final a = (t + i / 3) * math.pi * 2;
+    final o = Offset(
+      s.width * (.18 + .32 * i + .1 * math.cos(a)),
+      s.height * (.4 + .22 * math.sin(a + i)),
+    );
+    final r = s.shortestSide * (.7 + .1 * math.sin(a * 2));
+    c.drawCircle(
+      o,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [cols[i].withValues(alpha: .30), cols[i].withValues(alpha: 0)],
+        ).createShader(Rect.fromCircle(center: o, radius: r)),
+    );
+  }
+  for (var i = 0; i < 26; i++) {
+    final a = .15 + .6 * _p(t, 1 + (i % 3), _h(i, 5)) * _p(t, 1, _h(i, 6));
+    c.drawCircle(
+      Offset(s.width * _h(i, 1), s.height * _h(i, 2)),
+      .7 + 1.2 * _h(i, 3),
+      _fill(Colors.white.withValues(alpha: a * .8)),
+    );
+  }
+}
+
+
+// ═══════════════════════════ SECTION ART ════════════════════════════════
+/// Share network: packets travel from a hub to four members. 120 x 80.
+void paintShareNetwork(Canvas c, Size s, double t) {
+  const ctr = Offset(60, 40);
+  const pts = [Offset(16, 16), Offset(104, 18), Offset(100, 64), Offset(20, 62)];
+  const cols = [kPink, kSky, kGold, kMint];
+  for (var i = 0; i < 4; i++) {
+    c.drawLine(ctr, pts[i], _stroke(Colors.white.withValues(alpha: .18), 1.5));
+    final p = (t * 2 + i * .25) % 1.0;
+    final pos = Offset.lerp(ctr, pts[i], Curves.easeInOut.transform(p))!;
+    c.drawCircle(pos, 2.8, _fill(cols[i]));
+    final arr = _seg(p, .85, 1.0);
+    c.drawCircle(pts[i], 6 + 9 * arr, _stroke(cols[i].withValues(alpha: (1 - arr) * .7), 1.6));
+    c.drawCircle(pts[i], 6, _fill(cols[i]));
+  }
+  final r = 11 + 1.5 * _s(t, 2);
+  c.drawCircle(ctr, r + 6, _fill(kViolet.withValues(alpha: .18)));
+  c.drawCircle(ctr, r, _fill(const Color(0xFF7C6CF6)));
+  const a = Offset(55, 40), b = Offset(65, 34), d = Offset(65, 46);
+  c.drawLine(a, b, _stroke(Colors.white, 1.6));
+  c.drawLine(a, d, _stroke(Colors.white, 1.6));
+  for (final o in [a, b, d]) {
+    c.drawCircle(o, 2.3, _fill(Colors.white));
+  }
+}
+
+/// Fanned payment cards with a verified badge. 120 x 80.
+void paintWalletCards(Canvas c, Size s, double t) {
+  const grads = [
+    [Color(0xFF6D5BE0), Color(0xFF9D8DFF)],
+    [Color(0xFFEC5FA5), Color(0xFFFF9BC9)],
+    [Color(0xFF1FB88A), Color(0xFF59E3B5)],
+  ];
+  const centers = [Offset(46, 36), Offset(54, 40), Offset(62, 44)];
+  const base = [-.28, -.08, .12];
+  for (var i = 0; i < 3; i++) {
+    c.save();
+    c.translate(centers[i].dx, centers[i].dy + 2 * _s(t, 1, i * .2));
+    c.rotate(base[i] + .04 * _s(t, 1, i * .2 + .3));
+    final r = Rect.fromCenter(center: Offset.zero, width: 68, height: 42);
+    final rr = RRect.fromRectAndRadius(r, const Radius.circular(8));
+    c.drawRRect(
+      rr,
+      Paint()
+        ..shader = LinearGradient(colors: grads[i]).createShader(r),
+    );
+    c.drawRect(Rect.fromLTWH(-34, -6, 68, 6), _fill(Colors.black.withValues(alpha: .22)));
+    c.drawRRect(_rr(-27, 6, 12, 9, 2), _fill(kGold));
+    if (i == 2) {
+      c.save();
+      c.clipRRect(rr);
+      final x = -60 + _frac(t * 2) * 130;
+      c.drawRect(Rect.fromLTWH(x, -30, 14, 70), _fill(Colors.white.withValues(alpha: .28)));
+      c.restore();
+    }
+    c.restore();
+  }
+  final bp = t % 1.0;
+  final sc = _seg(bp, .05, .25, Curves.easeOutBack) * (1 - _seg(bp, .88, 1));
+  if (sc > 0) {
+    c.save();
+    c.translate(98, 58);
+    c.scale(sc, sc);
+    c.drawCircle(Offset.zero, 12, _fill(kMint));
+    c.drawCircle(Offset.zero, 12, _stroke(Colors.white.withValues(alpha: .6), 1.5));
+    c.drawPath(
+      Path()
+        ..moveTo(-5, 0)
+        ..lineTo(-1.5, 4)
+        ..lineTo(5.5, -4),
+      _stroke(Colors.white, 2.4),
+    );
+    c.restore();
+  }
+}
+
+/// Speech bubbles with a "?" and a typing indicator. 90 x 70.
+void paintHelpBubbles(Canvas c, Size s, double t) {
+  final b1 = 3 * _s(t);
+  c.drawRRect(_rr(6, 6 + b1, 42, 32, 13), _fill(const Color(0xFF7C6CF6)));
+  c.drawPath(
+    Path()
+      ..moveTo(14, 36 + b1)
+      ..lineTo(10, 46 + b1)
+      ..lineTo(26, 37 + b1)
+      ..close(),
+    _fill(const Color(0xFF7C6CF6)),
+  );
+  _label(c, '?', Offset(27, 22 + b1), 20, Colors.white);
+  final b2 = 3 * _s(t, 1, .5);
+  c.drawRRect(_rr(42, 30 + b2, 42, 26, 13), _fill(Colors.white.withValues(alpha: .92)));
+  c.drawPath(
+    Path()
+      ..moveTo(74, 54 + b2)
+      ..lineTo(80, 64 + b2)
+      ..lineTo(66, 55 + b2)
+      ..close(),
+    _fill(Colors.white.withValues(alpha: .92)),
+  );
+  for (var i = 0; i < 3; i++) {
+    c.drawCircle(
+      Offset(54 + i * 9.0, 43 + b2 - 3 * _p(t, 2, -i * .15) ),
+      2.4,
+      _fill(const Color(0xFF5B4BC9)),
+    );
+  }
+  _sparkle(c, const Offset(70, 12), 3 + 4 * _p(t, 2), kGold);
+}
+
+/// Falling confetti behind the podium (fills its parent).
+void paintConfetti(Canvas c, Size s, double t) {
+  const palette = [kGold, kPink, kSky, kMint, kViolet];
+  for (var i = 0; i < 22; i++) {
+    final p = (t * (1 + i % 2) + _h(i, 1)) % 1.0;
+    final x = s.width * (.06 + .88 * _h(i, 2)) + 8 * _s(t, 2, _h(i, 3));
+    final y = -8 + (s.height + 16) * p;
+    final a = p < .1 ? p / .1 : (p > .85 ? (1 - p) / .15 : 1.0);
+    c.save();
+    c.translate(x, y);
+    c.rotate((t * (2 + i % 3) + _h(i, 4)) * math.pi * 2);
+    c.drawRect(
+      Rect.fromCenter(center: Offset.zero, width: 4, height: 7),
+      _fill(palette[i % 5].withValues(alpha: .85 * a)),
+    );
+    c.restore();
+  }
+}
+
+/// Paper plane crossing a dotted arc. 100 x 60.
+void paintPlane(Canvas c, Size s, double t) {
+  Offset at(double q) => Offset(8 + 84 * q, 42 - 26 * math.sin(q * math.pi));
+  for (var i = 0; i <= 20; i++) {
+    c.drawCircle(at(i / 20), 1, _fill(Colors.white.withValues(alpha: .18)));
+  }
+  final vis = _seg(t, 0, .08) * (1 - _seg(t, .9, 1));
+  for (var k = 1; k <= 8; k++) {
+    final q = t - k * .035;
+    if (q < 0) continue;
+    c.drawCircle(at(q), 1.7, _fill(Colors.white.withValues(alpha: (1 - k / 9) * .6 * vis)));
+  }
+  final pos = at(t);
+  final ang = math.atan2(-26 * math.pi * math.cos(t * math.pi), 84);
+  c.save();
+  c.translate(pos.dx, pos.dy);
+  c.rotate(ang);
+  c.scale(1.4, 1.4);
+  final plane = Path()
+    ..moveTo(9, 0)
+    ..lineTo(-8, -6)
+    ..lineTo(-4, 0)
+    ..lineTo(-8, 6)
+    ..close();
+  c.drawPath(plane, _fill(Colors.white.withValues(alpha: vis)));
+  c.drawLine(const Offset(9, 0), const Offset(-4, 0), _stroke(kViolet.withValues(alpha: vis), 1));
+  c.restore();
+}
+
+/// Orbiting dots around a pulsing star, used while the page loads. 80 x 80.
+void paintLoader(Canvas c, Size s, double t) {
+  const o = Offset(40, 40);
+  c.drawCircle(o, 26, _stroke(kViolet.withValues(alpha: .25), 2));
+  const cols = [kViolet, kPink, kGold];
+  for (var i = 0; i < 3; i++) {
+    final a = (t + i / 3) * math.pi * 2 - math.pi / 2;
+    final pos = o + Offset(math.cos(a), math.sin(a)) * 26;
+    c.drawCircle(pos, 7, _fill(cols[i].withValues(alpha: .25)));
+    c.drawCircle(pos, 4.2, _fill(cols[i]));
+  }
+  c.drawPath(_starPath(o, 11 + 2 * _s(t, 2)), _fill(kGold));
+}
+
+/// Page-wide soft colour blobs (fills its parent).
+void paintAmbient(Canvas c, Size s, double t) {
+  const cols = [Color(0xFF7C6CF6), Color(0xFFFF7AB6), Color(0xFF59C3FF)];
+  for (var i = 0; i < 3; i++) {
+    final a = (t + i / 3) * math.pi * 2;
+    final o = Offset(
+      s.width * (.2 + .3 * i + .08 * math.cos(a)),
+      s.height * (.25 + .25 * i + .06 * math.sin(a)),
+    );
+    final r = s.shortestSide * .75;
+    c.drawCircle(
+      o,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [cols[i].withValues(alpha: .13), cols[i].withValues(alpha: 0)],
+        ).createShader(Rect.fromCircle(center: o, radius: r)),
+    );
+  }
+}
+
+/// Footer waves and rising bubbles (fills its parent).
+void paintFooterFx(Canvas c, Size s, double t) {
+  for (var w = 0; w < 3; w++) {
+    final base = 12.0 + w * 7;
+    final path = Path()..moveTo(0, 0)..lineTo(0, base);
+    for (var x = 0.0; x <= s.width + 6; x += 6) {
+      path.lineTo(
+        x,
+        base + (4.0 + w * 2) * math.sin((x / s.width * (2 + w) + t * (w + 1)) * math.pi * 2),
       );
-      canvas.restore();
+    }
+    path..lineTo(s.width, 0)..close();
+    c.drawPath(path, _fill(Colors.white.withValues(alpha: .04 + .02 * w)));
+  }
+  for (var i = 0; i < 14; i++) {
+    final p = (t * (1 + i % 2) + _h(i, 1)) % 1.0;
+    c.drawCircle(
+      Offset(s.width * _h(i, 2), s.height * (1 - p)),
+      1.5 + 2.5 * _h(i, 3),
+      _fill(Colors.white.withValues(alpha: math.sin(math.pi * p) * .3)),
+    );
+  }
+}
+
+// ═══════════════════════════ SERVICES ═══════════════════════════════════
+void _tri(Canvas c, Offset o, double r, bool up, Paint p) {
+  final d = up ? -1.0 : 1.0;
+  c.drawPath(
+    Path()
+      ..moveTo(o.dx, o.dy + d * r)
+      ..lineTo(o.dx - r, o.dy - d * r * .7)
+      ..lineTo(o.dx + r, o.dy - d * r * .7)
+      ..close(),
+    p,
+  );
+}
+
+/// One small scene per VAS service key. 100 x 72.
+void paintService(Canvas c, Size s, double t, String kind, Color color) {
+  switch (kind) {
+    case 'airtime':
+      final body = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: const Offset(44, 38), width: 32, height: 56),
+        const Radius.circular(8),
+      );
+      c.drawRRect(body, _fill(color.withValues(alpha: .18)));
+      c.drawRRect(body, _stroke(color, 2.2));
+      for (var i = 0; i < 9; i++) {
+        final l = _p(t, 1, -i / 9);
+        c.drawCircle(
+          Offset(34 + (i % 3) * 10.0, 27 + (i ~/ 3) * 9.0),
+          2.2,
+          _fill(color.withValues(alpha: .25 + .75 * l * l * l)),
+        );
+      }
+      c.drawCircle(const Offset(44, 58), 3, _fill(kMint));
+      for (var j = 0; j < 3; j++) {
+        final p = (t + j / 3) % 1.0;
+        c.drawArc(
+          Rect.fromCircle(center: const Offset(60, 22), radius: 6 + 20 * p),
+          -math.pi / 2,
+          math.pi / 2,
+          false,
+          _stroke(color.withValues(alpha: (1 - p) * .85), 2),
+        );
+      }
+    case 'data':
+      const o = Offset(50, 58);
+      c.drawCircle(o, 3.6, _fill(color));
+      for (var i = 0; i < 3; i++) {
+        final l = _p(t, 1, -i * .14);
+        c.drawArc(
+          Rect.fromCircle(center: o, radius: 14.0 + i * 12),
+          -math.pi * .75,
+          math.pi * .5,
+          false,
+          _stroke(color.withValues(alpha: .2 + .8 * l * l), 3.4),
+        );
+      }
+      final u = (t * 2) % 1.0;
+      final d = (t * 2 + .5) % 1.0;
+      _tri(c, Offset(14, 62 - 46 * u), 4, true, _fill(kMint.withValues(alpha: math.sin(math.pi * u))));
+      _tri(c, Offset(86, 16 + 46 * d), 4, false, _fill(kPink.withValues(alpha: math.sin(math.pi * d))));
+    case 'tv':
+      c.drawLine(const Offset(50, 17), const Offset(38, 5), _stroke(color, 2));
+      c.drawLine(const Offset(50, 17), const Offset(62, 5), _stroke(color, 2));
+      final tv = _rr(16, 17, 68, 42, 9);
+      c.drawRRect(tv, _fill(color.withValues(alpha: .15)));
+      c.drawRRect(tv, _stroke(color, 2.2));
+      final screen = _rr(22, 23, 56, 30, 5);
+      c.drawRRect(screen, _fill(const Color(0xFF0E0C22)));
+      c.save();
+      c.clipRRect(screen);
+      const bars = [kPink, kGold, kMint, kSky, kViolet];
+      for (var i = 0; i < 5; i++) {
+        final h = 6 + 20 * _p(t, 2, i * .21);
+        c.drawRect(Rect.fromLTWH(25 + i * 10.5, 51 - h, 8, h), _fill(bars[i].withValues(alpha: .9)));
+      }
+      c.drawRect(Rect.fromLTWH(22, 23 + 30 * ((t * 2) % 1.0), 56, 2), _fill(Colors.white.withValues(alpha: .22)));
+      c.restore();
+      c.drawLine(const Offset(30, 59), const Offset(26, 66), _stroke(color, 2));
+      c.drawLine(const Offset(70, 59), const Offset(74, 66), _stroke(color, 2));
+    case 'electricity':
+      final g = _p(t, 2);
+      c.drawCircle(
+        const Offset(50, 36),
+        28 + 4 * g,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [color.withValues(alpha: .35 + .15 * g), color.withValues(alpha: 0)],
+          ).createShader(Rect.fromCircle(center: const Offset(50, 36), radius: 32)),
+      );
+      final bolt = Path()
+        ..moveTo(56, 4)
+        ..lineTo(30, 40)
+        ..lineTo(47, 40)
+        ..lineTo(40, 68)
+        ..lineTo(70, 28)
+        ..lineTo(53, 28)
+        ..close();
+      c.drawPath(bolt, _fill(color.withValues(alpha: .75 + .25 * _p(t, 5))));
+      c.drawPath(bolt, _stroke(Colors.white.withValues(alpha: .7), 1.4));
+      for (var i = 0; i < 4; i++) {
+        final a = -math.pi / 2 + i * math.pi / 2 + math.pi / 4;
+        final l = 4 + 6 * _p(t, 3, i * .25);
+        final from = Offset(50 + 26 * math.cos(a), 36 + 26 * math.sin(a));
+        c.drawLine(from, from + Offset(math.cos(a), math.sin(a)) * l,
+            _stroke(Colors.white.withValues(alpha: .6), 1.6));
+      }
+    case 'education':
+      c.save();
+      c.translate(0, 2.5 * _s(t));
+      final capBody = Path()
+        ..moveTo(30, 34)
+        ..lineTo(30, 48)
+        ..quadraticBezierTo(50, 60, 70, 48)
+        ..lineTo(70, 34)
+        ..quadraticBezierTo(50, 46, 30, 34)
+        ..close();
+      c.drawPath(capBody, _fill(color.withValues(alpha: .55)));
+      final top = Path()
+        ..moveTo(50, 12)
+        ..lineTo(88, 28)
+        ..lineTo(50, 44)
+        ..lineTo(12, 28)
+        ..close();
+      c.drawPath(top, _fill(color));
+      c.drawPath(top, _stroke(Colors.white.withValues(alpha: .5), 1.4));
+      final sway = 3 * _s(t, 2);
+      c.drawLine(const Offset(80, 31), Offset(84 + sway, 48), _stroke(kGold, 2));
+      c.drawCircle(Offset(84 + sway, 50), 3, _fill(kGold));
+      c.restore();
+      _sparkle(c, const Offset(20, 12), 2 + 5 * _p(t, 2), Colors.white);
+      _sparkle(c, const Offset(88, 10), 2 + 5 * _p(t, 2, .5), kGold);
+    default:
+      c.drawCircle(const Offset(50, 36), 16 + 3 * _s(t, 2), _stroke(color.withValues(alpha: .6), 2));
+      _sparkle(c, const Offset(50, 36), 10 + 4 * _p(t, 2), color);
+  }
+}
+
+// ═══════════════════════════ SHARED WIDGETS ═════════════════════════════
+/// Five stars that fill left to right to [rating] when first shown.
+class RatingStars extends StatelessWidget {
+  const RatingStars({
+    super.key,
+    required this.rating,
+    this.size = 15,
+    this.color = kGold,
+  });
+
+  final double rating;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final off = Theme.of(context).colorScheme.outlineVariant;
+    final gap = size * .15;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: reduceMotionOf(context) ? Duration.zero : const Duration(milliseconds: 1100),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => CustomPaint(
+        size: Size(size * 5 + gap * 4, size),
+        painter: _StarsPainter(rating * v, color, off, gap),
+      ),
+    );
+  }
+}
+
+class _StarsPainter extends CustomPainter {
+  _StarsPainter(this.value, this.on, this.off, this.gap);
+
+  final double value;
+  final Color on;
+  final Color off;
+  final double gap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.height / 2;
+    for (var i = 0; i < 5; i++) {
+      _fillStar(canvas, Offset(r + i * (2 * r + gap), r), r,
+          (value - i).clamp(0.0, 1.0).toDouble(), on, off);
     }
   }
 
   @override
-  bool shouldRepaint(_ConfettiPainter old) => old.t != t;
+  bool shouldRepaint(_StarsPainter old) => old.value != value;
+}
+
+IconData featureIcon(String value) {
+  final f = value.toLowerCase();
+  if (f.contains('review')) return Icons.rate_review_rounded;
+  if (f.contains('share') || f.contains('sponsor')) return Icons.campaign_rounded;
+  if (f.contains('referral')) return Icons.people_alt_rounded;
+  if (f.contains('reward') || f.contains('earn')) {
+    return Icons.account_balance_wallet_rounded;
+  }
+  if (f.contains('location')) return Icons.location_on_rounded;
+  if (f.contains('human') || f.contains('verif')) return Icons.verified_user_rounded;
+  if (f.contains('support')) return Icons.support_agent_rounded;
+  return Icons.check_circle_rounded;
 }

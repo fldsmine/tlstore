@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/auth_api.dart';
@@ -331,23 +332,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          key: const Key('register-back'),
-          icon: Icon(
-            Navigator.of(context).canPop()
-                ? Icons.arrow_back_rounded
-                : Icons.close_rounded,
-          ),
-          tooltip: Navigator.of(context).canPop() ? 'Back' : 'Sign in',
-          onPressed: _closeRegister,
-        ),
+
+    // Control Android status bar appearance
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF123B32),
+        statusBarIconBrightness: Brightness.light,
+
+        systemNavigationBarColor: Color(0xFF123B32),
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
+    );
+
+    return Scaffold(
       body: SafeArea(
-        top: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final desktop = constraints.maxWidth >= 1000;
@@ -363,14 +361,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(child: _form()),
+                            Expanded(child: _form(_api)),
                             const SizedBox(width: 72),
                             Expanded(child: AuthSpotlightPanel(api: _api)),
                           ],
                         )
                       : Column(
                           children: [
-                            _form(),
+                            _form(_api),
                             const SizedBox(height: 46),
                             AuthSpotlightPanel(api: _api),
                           ],
@@ -384,7 +382,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _form() {
+  Widget _form(AuthApi api) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 500),
       child: Form(
@@ -392,7 +390,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AuthBrandHeader(compact: true),
+            AuthBrandHeader(
+              compact: true,
+              hasBack: true,
+              api: api,
+              onBack: _closeRegister,
+            ),
             const SizedBox(height: 24),
             const AuthIntro(
               title: 'Create your account',

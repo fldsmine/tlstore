@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../services/auth_api.dart';
 import '../auth/login_screen.dart';
 import '../auth/register_screen.dart';
 import 'widgets/ads_share.dart';
-import 'widgets/anim/anim_kit.dart';
+import 'widgets/anim/illustrations.dart';
 import 'widgets/app_features.dart';
 import 'widgets/banner_section.dart';
 import 'widgets/faq_section.dart';
@@ -18,12 +19,6 @@ import 'widgets/testimonies_list.dart';
 import 'widgets/contact_us.dart';
 import 'widgets/vas_services.dart';
 
-/// Public TLStore landing page.
-///
-/// The page is browsable without a session: pass no `isUser`/`token` (the
-/// defaults) for visitors who arrived from the intro or a login screen.
-/// Anything that needs an account then offers "Create account" / "Log in"
-/// instead of failing silently.
 class LandingScreen extends StatefulWidget {
   const LandingScreen({
     super.key,
@@ -42,6 +37,7 @@ class LandingScreen extends StatefulWidget {
 
 class _LandingScreenState extends State<LandingScreen> {
   final _scrollController = ScrollController();
+  final _showTop = ValueNotifier<bool>(false);
 
   bool get _isAuthenticated =>
       (widget.token ?? '').isNotEmpty && widget.isUser.isNotEmpty;
@@ -53,11 +49,20 @@ class _LandingScreenState extends State<LandingScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _load();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final show = _scrollController.offset > 700;
+    if (show != _showTop.value) _showTop.value = show;
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _showTop.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -281,97 +286,127 @@ class _LandingScreenState extends State<LandingScreen> {
   Widget build(BuildContext context) {
     final theme = _landingTheme(context);
 
+    // Control Android status bar appearance
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF123B32),
+        statusBarIconBrightness: Brightness.light,
+
+        systemNavigationBarColor: Color(0xFF123B32),
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
+
     return Scaffold(
       // Guests always have a visible way into registration while browsing.
       floatingActionButton: _isAuthenticated
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _primaryCta,
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Create account'),
+          ? ValueListenableBuilder<bool>(
+          valueListenable: _showTop,
+          builder: (context, show, child) => AnimatedScale(
+            scale: show ? 1 : 0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            child: child,
+          ),
+          child: FloatingActionButton.small(
+            tooltip: 'Back to top',
+            onPressed: () => _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeInOutCubic,
             ),
+            child: const Icon(Icons.arrow_upward_rounded),
+          ),
+        )
+        : FloatingActionButton.small(
+          tooltip: 'Create account',
+          onPressed: _primaryCta,
+          child: const Icon(Icons.person_add_alt_1_rounded),
+        ),
       body: Stack(
         children: [
-          const Positioned.fill(child: AmbientBackdrop()),
+          // Slow-drifting colour behind the whole page, so the gaps between
+          // sections are never flat.
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: Art.fill(paint: paintAmbient, period: Duration(seconds: 40)),
+            ),
+          ),
           Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: _loading && _payload.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null && _payload.isEmpty
-                  ? _loadError(theme)
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          // The hero animates itself.
-                          BannerSection(
-                            banner: _banner,
-                            user: widget.isUser,
-                            onPrimaryAction: _primaryCta,
-                            onSecondaryAction: _secondaryCta,
-                          ),
-                          _gap,
-                          Reveal(
-                            child: FeaturedApp(
-                              apps: _apps,
-                              onOpenApp: (app) => _requireAccount(
-                                message:
-                                    'Create an account or log in to open app '
-                                    'details and start reviewing.',
-                              ),
-                            ),
-                          ),
-                          _gap,
-                          Reveal(child: PaymentOptions(options: _paymentOptions)),
-                          _gap,
-                          Reveal(child: Leaderboard(leaders: _leaders)),
-                          _gap,
-                          // How it works, features, services and stats
-                          // run their own staggered, illustrated reveals.
-                          HowItWorks(steps: _steps),
-                          _gap,
-                          Reveal(
-                            child: AdShare(
-                              ads: _ads,
-                              api: widget.api,
-                              onOpenAd: (ad) => _requireAccount(
-                                message:
-                                    'Create an account or log in to join this '
-                                    'sponsored sharing campaign.',
-                              ),
-                            ),
-                          ),
-                          _gap,
-                          AppFeatures(features: _features),
-                          _gap,
-                          VasServicesSection(data: _vasServices),
-                          _gap,
-                          PlatformStats(stats: _stats),
-                          _gap,
-                          Reveal(child: TestimoniesList(testimonies: _testimonies)),
-                          _gap,
-                          Reveal(child: FaqSection(faqs: _faqs)),
-                          _gap,
-                          Reveal(
-                            child: ContactUs(
-                              api: widget.api,
-                              token: widget.token ?? '',
-                              contact: _contact,
-                              support: _supportLinks,
-                              user: widget.isUser,
-                            ),
-                          ),
-                          _gap,
-                          Reveal(
-                            offset: const Offset(0, 16),
-                            child: FooterSection(footer: _footerData, api: widget.api),
-                          ),
-                        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1180),
+          child: _loading && _payload.isEmpty
+              ? const Center(
+                  child: Art(
+                    paint: paintLoader,
+                    designSize: Size(80, 80),
+                    width: 84,
+                    period: Duration(milliseconds: 1600),
+                  ),
+                )
+              : _error != null && _payload.isEmpty
+              ? _loadError(theme)
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      BannerSection(
+                        banner: _banner,
+                        highlights: _features,
+                        user: widget.isUser,
+                        onPrimaryAction: _primaryCta,
+                        onSecondaryAction: _secondaryCta,
                       ),
-                    ),
+                      _gap,
+                      FeaturedApp(
+                        apps: _apps,
+                        onOpenApp: (app) => _requireAccount(
+                        message:
+                          'Create an account or log in to open app '
+                          'details and start reviewing.',
+                        ),
+                      ),
+                      _gap,
+                      PaymentOptions(options: _paymentOptions),
+                      _gap,
+                      Leaderboard(leaders: _leaders),
+                      _gap,
+                      HowItWorks(steps: _steps),
+                      _gap,
+                      AdShare(
+                        ads: _ads,
+                        api: widget.api,
+                        onOpenAd: (ad) => _requireAccount(
+                        message:
+                          'Create an account or log in to join this '
+                          'sponsored sharing campaign.',
+                        ),
+                      ),
+                      _gap,
+                      AppFeatures(features: _features),
+                      _gap,
+                      VasServicesSection(data: _vasServices),
+                      _gap,
+                      PlatformStats(stats: _stats),
+                      _gap,
+                      TestimoniesList(testimonies: _testimonies),
+                      _gap,
+                      FaqSection(faqs: _faqs),
+                      _gap,
+                      ContactUs(
+                        api: widget.api,
+                        token: widget.token ?? '',
+                        contact: _contact,
+                        support: _supportLinks,
+                        user: widget.isUser,
+                      ),
+                      _gap,
+                      FooterSection(footer: _footerData, api: widget.api),
+                    ],
+                  ),
+                ),
             ),
           ),
         ],

@@ -822,7 +822,7 @@ class _PdfReceiptImage extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           child: Image.asset(
-            'assets/others/logo-long.png',
+            'assets/others/logo.png',
             width: 180 * scale,
             height: 42 * scale,
             fit: BoxFit.contain,

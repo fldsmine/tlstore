@@ -22,6 +22,7 @@ class AdminUserDetailScreen extends StatefulWidget {
     required this.onSetBan,
     required this.onDelete,
     required this.onRestore,
+    required this.onImpersonate,
   });
 
   final AuthApi api;

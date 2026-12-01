@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/auth_api.dart';
@@ -326,6 +327,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF123B32),
+        statusBarIconBrightness: Brightness.light,
+
+        systemNavigationBarColor: Color(0xFF123B32),
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
+
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -343,14 +355,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(child: _form()),
+                            Expanded(child: _form(_api)),
                             const SizedBox(width: 72),
                             Expanded(child: AuthSpotlightPanel(api: _api)),
                           ],
                         )
                       : Column(
                           children: [
-                            _form(),
+                            _form(_api),
                             const SizedBox(height: 46),
                             AuthSpotlightPanel(api: _api),
                           ],
@@ -364,14 +376,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _form() {
+  Widget _form(AuthApi api) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 500),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AuthBrandHeader(),
+            AuthBrandHeader(api:api),
             const SizedBox(height: 31),
             const _WelcomeCard(),
             if (widget.notice != null && widget.notice!.trim().isNotEmpty) ...[

@@ -65,7 +65,7 @@ class ActivityTransactionTile extends StatelessWidget {
     );
     final approvedIcon = _isReward(type)
         ? Icons.card_giftcard_rounded
-        : Icons.star_rounded;
+        : _approvedActionIcon(transaction, type, direction);
     final icon = isPending
         ? Icons.schedule_rounded
         : isRejected
@@ -288,6 +288,75 @@ class ActivityTransactionTile extends StatelessWidget {
         type.contains('referral') ||
         type.contains('rank') ||
         type.contains('reward');
+  }
+
+  /// Approved task rows use the icon for the task's source platform. Reward
+  /// transactions keep the gift icon, while ordinary non-task rows fall back
+  /// to their existing transaction icon.
+  static IconData _approvedActionIcon(
+    Map<String, dynamic> transaction,
+    String type,
+    String? direction,
+  ) {
+    final meta = _map(transaction['meta']);
+    final transactionType = transaction['type']?.toString().toLowerCase() ?? '';
+    if (transactionType.contains('app_review') || type.contains('review')) {
+      final store = _firstText([
+        transaction['app_store'],
+        transaction['store'],
+        meta['app_store'],
+        meta['store'],
+        meta['store_name'],
+        meta['app_platform'],
+      ]).toLowerCase();
+      if (store.contains('apple') || store.contains('ios')) return Icons.apple;
+      if (store.contains('samsung') || store.contains('galaxy')) {
+        return Icons.storefront_rounded;
+      }
+      if (store.contains('android') || store.contains('google') || store.contains('play')) {
+        return Icons.android_rounded;
+      }
+      return Icons.star_rounded;
+    }
+
+    if (transactionType.contains('ads_share') || type.contains('share')) {
+      final platform = _firstText([
+        transaction['ad_type'],
+        transaction['platform'],
+        transaction['channel'],
+        meta['ad_type'],
+        meta['platform'],
+        meta['channel'],
+        meta['social_platform'],
+      ]).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (platform.contains('telegram')) return Icons.send_rounded;
+      if (platform.contains('tiktok')) return Icons.music_note_rounded;
+      if (platform.contains('youtube')) return Icons.play_circle_fill_rounded;
+      if (platform.contains('instagram')) return Icons.camera_alt_rounded;
+      if (platform.contains('facebook')) return Icons.facebook_rounded;
+      if (platform.contains('whatsapp')) return Icons.chat_rounded;
+      if (platform == 'x' || platform.contains('twitter')) {
+        return Icons.alternate_email_rounded;
+      }
+      // Other and unrecognized ad channels use a web icon.
+      return Icons.public_rounded;
+    }
+
+    return _icon(type, direction);
+  }
+
+  static Map<String, dynamic> _map(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) return Map<String, dynamic>.from(value);
+    return <String, dynamic>{};
+  }
+
+  static String _firstText(List<dynamic> values) {
+    for (final value in values) {
+      final text = value?.toString().trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+    return '';
   }
 
   static IconData _icon(String type, String? direction) {

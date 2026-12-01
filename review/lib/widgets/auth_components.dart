@@ -1,60 +1,149 @@
 import 'package:flutter/material.dart';
+import 'package:review/services/auth_api.dart';
+
+import '../screens/frontend/landing_sreen.dart';
 
 const Color ink = Color(0xFF1D2B24);
 const Color mutedInk = Color(0xFF7E8981);
 const Color brandGreen = Color(0xFF145A3D);
 const Color softGreen = Color(0xFFEAF2EC);
 
-class AuthBrandHeader extends StatelessWidget {
-  const AuthBrandHeader({super.key, this.compact = false});
+class AuthBrandHeader extends StatefulWidget {
+  const AuthBrandHeader({
+    super.key,
+    this.compact = false,
+    this.hasBack = false,
+    required AuthApi api,
+    this.onBack,
+  }) : _api = api;
 
   final bool compact;
+  final bool hasBack;
+  final AuthApi _api;
+  final VoidCallback? onBack;
+
+  @override
+  State<AuthBrandHeader> createState() => _AuthBrandHeaderState();
+}
+
+class _AuthBrandHeaderState extends State<AuthBrandHeader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _glowController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _glowController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: brandGreen,
-            borderRadius: BorderRadius.circular(14),
+        GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => LandingScreen(api: widget._api),
+            ),
           ),
-          child: const Icon(
-            Icons.verified_user_rounded,
-            color: Colors.white,
-            size: 23,
+          child: Container(
+            width: 45,
+            height: 45,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [brandGreen, ink],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.2),
+                blurRadius: 20,
+              ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(
+              'assets/others/favicon.jpg',
+              fit: BoxFit.cover,
+              ),
+            ),
           ),
         ),
+
         const SizedBox(width: 11),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'TrustLens',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: ink,
-                height: 1.05,
-              ),
+
+        GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => LandingScreen(api: widget._api),
             ),
-            SizedBox(height: 4),
-            Text(
-              'TRUSTED REVIEWS. REAL REWARDS.',
-              style: TextStyle(
-                fontSize: 8,
-                letterSpacing: 1.1,
-                color: mutedInk,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+          ),
+          child: AnimatedBuilder(
+            animation: _glowController,
+            builder: (context, child) {
+              final glow = _glowController.value;
+              final bounce = 1 - (glow * 2 - 1).abs();
+              return Transform.translate(
+                offset: Offset(0, -2.5 * bounce),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'TrustLens',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: colors.onSurface,
+                        height: 1.05,
+                        shadows: [
+                          Shadow(
+                            color: colors.primary.withValues(
+                              alpha: .12 + glow * .30,
+                            ),
+                            blurRadius: 3 + glow * 10,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'TRUSTED REVIEWS. REAL REWARDS.',
+                      style: TextStyle(
+                        fontSize: 8,
+                        letterSpacing: 1.1,
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        shadows: [
+                          Shadow(
+                            color: colors.primary.withValues(
+                              alpha: .08 + glow * .24,
+                            ),
+                            blurRadius: 2 + glow * 7,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
         const Spacer(),
-        if (!compact)
+        if (!widget.compact)
           const Icon(Icons.shield_outlined, color: Color(0xFF9AABA0), size: 21),
+        if (widget.hasBack) ...[
+            TextButton.icon(
+              onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded),
+              label: const Text('Back'),
+            ),
+        ]
       ],
     );
   }

@@ -1,7 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:review/services/media_url.dart';
 
+import 'anim/illustrations.dart';
+import 'anim/motion.dart';
+import 'anim/section_heading.dart';
 import 'auto_slide_view.dart';
 
 class FeaturedApp extends StatefulWidget {
@@ -18,8 +23,8 @@ class FeaturedApp extends StatefulWidget {
 }
 
 class _FeaturedAppState extends State<FeaturedApp> {
-    int _appsPage = 0;
-    final _appsController = PageController(viewportFraction: .91);
+  int _appsPage = 0;
+  final _appsController = PageController(viewportFraction: .75);
 
   @override
   void dispose() {
@@ -37,10 +42,9 @@ class _FeaturedAppState extends State<FeaturedApp> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
-          context,
-          'Discover',
-          'Featured apps',
+        SectionHeading(
+          eyebrow: 'Discover',
+          title: 'Featured apps',
           description: 'Explore apps that are currently featured on TLStore.',
           trailing: Row(
             children: [
@@ -69,7 +73,9 @@ class _FeaturedAppState extends State<FeaturedApp> {
           ),
         ),
         AutoSlideView(
-          height: 216,
+          controller: _appsController,
+          onPageChanged: (i) => setState(() => _appsPage = i),
+          height: 232,
           interval: const Duration(seconds: 4),
           viewportFraction: .75,
           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -77,85 +83,113 @@ class _FeaturedAppState extends State<FeaturedApp> {
           itemBuilder: (context, index) {
             final app = widget.apps[index];
             final image = _image(app['cover_image']);
-            return Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              elevation: 0,
-              color: colors.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22),
-                side: BorderSide(color: colors.outlineVariant),
-              ),
-              child: InkWell(
-                onTap: widget.onOpenApp == null
+            final rating = double.tryParse(app['rating']?.toString() ?? '');
+            final reviews = int.tryParse(app['total_reviews']?.toString() ?? '');
+            return HoverLift(
+              child: Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                elevation: 0,
+                color: colors.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                child: InkWell(
+                  onTap: widget.onOpenApp == null
                     ? null
                     : () => widget.onOpenApp!(app),
-                child: Padding(
-                  padding: const EdgeInsets.all(15),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Stack(
                     children: [
-                      Row(
-                        children: [
-                          _mediaThumb(context, image, Icons.apps_rounded),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Art.fill(
+                            period: Duration(seconds: 7 + index % 3),
+                            paint: (c, s, t) => _drift(c, s, t, colors.primary, index),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(15),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                Text(
-                                  _text(app['name'], 'Featured app'),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                _GlowThumb(
+                                  glow: colors.primary,
+                                  child: _mediaThumb(context, image, Icons.apps_rounded),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _text(app['title'], 'App store'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: colors.onSurfaceVariant,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _text(app['name'], 'Featured app'),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(fontWeight: FontWeight.w800),
                                       ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _text(app['title'], 'App store'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(color: colors.onSurfaceVariant),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: Text(
-                          _text(
-                            app['description'],
-                            'Tap to learn more about this featured app.',
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(height: 1.4),
+                            const SizedBox(height: 12),
+                            Expanded(
+                              child: Text(
+                                _text(
+                                  app['description'],
+                                  'Tap to learn more about this featured app.',
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                if (rating != null) ...[
+                                  RatingStars(rating: rating, size: 14),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    rating.toStringAsFixed(1),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                  ),
+                                  if (reviews != null)
+                                    Text(
+                                      ' ($reviews)',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(color: colors.onSurfaceVariant),
+                                    ),
+                                ] else ...[
+                                  Icon(Icons.star_rounded, size: 17, color: colors.tertiary),
+                                  const SizedBox(width: 3),
+                                  Text(_text(app['rating'], 'New')),
+                                ],
+                                const Spacer(),
+                                TextButton.icon(
+                                  onPressed: widget.onOpenApp == null
+                                    ? null
+                                    : () => widget.onOpenApp!(app),
+                                  icon: const Icon(Icons.arrow_forward_rounded),
+                                  label: const Text('Details'),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      ),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.star_rounded,
-                            size: 17,
-                            color: colors.tertiary,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(_text(app['rating'], 'New')),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: widget.onOpenApp == null
-                                ? null
-                                : () => widget.onOpenApp!(app),
-                            icon: const Icon(Icons.arrow_forward_rounded),
-                            label: const Text('Details'),
-                          ),
-                        ],
                       ),
                     ],
                   ),
@@ -175,59 +209,6 @@ class _FeaturedAppState extends State<FeaturedApp> {
   }
 
   String _image(Object? value) => MediaUrl.resolve(value?.toString()) ?? '';
-
-  Widget _sectionHeading(
-    BuildContext context,
-    String eyebrow,
-    String title, {
-    String? description,
-    Widget? trailing,
-  }) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  eyebrow.toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -.5,
-                  ),
-                ),
-                if (description != null) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    description,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (trailing != null) trailing,
-        ],
-      ),
-    );
-  }
 
   Widget _mediaThumb(BuildContext context, String url, IconData fallback) {
     final colors = Theme.of(context).colorScheme;
@@ -252,4 +233,58 @@ class _FeaturedAppState extends State<FeaturedApp> {
       ),
     );
   }
+}
+
+/// Slow rising sparkles + a corner glow behind each featured card.
+void _drift(Canvas c, Size s, double t, Color color, int seed) {
+  c.drawCircle(
+    Offset(s.width * .95, s.height * .05),
+    s.width * .55,
+    Paint()
+      ..shader = RadialGradient(
+        colors: [color.withValues(alpha: .16), color.withValues(alpha: 0)],
+      ).createShader(
+        Rect.fromCircle(center: Offset(s.width * .95, s.height * .05), radius: s.width * .55),
+      ),
+  );
+  for (var i = 0; i < 7; i++) {
+    final h = (math.sin((i + seed * 7) * 12.9898) * 43758.5453).abs() % 1;
+    final p = (t + h) % 1.0;
+    final o = Offset(
+      s.width * (.1 + .8 * ((h * 7.3) % 1)) + 6 * math.sin((t * 2 + h) * math.pi * 2),
+      s.height * (1.05 - 1.1 * p),
+    );
+    final r = 2 + 2.5 * h;
+    c.drawCircle(o, r, Paint()..color = color.withValues(alpha: math.sin(math.pi * p) * .35));
+  }
+}
+
+/// Soft pulsing halo around the app icon.
+class _GlowThumb extends StatelessWidget {
+  const _GlowThumb({required this.child, required this.glow});
+
+  final Widget child;
+  final Color glow;
+
+  @override
+  Widget build(BuildContext context) => Loop(
+    period: const Duration(seconds: 3),
+    child: child,
+    builder: (context, t, child) {
+      final p = .5 + .5 * math.sin(t * math.pi * 2);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(15),
+          boxShadow: [
+            BoxShadow(
+              color: glow.withValues(alpha: .15 + .25 * p),
+              blurRadius: 10 + 10 * p,
+              spreadRadius: 1 + 2 * p,
+            ),
+          ],
+        ),
+        child: child,
+      );
+    },
+  );
 }

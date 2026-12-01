@@ -5,8 +5,8 @@
 <footer class="site-footer">
     <div class="wrap">
         <div class="footer-grid">
-            <div class="footer-brand">
-                <img src="{{ asset('images/logo-long.png') }}" alt="{{ $appName }}" width="150" height="34">
+            <div >
+                <img src="{{ asset('images/tl-label.png') }}" alt="{{ $appName }}" width="150" height="34">
                 <p>The rewards platform for honest app reviews, sponsored campaigns and referrals — with a wallet you can audit line by line.</p>
             </div>
             <div class="footer-col">
