@@ -17,6 +17,43 @@ sign-in: admin API tokens now expire (30 days by default, `ADMIN_API_TOKEN_DAYS`
 and are revoked when a role changes, the password is reset, or the account is
 deactivated or deleted.
 
+## Where the console lives (`ADMIN_PATH`)
+
+Every console route is registered under one prefix, and that prefix now comes
+from configuration instead of being hard-coded:
+
+```dotenv
+# .env — default is /admin
+ADMIN_PATH=manage/console
+```
+
+* `config/admin.php` → `'path'` (normalised by `App\Features\Admin\Support\AdminPath`).
+* `routes/web.php` registers the group with `Route::prefix(config('admin.path'))->name('admin.')`,
+  so **the route names do not change**. `route('admin.users.index')`,
+  `route('admin.login')`, `redirect()->route('admin.login')` in
+  `EnsureAdminWebAccount`, the sidebar, the dialogs and every AJAX endpoint keep
+  working and simply emit the new path.
+* Page scripts read the prefix from `window.TL_ADMIN_PATH` (printed by
+  `admin/layout.blade.php`), so nothing in `public/js/admin` hard-codes `/admin`.
+  Proof/attachment links are built with `route()`, so they follow too.
+* Empty, whitespace-only, `..`-bearing or URL-unsafe values fall back to `admin`
+  instead of registering a broken route; nested paths (`manage/console`) are
+  supported. Refused values are covered by `tests/Unit/AdminPathTest.php`.
+
+Two things to keep in mind when you change it:
+
+1. **Route caching bakes the prefix in** — run `php artisan config:cache` and
+   `php artisan route:cache` again after editing `.env` (and `config:clear` /
+   `route:clear` when reverting).
+2. **This is not access control.** The console is still protected by the `admin`
+   guard, `EnsureAdminWebAccount` and the `admin.role:<area>` middleware; moving
+   the path only removes the guessable URL. Never point `ADMIN_PATH` at a path
+   the public site already serves (`api`, `storage`, `login`, …).
+
+The admin **API** stays on `/api/v1/admin/*` (`routes/api.php`): it is a
+namespace for the mobile console, not a page path, and the Flutter admin app
+addresses it directly.
+
 ## The five roles
 
 `App\Enums\AdminRole` is the canonical list; `admins.role` is still a plain

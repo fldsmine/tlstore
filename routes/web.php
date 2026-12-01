@@ -108,7 +108,9 @@ $consoleResources = [
     'review-templates', 'review-questions', 'app-versions', 'rank-levels',
 ];
 
-Route::prefix('admin')->name('admin.')->group(function () use ($consoleResources): void {
+// The path comes from ADMIN_PATH (config('admin.path')) so a deployment can move
+// the console; the route names stay `admin.*`.
+Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($consoleResources): void {
     Route::get('/login', [AdminConsoleController::class, 'loginForm'])->name('login');
     Route::post('/login', [AdminConsoleController::class, 'login'])->middleware('throttle:admin-auth')->name('login.submit');
 

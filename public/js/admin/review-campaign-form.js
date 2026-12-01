@@ -339,7 +339,9 @@
             headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }
         })
             .done(function (response) {
-                window.location.href = response.redirect || '/admin/review-campaigns';
+                // The controller always answers with the URL; the fallback goes
+                // through the console base so ADMIN_PATH is never hard-coded.
+                window.location.href = response.redirect || ((window.TL_ADMIN_PATH || '') + '/review-campaigns');
             })
             .fail(function (xhr) {
                 var messages = [];
