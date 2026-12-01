@@ -139,3 +139,20 @@ Edit the resource definition in `ModuleConsoles`:
 The editor, validation and JSON payload all follow automatically. Columns that
 need the generic editor (uploads, JSON blobs the console does not model) should
 stay out of the field list and be documented as advanced fields.
+
+## Ads: sponsor-written instructions
+
+Ads listings carry a `use_info` column (added by
+`2026_11_27_150001_add_use_info_to_ads_table.php`) and a matching
+**Use instructions as the task guide** switch in the ads editor.
+
+- **Off (default).** The app's ad share screen composes its own four steps:
+  what the sponsor wants, open the link, act on the platform, send a screenshot.
+- **On.** The app prints `ads.description` verbatim as the whole
+  "How to do this" block, so a sponsor can write a guide with their own wording,
+  steps and ordering. The generated steps are not shown at all.
+
+The flag is part of the ad payload the app already receives
+(`task.ad.use_info` on `POST /api/v1/ads/{ad}/claim`), so no extra request is
+needed. If `use_info` is on but the description is empty, the app falls back to
+the generated steps rather than showing an empty card.

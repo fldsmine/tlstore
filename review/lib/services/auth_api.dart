@@ -128,6 +128,7 @@ class AuthApi {
   // "Exit impersonation" can put the original account back.
   static const _previousSessionKey = 'trustlens.auth.session.previous';
   static const _reviewProgressPrefix = 'trustlens.review.progress.v1';
+  static const _adTaskOpenedPrefix = 'trustlens.ads.opened.v1';
   static const _spotlightsCacheKey = 'trustlens.spotlights.response.v1';
   static const _spotlightsCachedAtKey = 'trustlens.spotlights.cached_at.v1';
   static const _spotlightsCacheDuration = Duration(minutes: 60);
@@ -326,7 +327,54 @@ class AuthApi {
   }
 
   String _reviewProgressKey(Object userId, Object taskId) =>
-      '$_reviewProgressPrefix.${userId.toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.${taskId.toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}';
+      '$_reviewProgressPrefix.${_safeKeyPart(userId)}.${_safeKeyPart(taskId)}';
+
+  /// Whether the user already tapped "Proceed to task" on this ad share task.
+  ///
+  /// The flag lives on the device, so closing the app between opening the ad
+  /// and sending the screenshot does not force them through the button again.
+  Future<bool> adShareTaskOpened({
+    required Object userId,
+    required Object taskId,
+  }) async {
+    try {
+      final raw = await _storage.read(key: _adTaskOpenedKey(userId, taskId));
+      return raw != null && raw.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> markAdShareTaskOpened({
+    required Object userId,
+    required Object taskId,
+  }) async {
+    try {
+      await _storage.write(
+        key: _adTaskOpenedKey(userId, taskId),
+        value: DateTime.now().toUtc().toIso8601String(),
+      );
+    } catch (_) {
+      // Losing the flag only means the button is tapped once more.
+    }
+  }
+
+  Future<void> clearAdShareTaskOpened({
+    required Object userId,
+    required Object taskId,
+  }) async {
+    try {
+      await _storage.delete(key: _adTaskOpenedKey(userId, taskId));
+    } catch (_) {
+      // A stale flag is harmless once the task has been submitted.
+    }
+  }
+
+  String _adTaskOpenedKey(Object userId, Object taskId) =>
+      '$_adTaskOpenedPrefix.${_safeKeyPart(userId)}.${_safeKeyPart(taskId)}';
+
+  String _safeKeyPart(Object value) =>
+      value.toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
 
   /// Exchange a one-time admin hand-off code for a user session.
   ///

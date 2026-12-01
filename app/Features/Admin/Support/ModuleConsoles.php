@@ -248,6 +248,9 @@ final class ModuleConsoles
                 self::field('campaign_key', 'Campaign key', 'Campaign', 'text', ['required', 'string', 'max:64'], ['help' => 'Stable identifier used by the mobile app.']),
                 self::field('type', 'Platform / type', 'Campaign', 'text', ['required', 'string', 'max:48'], ['help' => 'For example whatsapp, x, instagram or others.']),
                 self::field('description', 'Instructions', 'Campaign', 'textarea', ['nullable', 'string', 'max:4000']),
+                self::field('use_info', 'Use instructions as the task guide', 'Campaign', 'toggle', ['boolean'], [
+                    'help' => 'The app shows the instructions above word for word instead of its own four steps.',
+                ]),
                 self::field('share_message', 'Share message', 'Campaign', 'textarea', ['nullable', 'string', 'max:2000']),
                 self::field('destination_url', 'Target URL', 'Campaign', 'url', ['nullable', 'url', 'max:255']),
 
