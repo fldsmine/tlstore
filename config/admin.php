@@ -40,6 +40,23 @@ $module = static fn (string $label, string $model, array $columns, array $fields
 return [
 
     /*
+    | The URL prefix the whole console lives under.
+    |
+    | Default "admin" serves /admin/login, /admin/users, …; set ADMIN_PATH in
+    | .env to move every page ("manage", "manage/console") without renaming a
+    | single route — the route names stay `admin.*`, so every route() call,
+    | redirect and sidebar link follows automatically. An empty, malformed or
+    | ".."-bearing value falls back to "admin".
+    |
+    | Route caching bakes the prefix in: run `php artisan route:cache` again
+    | after changing it, and never point it at a path the public site already
+    | uses (api, storage, login, …). Hiding the path is not access control —
+    | the admin guard and the admin.role:<area> middleware still decide who
+    | gets in.
+    */
+    'path' => \App\Features\Admin\Support\AdminPath::normalise(env('ADMIN_PATH', 'admin')),
+
+    /*
     | How long an administrator's API token stays valid. Tokens are also revoked
     | when the account's role changes, its password is reset, or it is
     | deactivated or deleted.

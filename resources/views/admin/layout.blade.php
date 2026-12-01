@@ -171,6 +171,10 @@
         </section>
     </main>
 </div>
+<script>
+    // Where this console lives (ADMIN_PATH). Page scripts must never hard-code /admin.
+    window.TL_ADMIN_PATH = @json(\App\Features\Admin\Support\AdminPath::base());
+</script>
 <script src="{{ asset('js/admin/dialogs.js') }}"></script>
 <script src="{{ asset('js/admin/proof-preview.js') }}"></script>
 @stack('scripts')
