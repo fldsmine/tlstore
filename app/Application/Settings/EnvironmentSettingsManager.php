@@ -31,7 +31,7 @@ final class EnvironmentSettingsManager
             return 'No .env file was found at '.$this->file->path().'. This deployment receives its configuration from the runtime environment, so credentials have to be set there.';
         }
 
-        if ( $this->file->isWritable()) {
+        if (! $this->file->isWritable()) {
             return 'The .env file at '.$this->file->path().' is not writable by the web server (check ownership and permissions).';
         }
 
