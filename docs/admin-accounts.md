@@ -82,7 +82,7 @@ password back to the browser.
 
 ## Passwords and tokens
 
-Passwords must be at least **14 characters**. On create the field is required;
+Passwords must be at least **8 characters**. On create the field is required;
 on edit it is optional and blank means "leave it alone". Changing a password
 deletes the account's Sanctum tokens, so the old password cannot be used by a
 token issued earlier. Deactivating an account (through the switch or the edit

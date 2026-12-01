@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -274,53 +273,109 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   }
 
   Future<void> _resetPassword(Map<String, dynamic> user) async {
-    final reason = await _reasonDialog(
-      'Reset password',
-      'A temporary password will be generated and shown once. Share it with the user through a secure channel.',
-    );
-    if (reason == null || _token == null) return;
+    final password = await _newPasswordDialog();
+    if (password == null || _token == null) return;
     try {
-      final response = await widget.api.post(
+      await widget.api.post(
         'admin/users/${user['id']}/reset-password',
         _token!,
-        {'reason': reason},
+        {
+          'password': password,
+          'password_confirmation': password,
+          'reason': 'Password set by an administrator in the admin app.',
+        },
       );
-      final data = response['data'] is Map
-          ? Map<String, dynamic>.from(response['data'] as Map)
-          : <String, dynamic>{};
-      final password = data['temporary_password']?.toString() ?? '';
-      if (mounted)
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            scrollable: true,
-            title: const Text('Temporary password'),
-            content: SelectableText(
-              password.isEmpty
-                  ? 'Password reset. The API did not return the temporary credential.'
-                  : password,
-            ),
-            actions: [
-              if (password.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: password));
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    _message('Temporary password copied.');
-                  },
-                  icon: const Icon(Icons.copy),
-                  label: const Text('Copy'),
-                ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Done'),
-              ),
-            ],
-          ),
-        );
+      await _load();
+      _message('Password updated. Every session was signed out.');
     } on AuthException catch (error) {
       _message(error.message);
     }
+  }
+
+  /// The administrator types the new password — nothing is generated for them.
+  Future<String?> _newPasswordDialog() async {
+    final password = TextEditingController();
+    final confirmation = TextEditingController();
+    String? problem;
+
+    final value = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          scrollable: true,
+          title: const Text('Set a new password'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'You choose the new password and share it with the user through a secure channel. Every API session is signed out when it is saved.',
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.newPassword],
+                  decoration: const InputDecoration(
+                    labelText: 'New password',
+                    hintText: 'At least 8 characters',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmation,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.newPassword],
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm new password',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (problem != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    problem!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final first = password.text;
+                if (first.length < 8) {
+                  setDialogState(() => problem = 'Use at least 8 characters.');
+                  return;
+                }
+                if (first != confirmation.text) {
+                  setDialogState(() => problem = 'Both passwords must be the same.');
+                  return;
+                }
+                Navigator.pop(dialogContext, first);
+              },
+              child: const Text('Reset password'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    password.dispose();
+    confirmation.dispose();
+    return value;
   }
 
   Future<void> _adjustWallet(Map<String, dynamic> user) async {

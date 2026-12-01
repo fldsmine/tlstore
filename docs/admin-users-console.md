@@ -42,7 +42,7 @@ directory.
 | `GET /admin/users/data` (`admin.users.data`) | `{rows, stats, counts, meta, filters, states, sorts}` for the current query |
 | `GET /admin/users/{user}/panel/{tab}` (`admin.users.panel`) | `{tab, title, html, header}` — the tab body and the refreshed account header |
 | `PATCH /admin/users/{user}/profile` | `{message, level, tab, header, panel}` |
-| `POST /admin/users/{user}/actions/{action}` | same shape, plus `temporary_password` for `reset-password` |
+| `POST /admin/users/{user}/actions/{action}` | same shape |
 
 `rows[]` carry everything the table prints — name, username, email, phone,
 initials/avatar, country, per-currency wallet totals already formatted in the
@@ -73,9 +73,10 @@ and keeps the filters in the address bar with `history.replaceState`.
 `public/js/admin/user-workspace.js` drives the workspace: tab clicks, in-panel
 links and the ledger's wallet filter fetch the panel fragment; account forms
 submit over `$.ajax` with `FormData`, honour `data-confirm`, show field errors
-from a 422 next to the input, and swap the header + panel from the response. The
-one-time temporary password is rendered inside the toast (it stays until
-dismissed) instead of being lost to a reload.
+from a 422 next to the input, and swap the header + panel from the response.
+Confirmation dialogs — including the two password fields of a reset — come from
+`public/js/admin/dialogs.js`, which every admin page loads (see
+[admin-dialogs.md](admin-dialogs.md)).
 
 Progressive enhancement is deliberate: with JavaScript off, tabs, pagination,
 profile edits and every action still work through normal navigations.
@@ -125,7 +126,7 @@ and every one writes an `audit_logs` row through
 | `status` | super_admin, admin | Sets `active`/`restricted`/`suspended`/`pending`. Choosing `active` also lifts an existing ban. |
 | `verify-email` | super_admin, admin | Stamps `email_verified_at` when it is empty. |
 | `revoke-sessions` | super_admin, admin | Deletes the account's Sanctum tokens. |
-| `reset-password` | super_admin, admin | Generates a one-time temporary password (flashed once), revokes tokens. |
+| `reset-password` | super_admin, admin | Sets the password the admin typed in the dialog (`password` + `password_confirmation`, 8 characters minimum), revokes tokens. Nothing is generated and the password is never echoed back. |
 | `delete` | super_admin, admin | Soft delete + token revocation. |
 | `restore` | super_admin, admin | Restores the row and returns it to `active`, not banned. |
 | `notify` | super_admin, admin, moderator | Creates an `admin_message` notification in the app feed; a push is attempted only when `services.fcm.enabled` is true. |
@@ -211,8 +212,9 @@ role gates, in-app notification creation and device revocation.
 both new endpoints, facet counts that ignore the state filter, sorting, paging
 and wildcard escaping, every tab as a fragment, ledger paging inside a panel,
 profile save / ban / wallet adjustment returning the refreshed header and panel,
-422 field errors, the temporary password in the JSON answer, delete → overview
-with a restore action, and the plain-post redirect fallback.
+422 field errors, a reset that sets exactly the password the admin typed (and
+refuses a short or unconfirmed one), delete → overview with a restore action,
+and the plain-post redirect fallback.
 
 `tests/Feature/AdminImpersonationTest.php` covers the impersonation hand-off:
 role gates on both entry points, the single-use code, token expiry, replay and

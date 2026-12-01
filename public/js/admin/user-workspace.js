@@ -200,11 +200,9 @@
         event.preventDefault();
         var form = this;
         var $form = $(form);
-        var confirmText = $form.data('confirm');
-        if (confirmText && !window.confirm(confirmText)) {
-            return;
-        }
-
+        // data-confirm / data-confirm-password forms are answered by
+        // public/js/admin/dialogs.js before this handler is reached; the values
+        // it collects (a new password, for instance) arrive as hidden inputs.
         $form.find('.uw-form-error').remove();
 
         var $submit = $form.find('button[type="submit"]');
@@ -224,10 +222,7 @@
         })
             .done(function (payload) {
                 $submit.prop('disabled', false).text(label);
-                var extra = payload.temporary_password
-                    ? 'Copy it now: <code>' + esc(payload.temporary_password) + '</code>'
-                    : '';
-                toast(payload.message || 'Saved.', false, extra);
+                toast(payload.message || 'Saved.', false, '');
                 apply(payload, true);
             })
             .fail(function (xhr) {

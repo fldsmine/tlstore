@@ -596,18 +596,28 @@ final class UserAdminController
 
         if ($action === 'reset-password') {
             $this->authorizeRole('users.manage');
-            abort_if($account->trashed(), 422);
-            $temporaryPassword = Str::password(20);
-            $account->forceFill(['password' => Hash::make($temporaryPassword)])->save();
+            abort_if($account->trashed(), 422, 'A deleted account cannot be given a new password.');
+
+            // The administrator chooses the password in the workspace dialog —
+            // nothing is generated for them — so it is validated like any other
+            // new password (8 characters minimum) and never echoed back.
+            $data = $request->validate([
+                'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+            ], [
+                'password.confirmed' => 'The two passwords do not match.',
+            ], [
+                'password' => 'new password',
+            ]);
+
+            $account->forceFill(['password' => Hash::make($data['password'])])->save();
             $account->tokens()->delete();
             $this->audit->log('user.password_reset_by_admin', $account, null, ['tokens_revoked' => true]);
 
             return $this->respond(
                 $request,
                 $account,
-                'Temporary password created. Copy it now; it is shown once.',
+                'Password updated. All API sessions were revoked; share the new password with the account holder.',
                 'overview',
-                ['temporary_password' => $temporaryPassword],
             );
         }
 

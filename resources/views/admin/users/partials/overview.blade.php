@@ -152,7 +152,7 @@
                         @if($account->is_banned)
                             <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'unban']) }}">@csrf<button class="button" type="submit">Unban user</button></form>
                         @else
-                            <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'ban']) }}" data-confirm='Ban this user and revoke their sessions?'>
+                            <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'ban']) }}" data-confirm='Ban this user and revoke their sessions? They will be signed out immediately.' data-confirm-title='Ban account' data-confirm-label='Ban user' data-confirm-tone='danger'>
                                 @csrf
                                 <input class="input" name="reason" required minlength="4" placeholder="Ban reason (audited)">
                                 <button class="button danger" style="margin-top:8px" type="submit">Ban user</button>
@@ -160,12 +160,12 @@
                         @endif
                     @endif
                     @if($isStaffEditor)
-                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'reset-password']) }}" data-confirm='Reset this password and revoke all API sessions?'>@csrf<button class="button secondary" type="submit">Reset password</button></form>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'reset-password']) }}" data-confirm='Set a new password for this account? Every API session will be signed out, and you will be responsible for sharing the new password.' data-confirm-title='Reset password' data-confirm-label='Reset password' data-confirm-password>@csrf<button class="button secondary" type="submit">Reset password</button></form>
                         @unless($account->email_verified_at)
                             <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'verify-email']) }}">@csrf<button class="button secondary" type="submit">Mark email verified</button></form>
                         @endunless
-                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" data-confirm='Sign this user out on every device?'>@csrf<button class="button secondary" type="submit">Revoke sessions</button></form>
-                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'delete']) }}" data-confirm='Soft-delete this account? It can be restored later.'>@csrf<button class="button danger" type="submit">Soft delete</button></form>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'revoke-sessions']) }}" data-confirm='Sign this user out on every device? Their API tokens are deleted immediately and the app will ask them to sign in again.' data-confirm-title='Revoke sessions' data-confirm-label='Revoke sessions' data-confirm-tone='danger'>@csrf<button class="button secondary" type="submit">Revoke sessions</button></form>
+                        <form data-uw-action method="POST" action="{{ route('admin.users.action', [$account->id, 'delete']) }}" data-confirm='Soft-delete this account? Their sessions are revoked now and the account can be restored later.' data-confirm-title='Soft delete account' data-confirm-label='Soft delete' data-confirm-tone='danger'>@csrf<button class="button danger" type="submit">Soft delete</button></form>
                     @endif
                 @endif
             </div>

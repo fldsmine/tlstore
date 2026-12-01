@@ -30,9 +30,9 @@ class CreateAdminAccount extends Command
             return self::FAILURE;
         }
 
-        $password = $this->secret('Password (minimum 14 characters)');
+        $password = $this->secret('Password (minimum 8 characters)');
         if (strlen((string) $password) < 14) {
-            $this->components->error('The password must contain at least 14 characters.');
+            $this->components->error('The password must contain at least 8 characters.');
 
             return self::FAILURE;
         }

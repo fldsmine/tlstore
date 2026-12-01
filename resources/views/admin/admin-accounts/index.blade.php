@@ -203,10 +203,10 @@
                     </label>
                     <label class="field full">Password
                         <div class="opt-pass-row">
-                            <input class="input" id="optPassword" type="password" maxlength="255" placeholder="At least 14 characters" autocomplete="new-password">
+                            <input class="input" id="optPassword" type="password" maxlength="255" placeholder="At least 8 characters" autocomplete="new-password">
                             <button type="button" class="button secondary small" id="optPasswordToggle" style="width:auto">Show</button>
                         </div>
-                        <span class="opt-hint" id="optPasswordHint">Required. Minimum 14 characters — the account is created with it.</span>
+                        <span class="opt-hint" id="optPasswordHint">Required. Minimum 8 characters — the account is created with it.</span>
                     </label>
                 </div>
             </section>

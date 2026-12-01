@@ -199,8 +199,8 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           ),
                         ),
                       ),
-                      validator: (value) => value == null || value.length < 10
-                          ? 'Use at least 10 characters.'
+                      validator: (value) => value == null || value.length < 8
+                          ? 'Use at least 8 characters.'
                           : null,
                     ),
                     const SizedBox(height: 14),

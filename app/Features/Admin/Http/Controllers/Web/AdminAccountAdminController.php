@@ -113,7 +113,7 @@ final class AdminAccountAdminController
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:180'],
             'email' => ['required', 'email:rfc', 'max:191', 'unique:admins,email'],
-            'password' => ['required', 'string', 'min:14', 'max:255'],
+            'password' => ['required', 'string', 'min:8', 'max:255'],
             'role' => ['required', 'string', 'in:'.implode(',', AdminRole::values())],
             'status' => ['required', 'string', 'in:'.implode(',', self::STATUSES)],
         ]);
@@ -150,7 +150,7 @@ final class AdminAccountAdminController
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:180'],
             'email' => ['required', 'email:rfc', 'max:191', 'unique:admins,email,'.$record->id],
-            'password' => ['nullable', 'string', 'min:14', 'max:255'],
+            'password' => ['nullable', 'string', 'min:8', 'max:255'],
             'role' => ['required', 'string', 'in:'.implode(',', AdminRole::values())],
             'status' => ['required', 'string', 'in:'.implode(',', self::STATUSES)],
         ]);

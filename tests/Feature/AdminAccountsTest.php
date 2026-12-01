@@ -258,7 +258,7 @@ class AdminAccountsTest extends TestCase
             ->postJson('/admin/admins', [
                 'full_name' => '',
                 'email' => $existing->email,
-                'password' => 'too-short',
+                'password' => 'short',
                 'role' => 'wizard',
                 'status' => 'sleeping',
             ])
@@ -266,6 +266,24 @@ class AdminAccountsTest extends TestCase
             ->assertJsonValidationErrors(['full_name', 'email', 'password', 'role', 'status']);
 
         $this->assertSame(2, Admin::query()->count());
+    }
+
+    public function test_an_eight_character_password_is_enough_for_a_new_admin(): void
+    {
+        $super = $this->admin('super_admin');
+
+        $this->actingAs($super, 'admin')
+            ->postJson('/admin/admins', [
+                'full_name' => 'Eight Char',
+                'email' => 'eight.char@tlstore.test',
+                'password' => 'eight888',
+                'role' => 'content_admin',
+                'status' => 'active',
+            ])
+            ->assertCreated();
+
+        $created = Admin::query()->where('email', 'eight.char@tlstore.test')->firstOrFail();
+        $this->assertTrue(Hash::check('eight888', $created->password));
     }
 
     public function test_account_creation_is_rate_limited(): void
@@ -363,7 +381,7 @@ class AdminAccountsTest extends TestCase
                 'email' => $target->email,
                 'role' => $target->role,
                 'status' => $target->status,
-                'password' => 'thirteenchars',
+                'password' => 'short12',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('password');

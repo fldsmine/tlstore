@@ -120,6 +120,7 @@ Every write is audited through `AdminAuditLogger` as
 | `app/Features/Admin/Http/Controllers/Web/ModuleConsoleController.php` | index + JSON endpoints, audited writes, unique-key handling |
 | `resources/views/admin/consoles/index.blade.php` | the shared shell, cards markup, editor drawer, styles |
 | `public/js/admin/console.js` | jQuery layer: load/render, filters, toggles, editor, delete, toasts |
+| `public/js/admin/dialogs.js` | shared confirmation dialog (`data-confirm`, `data-confirm-password`, `TLDialog.*`) — see [admin-dialogs.md](admin-dialogs.md) |
 | `public/vendor/jquery/jquery-3.7.1.min.js` | vendored jQuery (no CDN dependency) |
 | `tests/Feature/AdminModuleConsoleTest.php` | roles, redirects, filters, derived statuses, CRUD, frozen questions, audit, delete rules |
 | `routes/web.php` | `/admin/console/*` routes + legacy `/admin/modules/*` redirects |

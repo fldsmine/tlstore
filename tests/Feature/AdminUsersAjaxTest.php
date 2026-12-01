@@ -7,6 +7,7 @@ use App\Models\Country;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -306,19 +307,52 @@ class AdminUsersAjaxTest extends TestCase
         $this->assertFalse($user->refresh()->is_banned);
     }
 
-    public function test_reset_password_returns_the_temporary_password_in_the_json_answer(): void
+    public function test_reset_password_sets_the_password_the_admin_typed_and_revokes_sessions(): void
     {
         $user = User::factory()->create();
+        $user->createToken('app');
 
         $response = $this->actingAs($this->admin('admin'), 'admin')
-            ->postJson(route('admin.users.action', [$user->id, 'reset-password']))
+            ->postJson(route('admin.users.action', [$user->id, 'reset-password']), [
+                'password' => 'ChosenByTheAdmin1',
+                'password_confirmation' => 'ChosenByTheAdmin1',
+            ])
             ->assertOk();
 
-        $password = $response->json('temporary_password');
-        $this->assertIsString($password);
-        $this->assertGreaterThanOrEqual(20, strlen($password));
-        $this->assertStringContainsString('Temporary password created', $response->json('message'));
+        $this->assertTrue(Hash::check('ChosenByTheAdmin1', (string) $user->refresh()->password));
+        $this->assertSame(0, $user->tokens()->count(), 'Every API session is revoked with the reset.');
+        $this->assertNull($response->json('temporary_password'), 'Nothing is generated for the admin any more.');
+        $this->assertStringContainsString('Password updated', (string) $response->json('message'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.password_reset_by_admin']);
+    }
+
+    public function test_reset_password_requires_a_confirmed_password_of_at_least_eight_characters(): void
+    {
+        $user = User::factory()->create();
+        $original = (string) $user->password;
+
+        $this->actingAs($this->admin('admin'), 'admin')
+            ->postJson(route('admin.users.action', [$user->id, 'reset-password']), [
+                'password' => 'short77',
+                'password_confirmation' => 'short77',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('password');
+
+        $this->actingAs($this->admin('admin'), 'admin')
+            ->postJson(route('admin.users.action', [$user->id, 'reset-password']), [
+                'password' => 'LongEnough1',
+                'password_confirmation' => 'Different11',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('password');
+
+        $this->actingAs($this->admin('admin'), 'admin')
+            ->postJson(route('admin.users.action', [$user->id, 'reset-password']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('password');
+
+        $this->assertSame($original, (string) $user->refresh()->password, 'A rejected reset leaves the password alone.');
     }
 
     public function test_deleting_over_ajax_returns_the_overview_with_a_restore_action(): void
