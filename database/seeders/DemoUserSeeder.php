@@ -24,12 +24,15 @@ class DemoUserSeeder extends Seeder
         $currencies = ['NGN', 'GHS', 'KES', 'ZAR', 'GBP', 'USD', 'CAD', 'ZMW', 'INR', 'AED', 'AUD', 'NZD', 'UGX', 'TZS', 'RWF'];
         $rows = [];
         $imgList = ['avatar/user10.jpg', 'avatar/user08.jpg', 'avatar/user07.avif', 'avatar/user06.png', 'avatar/user05.png', 'avatar/user04.jpg', 'avatar/user03.webp', 'avatar/user02.jpg', 'avatar/user01.avif'];
+		$fullName = ['David Okafor', 'Michael Adebayo', 'Musa Abdullahi', 'Olumide Samuel', 'Aisha Fatima', 'Chinedu Nwosu', 'Tunde Bakare', 'Zainab Sani', 'Daniel Adekunle', 'Ibrahim Mohammed', 'Amarachi Umeh', 'Obinna Kingsley', 'Esther Alabi', 'John Danjuma', 'Vivian Chukwu'];
 
-        for ($number = 1; $number <= 15; $number++) {
-            $username = sprintf('tl_demo%02d', $number);
+		foreach ($fullName as $index => $name) {
+			$number = $index + 1;
+			$nameParts = explode(' ', $name);
+
             $rows[] = [
-                'full_name' => sprintf('TrustLens User %02d', $number),
-                'username' => $username,
+				'full_name' => $name,
+				'username' => strtolower($nameParts[0]),
                 'email' => sprintf('demo.user%02d@tlstore.test', $number),
                 'phone' => sprintf('+234800000%04d', $number),
                 'email_verified_at' => $now,

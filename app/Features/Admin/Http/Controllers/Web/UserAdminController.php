@@ -815,8 +815,7 @@ final class UserAdminController
             'email' => $user->email,
             'phone' => $user->phone,
             'initials' => $initials !== '' ? $initials : 'U',
-            // Already a public URL: the column may hold a disk-relative path.
-            'avatar' => $user->avatar_url,
+            'avatar' => $user->avatar,
             'country' => $user->country?->name ?? ($user->country_code ?: '—'),
             'country_code' => $user->country_code,
             'currency' => $user->preferred_currency,

@@ -372,7 +372,7 @@ class _ProductCard extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(
                     '${product['currency'] ?? 'USD'} '
-                    '${product['price'] ?? ''} Per Share',
+                    '${product['price'] ?? ''} reward',
                     style: const TextStyle(
                       color: brandGreen,
                       fontSize: 12,
@@ -431,7 +431,7 @@ class _FeaturedListing extends StatelessWidget {
         : item['creative_path']?.toString();
     final sourceCurrency = item['currency']?.toString() ?? 'USD';
 
-    final reward = '$sourceCurrency ${item['price'] ?? ''} ${isApp ? 'Review' : 'Share'} Reward';
+    final reward = '$sourceCurrency ${item['price'] ?? ''} reward';
 
     return Padding(
       padding: const EdgeInsets.only(right: 12),

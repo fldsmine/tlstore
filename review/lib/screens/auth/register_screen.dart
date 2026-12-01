@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../config/api_config.dart';
 import '../../services/auth_api.dart';
 import '../../services/social_auth_client.dart';
 import '../../widgets/auth_components.dart';
@@ -534,6 +535,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 18),
             const AuthDivider(),
             const SizedBox(height: 14),
+            ApiConfig.useSocialLogin() ? 
             AuthProviderButtons(
               loadingProvider: _submitting
                   ? (_loadingProvider ?? 'email')
@@ -548,7 +550,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   _submitSocial('google', {'id_token': idToken}),
                 ),
               ),
-            ),
+            ):const SizedBox.shrink(),
             const SizedBox(height: 16),
             Wrap(
               children: [
