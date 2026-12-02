@@ -43,19 +43,7 @@ dev_dependencies:
 dependency_overrides:
   flutter_plugin_android_lifecycle: 2.0.26
 
-flutter_native_splash:
-  android: true
-  ios: true
-  web: false
-  color: "#145A3D"
-  image: assets/native-splash.png
-  android_12:
-    color: "#145A3D"
-    image: assets/native-splash.png
-    icon_background_color: "#145A3D"
-
 flutter:
-
   uses-material-design: true
   assets:
     - assets/platform/
@@ -64,7 +52,6 @@ flutter:
     - assets/cards/
     - assets/vas/
     - assets/logo.jpg
-    - assets/native-splash.png
     - assets/splash-bg.png
     - assets/intro-bg.png
     - assets/intro1.svg
