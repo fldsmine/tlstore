@@ -128,23 +128,10 @@ class AppListingGenerator
             throw new RuntimeException('store link host ['.$host.'] does not belong to '.$store);
         }
 
-        $icon = trim((string) ($item['icon_url'] ?? ''));
-
-        if (! preg_match('#^https?://#i', $icon)) {
-            throw new RuntimeException('icon_url must be an absolute http(s) URL');
-        }
-
         $shots = array_values(array_filter(
             (array) ($item['screenshot_urls'] ?? []),
             fn ($url): bool => is_string($url) && preg_match('#^https?://#i', $url) === 1
         ));
-
-        $min = (int) config('ai-listings.image.min_screenshots', 2);
-        $max = (int) config('ai-listings.image.max_screenshots', 4);
-
-        if (count($shots) < $min || count($shots) > $max) {
-            throw new RuntimeException('needs '.$min.' to '.$max.' screenshots, got '.count($shots));
-        }
 
         foreach (['developer', 'category', 'description'] as $field) {
             if (trim((string) ($item[$field] ?? '')) === '') {
@@ -204,7 +191,7 @@ class AppListingGenerator
         $reward = round((float) $item['review_reward'], 2);
         $maximum = (int) $item['maximum_review'];
 
-        $iconUrl = trim((string) $item['icon_url']);
+        $iconUrl = trim((string) ($item['icon_url'] ?? ''));
         $shotUrls = array_values(array_filter(
             (array) $item['screenshot_urls'],
             fn ($url): bool => is_string($url) && preg_match('#^https?://#i', $url) === 1
@@ -215,6 +202,9 @@ class AppListingGenerator
         $screenshots = $shotUrls;
 
         if (! $downloadImages) {
+            if ($iconUrl === '' || $shotUrls === []) {
+                throw new RuntimeException('Remote artwork URLs are required when image downloads are disabled.');
+            }
             if (mb_strlen($iconUrl) > 255 || collect($shotUrls)->contains(fn (string $url): bool => mb_strlen($url) > 255)) {
                 throw new RuntimeException('Remote artwork URLs must fit the app and screenshot storage-path columns (255 characters).');
             }
@@ -222,7 +212,13 @@ class AppListingGenerator
 
         if ($downloadImages) {
             try {
-                $artwork = $this->artwork->store($slug, $iconUrl, $shotUrls);
+                $artwork = $this->artwork->store(
+                    $slug,
+                    (string) $item['store'],
+                    trim((string) $item['store_link']),
+                    $iconUrl,
+                    $shotUrls,
+                );
                 $disk = $this->artwork->diskName();
                 $icon = $artwork['icon'];
                 $screenshots = $artwork['screenshots'];
@@ -397,8 +393,8 @@ Return exactly {{COUNT}} app listings as strict JSON, in this exact shape:
       "total_reviews": 380,
       "review_reward": "what we pay one reviewer, in the country currency",
       "maximum_review": 400,
-      "icon_url": "direct https URL to the app icon image",
-      "screenshot_urls": ["direct https URL", "direct https URL", "direct https URL"]
+      "icon_url": "optional direct https URL to the app icon image if you know its exact URL, otherwise empty string",
+      "screenshot_urls": ["optional direct image URLs if known; otherwise an empty array"]
     }
   ]
 }
@@ -408,8 +404,8 @@ Rules, all of them mandatory:
 2. Use at least two different stores across the three listings, and at least two different countries.
 3. currency MUST match country: NG=NGN, US=USD, UK=GBP, GH=GHS, CA=CAD.
 4. store_link domain MUST match the store: play.google.com, apps.apple.com or galaxystore.samsung.com.
-5. Give 2 to 4 screenshot URLs and one icon URL, all absolute https image URLs that resolve to that app
-   (store CDN images are ideal). Never invent image URLs.
+5. Artwork will be fetched from the official store page. Only include icon or screenshot URLs if you
+   know they are exact and real; never guess or invent URLs. Use an empty icon_url and empty screenshot_urls otherwise.
 6. rating is one decimal between 1 and 5; total_reviews between 10 and 100000; maximum_review between 10 and 2000.
 7. review_reward must be sensible for the currency (roughly 0.25-2 USD equivalent).
 8. The apps must not repeat anything in this list: {{EXISTING}}

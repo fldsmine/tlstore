@@ -43,6 +43,13 @@ $paymentGateways = [
 return [
 	'default_currency' => env('DEFAULT_CURRENCY', 'NGN'),
     'support_email' => env('SUPPORT_EMAIL', 'support@example.com'),
+    // Store listings used by /download/{platform} when the published release row
+    // has no URL of its own yet (nothing published, or copy not filled in).
+    // Empty means the route answers 404 instead of guessing a listing.
+    'app_stores' => [
+        'android' => env('PLAY_STORE_URL'),
+        'ios' => env('APP_STORE_URL'),
+    ],
     'payment_return_url' => env('PAYMENT_RETURN_URL', rtrim(env('APP_URL', 'http://localhost'), '/').'/payments/return'),
     'payment_webhook_base_url' => env('PAYMENT_WEBHOOK_BASE_URL', env('APP_URL', 'http://localhost')),
     'payment_gateways' => $paymentGateways,

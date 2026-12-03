@@ -3,6 +3,7 @@
 namespace App\Features\Admin\Http\Controllers\Web;
 
 use App\Application\Identity\AdminImpersonation;
+use App\Application\Money\CurrencyConverter;
 use App\Application\Money\CurrencyMinorUnits;
 use App\Enums\SubscriptionStatus;
 use App\Exceptions\ImpersonationUnavailable;
@@ -12,6 +13,7 @@ use App\Features\Notifications\Services\FirebaseCloudMessaging;
 use App\Features\Admin\Support\AdminPermissions;
 use App\Models\AuditLog;
 use App\Models\Country;
+use App\Models\ExchangeRateSnapshot;
 use App\Models\LedgerEntry;
 use App\Models\Notification;
 use App\Models\User;
@@ -268,7 +270,60 @@ final class UserAdminController
                 'entries' => $entries,
                 'typeFilter' => $type,
                 'walletTypes' => $account->wallets->pluck('wallet_type')->filter()->unique()->values(),
+                'calculator' => $this->walletCalculator($account),
             ],
+        ];
+    }
+
+    /**
+     * Counterpart-currency context for the manual adjustment calculator.
+     *
+     * Operators type amounts in the wallet's own currency. A Naira wallet shows
+     * the dollar equivalent and every other currency shows the Naira
+     * equivalent, converted with the newest snapshot the rest of the store uses
+     * (CurrencyConverter handles direct, inverted and USD-triangulated pairs).
+     *
+     * @return array{currency: string, target: string, rate: float|null, pair: string|null, precision: int, step: string, example: string, fresh: string|null, stale: bool}
+     */
+    private function walletCalculator(User $account): array
+    {
+        $currency = $this->walletCurrency($account);
+        $target = $currency === 'NGN' ? 'USD' : 'NGN';
+        $precision = CurrencyMinorUnits::precision($currency);
+
+        try {
+            $rate = (float) app(CurrencyConverter::class)
+                ->convertMinor(CurrencyMinorUnits::toMinor(1, $currency), $currency, $target)['rate'];
+        } catch (ValidationException) {
+            // Nothing usable on file: the box says so instead of inventing one.
+            $rate = 0.0;
+        }
+
+        if ($rate <= 0) {
+            $rate = null;
+        }
+
+        $snapshot = ExchangeRateSnapshot::query()
+            ->whereIn('base_currency', array_unique([$currency, $target, 'USD']))
+            ->whereIn('quote_currency', array_unique([$currency, $target, 'USD']))
+            ->orderByDesc('fetched_at')
+            ->orderByDesc('id')
+            ->first();
+
+        return [
+            'currency' => $currency,
+            'target' => $target,
+            'rate' => $rate,
+            'pair' => $rate === null
+                ? null
+                : ($rate >= 1
+                    ? '1 '.$currency.' = '.number_format($rate, 2).' '.$target
+                    : '1 '.$target.' = '.number_format(1 / $rate, 2).' '.$currency),
+            'precision' => $precision,
+            'step' => $precision === 0 ? '1' : '0.'.str_repeat('0', max(0, $precision - 1)).'1',
+            'example' => number_format(100, $precision),
+            'fresh' => $snapshot?->fetched_at?->diffForHumans(),
+            'stale' => $snapshot?->fetched_at?->lt(now()->subHours((int) config('exchange_rates.stale_after_hours', 24))) ?? false,
         ];
     }
 
@@ -454,23 +509,34 @@ final class UserAdminController
             $data = $request->validate([
                 'wallet_type' => ['required', Rule::in(['review', 'review_group_b', 'review_group_c', 'share', 'referral', 'topup_fund', 'bonus'])],
                 'direction' => ['required', Rule::in(['credit', 'debit'])],
-                'amount_minor' => ['required', 'integer', 'min:1', 'max:100000000000'],
+                // Major units, the way users see money: 200 NGN is "200", not
+                // "20000". Minor units are derived from the wallet currency.
+                'amount' => ['required', 'numeric', 'gt:0'],
                 'reason' => ['required', 'string', 'min:4', 'max:500'],
             ]);
             if ($account->trashed()) {
                 throw ValidationException::withMessages(['user' => 'A deleted account cannot be adjusted.']);
             }
             $currency = $this->walletCurrency($account);
-            DB::transaction(function () use ($account, $admin, $data, $currency): void {
+            $amountMinor = CurrencyMinorUnits::toMinor($data['amount'], $currency);
+            if ($amountMinor < 1) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Enter at least '.number_format(CurrencyMinorUnits::fromMinor(1, $currency), CurrencyMinorUnits::precision($currency)).' '.$currency.'.',
+                ]);
+            }
+            if ($amountMinor > 100000000000) {
+                throw ValidationException::withMessages(['amount' => 'That is more than the console allows for a single adjustment.']);
+            }
+            DB::transaction(function () use ($account, $admin, $data, $currency, $amountMinor): void {
                 $wallet = Wallet::query()->firstOrCreate([
                     'user_id' => $account->id,
                     'wallet_type' => $data['wallet_type'],
                     'currency' => $currency,
                 ], ['status' => 'active']);
                 $wallet = Wallet::query()->lockForUpdate()->findOrFail($wallet->id);
-                $amount = (int) $data['amount_minor'];
+                $amount = $amountMinor;
                 if ($data['direction'] === 'debit' && (int) $wallet->balance_minor < $amount) {
-                    throw ValidationException::withMessages(['amount_minor' => 'This wallet does not have enough available funds.']);
+                    throw ValidationException::withMessages(['amount' => 'This wallet does not have enough available funds.']);
                 }
                 $entry = LedgerEntry::query()->create([
                     'wallet_id' => $wallet->id,

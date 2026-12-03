@@ -17,6 +17,7 @@ import 'social_accounts_setup_screen.dart';
 import '../services/auth_api.dart';
 import '../widgets/store_filter_chips.dart';
 import '../widgets/auth_components.dart';
+import '../core/utils/compact_number.dart';
 import '../core/utils/helper.dart';
 
 class DailyTasksScreen extends StatefulWidget {
@@ -1020,6 +1021,7 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
     final colors = theme.colorScheme;
     final imageUrl = MediaUrl.resolve(app['app_icon']?.toString());
     final category = app['category']?.toString() ?? '';
+    final totalReviews = compactCountValue(app['total_reviews']);
 
     return Card(
       elevation: 0,
@@ -1117,6 +1119,12 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
                   _InfoPill(
                     icon: Icons.location_on_outlined,
                     label: location,
+                    colors: colors,
+                  ),
+                if (totalReviews != null && totalReviews > 0)
+                  _InfoPill(
+                    icon: Icons.reviews_outlined,
+                    label: '${compactCount(totalReviews)} reviews',
                     colors: colors,
                   ),
               ],

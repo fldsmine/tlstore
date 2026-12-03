@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\Country;
+use App\Models\ExchangeRateSnapshot;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -270,7 +271,7 @@ class AdminUsersAjaxTest extends TestCase
             ->postJson(route('admin.users.action', [$user->id, 'wallet-adjustment']), [
                 'wallet_type' => 'share',
                 'direction' => 'credit',
-                'amount_minor' => 25500,
+                'amount' => 255,
                 'reason' => 'Goodwill credit',
             ])
             ->assertOk()
@@ -284,6 +285,42 @@ class AdminUsersAjaxTest extends TestCase
 
         $wallet = Wallet::query()->where('user_id', $user->id)->where('wallet_type', 'share')->firstOrFail();
         $this->assertSame(25500, (int) $wallet->balance_minor);
+    }
+
+    public function test_the_manual_adjustment_takes_a_real_amount_and_shows_the_counterpart_value(): void
+    {
+        ExchangeRateSnapshot::query()->create([
+            'base_currency' => 'USD',
+            'quote_currency' => 'NGN',
+            'rate' => 1600,
+            'source' => 'manual_admin',
+            'fetched_at' => now(),
+        ]);
+        $user = User::factory()->create(['wallet_currency' => 'NGN']);
+
+        $html = $this->actingAs($this->admin('finance'), 'admin')
+            ->getJson(route('admin.users.panel', [$user->id, 'wallet']))
+            ->assertOk()
+            ->json('html');
+
+        // The field takes 200 rather than 20000, and the calculator publishes
+        // the Naira wallet's dollar equivalent next to it.
+        $this->assertStringContainsString('name="amount"', $html);
+        $this->assertStringNotContainsString('minor units, NGN', $html);
+        $this->assertStringContainsString('data-wallet-calc', $html);
+        $this->assertStringContainsString('data-target="USD"', $html);
+        $this->assertStringContainsString('Equivalent in USD', $html);
+        $this->assertStringContainsString('1 USD = 1,600.00 NGN', $html);
+
+        // A dollar wallet converts the other way.
+        $dollarUser = User::factory()->create(['wallet_currency' => 'USD']);
+        $dollarHtml = $this->actingAs($this->admin('finance'), 'admin')
+            ->getJson(route('admin.users.panel', [$dollarUser->id, 'wallet']))
+            ->assertOk()
+            ->json('html');
+
+        $this->assertStringContainsString('data-target="NGN"', $dollarHtml);
+        $this->assertStringContainsString('Equivalent in NGN', $dollarHtml);
     }
 
     public function test_notifying_over_ajax_returns_the_notifications_panel_with_the_new_message(): void
@@ -326,11 +363,11 @@ class AdminUsersAjaxTest extends TestCase
             ->postJson(route('admin.users.action', [$user->id, 'wallet-adjustment']), [
                 'wallet_type' => 'share',
                 'direction' => 'debit',
-                'amount_minor' => 900,
+                'amount' => 9,
                 'reason' => 'Clawback',
             ])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('amount_minor');
+            ->assertJsonValidationErrors('amount');
 
         $this->assertFalse($user->refresh()->is_banned);
     }

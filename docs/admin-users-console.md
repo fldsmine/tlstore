@@ -128,7 +128,7 @@ and every one writes an `audit_logs` row through
 
 | Action | Roles | Effect |
 | --- | --- | --- |
-| `wallet-adjustment` | super_admin, admin, finance | Posts a `posted` ledger entry (creates the wallet on demand), refuses an overdraft, tells you the currency it used. |
+| `wallet-adjustment` | super_admin, admin, finance | Posts a `posted` ledger entry (creates the wallet on demand), refuses an overdraft, tells you the currency it used. The form takes the real amount (`amount`, 200 = 200.00 NGN) and derives minor units from the wallet currency — see the calculator below. |
 | `ban` | super_admin, admin, moderator | Sets `is_banned`, status `banned`, stores the reason, revokes every API token. |
 | `unban` | super_admin, admin, moderator | Clears the ban, sets status `active`, revokes API tokens. |
 | `status` | super_admin, admin | Sets `active`/`restricted`/`suspended`/`pending`. Choosing `active` also lifts an existing ban. |
@@ -190,6 +190,29 @@ Guard rails:
 The code travels in the query string (the Flutter entry page is served at `/`), so it is also
 visible to same-origin server logs until it is redeemed or expires. It is single-use, expiring and
 scoped to one account; treat access logs accordingly.
+
+## Manual adjustment: amounts and the calculator
+
+The wallet tab's manual adjustment form takes **major units**, the way users see
+money: typing `200` credits `200.00` in the wallet's currency, not `2.00` and not
+`20,000`. The controller converts once with
+`App\Application\Money\CurrencyMinorUnits::toMinor($amount, $walletCurrency)`, so
+zero-decimal currencies (JPY, UGX, …) are handled by the same field, and it
+refuses anything below one minor unit or above `100000000000` minor units.
+
+Below the form, a read-only calculator box shows what the typed amount is worth in
+the counterpart currency:
+
+- wallet currency **NGN** → the **USD** equivalent;
+- any other currency → the **NGN** equivalent.
+
+The server publishes the rate it used on the box (`data-wallet-calc`,
+`data-rate`), taken from the newest `exchange_rate_snapshots` row through
+`CurrencyConverter` — direct, inverted or triangulated through USD — and shows
+the pair plus when rates were last refreshed, flagging a snapshot older than
+`EXCHANGE_RATE_STALE_HOURS`. With no pair on file the box says so instead of
+guessing. `public/js/admin/user-workspace.js` recomputes on every keystroke and
+after each panel swap, so the box survives the AJAX refresh that follows a post.
 
 ## Notes and invariants
 

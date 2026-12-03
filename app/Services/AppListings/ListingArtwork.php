@@ -11,9 +11,8 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Downloads the icon and screenshots an agent pointed at and files them on the
- * configured public disk, so the app and screenshot tables store a disk plus
- * a disk-relative path, matching the project's existing media contract.
+ * Resolves artwork from the official store listing first, uses agent-supplied
+ * links only as a fallback, then files it on the configured public disk.
  */
 class ListingArtwork
 {
@@ -21,24 +20,61 @@ class ListingArtwork
      * @param  array<int, string>  $screenshotUrls
      * @return array{icon: string, screenshots: array<int, string>}
      */
-    public function store(string $slug, string $iconUrl, array $screenshotUrls): array
+    public function store(
+        string $slug,
+        string $store,
+        string $storeLink,
+        string $fallbackIconUrl,
+        array $fallbackScreenshotUrls,
+    ): array
     {
         $disk = $this->disk();
+        $official = $this->officialStoreAssets($store, $storeLink);
 
-        $icon = $this->fetch($iconUrl);
+        $icon = $this->fetchFirst(array_filter([
+            $official['icon'] ?? null,
+            $fallbackIconUrl,
+        ]));
+        if ($icon === null) {
+            throw new RuntimeException('Could not download the app icon from its official store listing.');
+        }
+
+        $minimumScreenshots = (int) config('ai-listings.image.min_screenshots', 2);
+        $maximumScreenshots = (int) config('ai-listings.image.max_screenshots', 4);
+        $screenshotUrls = array_values(array_unique(array_filter([
+            ...($official['screenshots'] ?? []),
+            ...$fallbackScreenshotUrls,
+        ], static fn ($url): bool => is_string($url) && preg_match('#^https?://#i', $url) === 1)));
+        $screenshots = [];
+        $lastScreenshotError = null;
+
+        foreach ($screenshotUrls as $url) {
+            if (count($screenshots) >= $maximumScreenshots) break;
+            try {
+                $screenshots[] = $this->fetch($url);
+            } catch (\Throwable $error) {
+                $lastScreenshotError = $error;
+            }
+        }
+
+        if (count($screenshots) < $minimumScreenshots) {
+            throw new RuntimeException(
+                'The official store page and agent links did not provide '.$minimumScreenshots.' downloadable screenshots.'
+                .($lastScreenshotError ? ' '.$lastScreenshotError->getMessage() : '')
+            );
+        }
+
         $iconPath = 'app-icons/'.$slug.'.'.$icon['extension'];
         $this->write($disk, $iconPath, $icon['body']);
 
-        $screenshots = [];
-
-        foreach (array_values($screenshotUrls) as $index => $url) {
-            $shot = $this->fetch($url);
+        $storedScreenshots = [];
+        foreach ($screenshots as $index => $shot) {
             $path = 'app-screenshots/'.$slug.'/'.($index + 1).'.'.$shot['extension'];
             $this->write($disk, $path, $shot['body']);
-            $screenshots[] = $path;
+            $storedScreenshots[] = $path;
         }
 
-        return ['icon' => $iconPath, 'screenshots' => $screenshots];
+        return ['icon' => $iconPath, 'screenshots' => $storedScreenshots];
     }
 
     public function diskName(): string
@@ -56,6 +92,136 @@ class ListingArtwork
                 .'or set AI_LISTINGS_DISK to a disk you already have. Original error: '.$error->getMessage()
             );
         }
+    }
+
+    /** @return array{icon?: string, screenshots?: array<int, string>} */
+    private function officialStoreAssets(string $store, string $storeLink): array
+    {
+        return match ($store) {
+            'Google Play' => $this->googlePlayAssets($storeLink),
+            'Apple App Store' => $this->appleStoreAssets($storeLink),
+            'Samsung Galaxy Store' => $this->samsungStoreAssets($storeLink),
+            default => [],
+        };
+    }
+
+    /** @return array{icon?: string, screenshots?: array<int, string>} */
+    private function googlePlayAssets(string $storeLink): array
+    {
+        $response = Http::withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; TrustLensListingBot/1.0)'])
+            ->timeout((int) config('ai-listings.image.timeout', 30))
+            ->get($this->withQuery($storeLink, ['hl' => 'en']));
+        if ($response->failed()) return [];
+
+        $document = $this->document($response->body());
+        if (! $document) return [];
+
+        $icon = null;
+        foreach ($document->getElementsByTagName('meta') as $meta) {
+            if (strtolower($meta->getAttribute('property')) === 'og:image') {
+                $icon = trim($meta->getAttribute('content'));
+                break;
+            }
+        }
+
+        $screenshots = [];
+        foreach ($document->getElementsByTagName('img') as $image) {
+            if (preg_match('/^screenshot\s+\d+/i', trim($image->getAttribute('alt'))) !== 1) continue;
+            $url = trim($image->getAttribute('src'));
+            if (str_starts_with($url, 'https://')) $screenshots[] = $url;
+        }
+
+        return ['icon' => $icon, 'screenshots' => array_values(array_unique($screenshots))];
+    }
+
+    /** @return array{icon?: string, screenshots?: array<int, string>} */
+    private function appleStoreAssets(string $storeLink): array
+    {
+        $path = (string) parse_url($storeLink, PHP_URL_PATH);
+        if (preg_match('#/id(\d+)#', $path, $matches) !== 1) return [];
+        $parts = explode('/', trim($path, '/'));
+        $country = count($parts) > 0 && preg_match('/^[a-z]{2}$/i', $parts[0]) ? strtolower($parts[0]) : 'us';
+        $response = Http::acceptJson()->timeout((int) config('ai-listings.image.timeout', 30))
+            ->get('https://itunes.apple.com/lookup', ['id' => $matches[1], 'country' => $country]);
+        if ($response->failed()) return [];
+
+        $listing = $response->json('results.0');
+        if (! is_array($listing)) return [];
+
+        return [
+            'icon' => $listing['artworkUrl512'] ?? $listing['artworkUrl100'] ?? null,
+            'screenshots' => array_values(array_filter(
+                array_merge((array) ($listing['screenshotUrls'] ?? []), (array) ($listing['ipadScreenshotUrls'] ?? [])),
+                static fn ($url): bool => is_string($url) && str_starts_with($url, 'https://'),
+            )),
+        ];
+    }
+
+    /** @return array{icon?: string, screenshots?: array<int, string>} */
+    private function samsungStoreAssets(string $storeLink): array
+    {
+        $response = Http::withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; TrustLensListingBot/1.0)'])
+            ->timeout((int) config('ai-listings.image.timeout', 30))
+            ->get($storeLink);
+        if ($response->failed()) return [];
+
+        $document = $this->document($response->body());
+        if (! $document) return [];
+
+        $icon = null;
+        foreach ($document->getElementsByTagName('meta') as $meta) {
+            if (strtolower($meta->getAttribute('property')) === 'og:image') {
+                $icon = trim($meta->getAttribute('content'));
+                break;
+            }
+        }
+        $screenshots = [];
+        foreach ($document->getElementsByTagName('img') as $image) {
+            $url = trim($image->getAttribute('src'));
+            $description = strtolower($image->getAttribute('alt').' '.$image->getAttribute('class'));
+            if (str_starts_with($url, 'https://') && str_contains($description, 'screen')) $screenshots[] = $url;
+        }
+
+        return ['icon' => $icon, 'screenshots' => array_values(array_unique($screenshots))];
+    }
+
+    private function document(string $html): ?\DOMDocument
+    {
+        if (! class_exists(\DOMDocument::class)) return null;
+        $document = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $loaded = $document->loadHTML($html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        return $loaded ? $document : null;
+    }
+
+    private function withQuery(string $url, array $parameters): string
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) return $url;
+        parse_str($parts['query'] ?? '', $query);
+        $query = array_merge($query, $parameters);
+        $rebuilt = $parts['scheme'].'://'.$parts['host'].($parts['path'] ?? '');
+        if ($query !== []) $rebuilt .= '?'.http_build_query($query);
+        if (isset($parts['fragment'])) $rebuilt .= '#'.$parts['fragment'];
+
+        return $rebuilt;
+    }
+
+    /** @param array<int, mixed> $urls @return array{body:string,extension:string}|null */
+    private function fetchFirst(array $urls): ?array
+    {
+        foreach (array_unique(array_filter($urls, static fn ($url): bool => is_string($url) && preg_match('#^https?://#i', $url) === 1)) as $url) {
+            try {
+                return $this->fetch($url);
+            } catch (\Throwable) {
+                // Try the next source. Store assets are preferred over AI links.
+            }
+        }
+
+        return null;
     }
 
     /**

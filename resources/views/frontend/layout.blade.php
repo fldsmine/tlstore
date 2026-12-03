@@ -10,6 +10,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071f17">
+    <meta name="asset-version" content="{{ $assetVersion }}">
     <title>@yield('title', $defaultTitle)</title>
     <meta name="description" content="@yield('description', $defaultDescription)">
     <meta name="robots" content="@yield('robots', 'index,follow')">
@@ -21,7 +22,7 @@
     <meta property="og:url" content="@yield('canonical', url()->current())">
     <meta property="og:image" content="@yield('og_image', asset('images/tlstore.jpg'))">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" href="{{ asset('images/favicon.png') }}">
+    <link rel="icon" href="{{ versioned_asset('images/favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">

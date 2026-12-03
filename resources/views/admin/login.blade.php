@@ -1,5 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Admin sign in · TL Store</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="asset-version" content="{{ $assetVersion }}"><title>Admin sign in · TL Store</title>
+<meta property="og:image" content="@yield('og_image', asset('images/tlstore.jpg'))">
+<link rel="icon" href="{{ versioned_asset('images/favicon.png') }}">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef4ef;color:#132d23;font:15px/1.5 system-ui,sans-serif}.box{width:min(420px,calc(100% - 32px));background:#fff;border:1px solid #dce6df;border-radius:22px;padding:30px;box-shadow:0 18px 50px #132d2318}.mark{display:grid;place-items:center;width:48px;height:48px;background:#08734f;color:#fff;border-radius:15px;font-weight:900}.muted{color:#64756d}.field{display:grid;gap:6px;margin:16px 0}.field input{padding:12px;border:1px solid #ccd9d0;border-radius:10px;font:inherit}.button{width:100%;border:0;border-radius:11px;padding:12px;background:#08734f;color:white;font-weight:800;font:inherit;cursor:pointer}.error{color:#b42318;font-size:13px;margin-top:10px}.check{display:flex;align-items:center;gap:8px;font-size:13px;margin:14px 0}</style></head>
 <body><main class="box"><div class="mark"><img src="{{ asset('web/icons/Icon-192.png') }}" style="width:100%;" /></div><h1>Admin sign in</h1><p class="muted">Use your administrator account to manage TL Store.</p>
 @if($errors->any())<div class="error">{{ $errors->first() }}</div>@endif

@@ -86,6 +86,46 @@
         $panel.toggleClass('is-loading', !!busy);
     }
 
+    // ------------------------------------------------- wallet calculator
+    // Manual adjustments are typed in the wallet's own currency. The box below
+    // the form shows what the typed amount is worth in the counterpart
+    // currency (Naira wallets show dollars, everything else shows Naira) using
+    // the rate the server published with the panel.
+    var currencySymbols = {
+        NGN: '\u20a6', USD: '$', GBP: '\u00a3', EUR: '\u20ac', GHS: '\u20b5',
+        KES: 'KSh ', ZAR: 'R', INR: '\u20b9', CAD: 'C$', AUD: 'A$'
+    };
+
+    function money(value, currency) {
+        var prefix = currencySymbols[currency] || (currency ? currency + ' ' : '');
+        return prefix + value.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function refreshWalletCalculator() {
+        var $calc = $panel.find('[data-wallet-calc]').first();
+        if (!$calc.length) {
+            return;
+        }
+        var $entered = $calc.find('[data-calc-entered]');
+        var $value = $calc.find('[data-calc-value]');
+        var currency = String($calc.attr('data-currency') || '');
+        var target = String($calc.attr('data-target') || '');
+        var rate = parseFloat($calc.attr('data-rate'));
+        var typed = parseFloat(String($panel.find('input[name="amount"]').val() || ''));
+
+        if (!isFinite(typed) || typed <= 0) {
+            $entered.text('\u2014');
+            $value.text('\u2014');
+            return;
+        }
+
+        $entered.text(money(typed, currency));
+        $value.text(isFinite(rate) && rate > 0 ? money(typed * rate, target) : 'No rate yet');
+    }
+
     function apply(payload, pushUrl) {
         if (!payload) {
             return;
@@ -101,6 +141,7 @@
             : (typeof payload.panel === 'string' ? payload.panel : null);
         if (html !== null) {
             $panel.html(html);
+            refreshWalletCalculator();
         }
         var tab = payload.tab || $panel.data('tab') || 'overview';
         $panel.data('tab', tab);
@@ -244,7 +285,12 @@
             });
     });
 
+    // Delegated so it survives the panel swaps that follow every action.
+    $panel.on('input change', 'input[name="amount"]', refreshWalletCalculator);
+
     if (cfg.tab && cfg.tab !== 'overview') {
         $panel.data('tab', cfg.tab);
     }
+
+    refreshWalletCalculator();
 })(jQuery);

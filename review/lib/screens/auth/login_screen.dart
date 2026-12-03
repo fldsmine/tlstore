@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:review/config/api_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/auth/remembered_login_store.dart';
 import '../../services/auth_api.dart';
 import '../../services/social_auth_client.dart';
 import '../../widgets/auth_components.dart';
@@ -47,8 +48,17 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _loadingProvider;
   bool _hidePassword = true;
 
+  /// "Remember me": the credentials below are saved and prefilled next time.
+  bool _rememberMe = false;
+
+  /// True while the password box holds the saved password and has not been
+  /// edited. The show/hide toggle stays disabled for that value.
+  bool _passwordLocked = false;
+  RememberedLogin? _remembered;
+
   @override
   void dispose() {
+    _passwordController.removeListener(_handlePasswordEdit);
     _identifierController.dispose();
     _passwordController.dispose();
     _telegramLinkSubscription?.cancel();
@@ -58,6 +68,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+
+    _passwordController.addListener(_handlePasswordEdit);
+    unawaited(_restoreRememberedLogin());
 
     unawaited(
       _social.initializeWebFacebook(_api).catchError((Object error) {
@@ -83,6 +96,71 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// Fill the form from the saved "Remember me" credentials, if any.
+  Future<void> _restoreRememberedLogin() async {
+    RememberedLogin? remembered;
+    try {
+      remembered = await RememberedLoginStore.load();
+    } catch (error) {
+      debugPrint('Remembered sign-in could not be read: $error');
+      return;
+    }
+    if (!mounted || remembered == null) return;
+    final saved = remembered;
+
+    setState(() {
+      _remembered = saved;
+      _identifierController.text = saved.identifier;
+      _passwordController.text = saved.password;
+      _rememberMe = true;
+      // The saved password stays masked and cannot be revealed until the
+      // administrator edits the box themselves.
+      _passwordLocked = true;
+      _hidePassword = true;
+    });
+  }
+
+  /// Unlock the show/hide toggle as soon as the prefilled password changes.
+  void _handlePasswordEdit() {
+    if (!_passwordLocked) return;
+    if (_passwordController.text == _remembered?.password) return;
+    setState(() => _passwordLocked = false);
+  }
+
+  Future<void> _setRememberMe(bool value) async {
+    setState(() {
+      _rememberMe = value;
+      if (!value) {
+        _remembered = null;
+        _passwordLocked = false;
+      }
+    });
+    if (value) return;
+
+    try {
+      await RememberedLoginStore.clear();
+    } catch (error) {
+      debugPrint('Remembered sign-in could not be cleared: $error');
+    }
+  }
+
+  /// Store the credentials after a successful sign-in, or wipe them when the
+  /// box is unticked. Storage failures never block a sign-in.
+  Future<void> _rememberCredentials() async {
+    try {
+      if (_rememberMe) {
+        await RememberedLoginStore.save(
+          identifier: _identifierController.text,
+          password: _passwordController.text,
+        );
+      } else {
+        await RememberedLoginStore.clear();
+      }
+    } catch (error) {
+      debugPrint('Remembered sign-in could not be saved: $error');
+    }
+  }
+
   Future<void> _signIn() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
@@ -91,6 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
         identifier: _identifierController.text,
         password: _passwordController.text,
       );
+      await _rememberCredentials();
       await _completeSignIn(result);
     } on AuthException catch (error) {
       if (mounted && error.accountState != null) {
@@ -423,46 +502,83 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: 'Password',
                     hint: 'Enter your password',
                     icon: Icons.lock_outline_rounded,
-                    obscureText: _hidePassword,
-                    onToggleVisibility: () =>
-                        setState(() => _hidePassword = !_hidePassword),
+                    obscureText: _passwordLocked || _hidePassword,
+                    // The saved password is never revealed: no eye toggle until
+                    // the administrator edits the box.
+                    onToggleVisibility: _passwordLocked
+                        ? null
+                        : () => setState(() => _hidePassword = !_hidePassword),
                     textInputAction: TextInputAction.done,
                     validator: (value) => value == null || value.isEmpty
                         ? 'Enter your password.'
                         : null,
                   ),
+                  if (_passwordLocked) ...[
+                    const SizedBox(height: 7),
+                    const Text(
+                      'Saved password. Type a new one to show or hide it again.',
+                      style: TextStyle(fontSize: 11, color: mutedInk),
+                    ),
+                  ],
                 ],
               ),
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ForgotPasswordScreen(
-                      api: _api,
-                      initialEmail:
-                          _identifierController.text.contains('@')
-                          ? _identifierController.text
-                          : '',
+            Row(
+              children: [
+                SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: Checkbox(
+                    value: _rememberMe,
+                    onChanged: (value) =>
+                        unawaited(_setRememberMe(value ?? false)),
+                    activeColor: brandGreen,
+                    side: const BorderSide(color: Color(0xFFA4AEA7), width: 1.4),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                GestureDetector(
+                  onTap: () => unawaited(_setRememberMe(!_rememberMe)),
+                  child: const Text(
+                    'Remember me',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: mutedInk,
                     ),
                   ),
                 ),
-                style: TextButton.styleFrom(
-                  foregroundColor: brandGreen,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 2,
-                    vertical: 8,
+                const Spacer(),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ForgotPasswordScreen(
+                        api: _api,
+                        initialEmail:
+                            _identifierController.text.contains('@')
+                            ? _identifierController.text
+                            : '',
+                      ),
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: brandGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 2,
+                      vertical: 8,
+                    ),
+                  ),
+                  child: const Text(
+                    'Forgot password?',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                child: const Text(
-                  'Forgot password?',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              ],
             ),
             const SizedBox(height: 5),
             AuthPrimaryButton(

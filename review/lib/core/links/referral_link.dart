@@ -69,12 +69,11 @@ class ReferralLink {
   static String shareMessage(String referralCode) {
     final code = referralCode.trim().toUpperCase();
     final link = referralWebLink(code);
-    final appLink = forCode(code);
 
-    return 'Join me on Trust Lens Store!\n\n'
-        '📝 Review apps, 🚀 share sponsored tasks, and 💵 earn rewards.\n\n'
-        '👥 Sign up with my referral code: $code\n'
-        '🔗 Use my link to get started: $link\n'
-        '📱 In-App Link: $appLink';
+    return 'Join me on Trust Lens Store (TLStore)\n\n'
+        'Review apps, participate in sponsored campaigns, complete promotional tasks, and earn rewards for your contributions.\n\n'
+        'Referral code: $code\n'
+        'Registration link: $link\n\n'
+        'Sign up today and get started';
   }
 }

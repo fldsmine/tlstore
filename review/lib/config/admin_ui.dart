@@ -10,5 +10,5 @@
 /// ```
 const bool kEnableAdminUi = bool.fromEnvironment(
   'ENABLE_ADMIN_UI',
-  defaultValue: false,
+  defaultValue: true,
 );

@@ -76,6 +76,18 @@ class LandingPageTest extends TestCase
             ->assertDontSee('coming soon', false);
     }
 
+    public function test_an_uploaded_apk_badge_points_at_the_public_download_link(): void
+    {
+        $this->publish('android', [
+            'direct_download_path' => 'app-releases/tlstore-14.apk',
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee(route('download.show', 'android'), false)
+            ->assertDontSee('/storage/app-releases/tlstore-14.apk', false);
+    }
+
     public function test_a_platform_without_a_published_build_falls_back_to_a_coming_soon_badge(): void
     {
         $this->publish('android', [

@@ -10,6 +10,7 @@ use App\Observers\NotificationObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +31,14 @@ class AppServiceProvider extends ServiceProvider
     {
         $general = gs();
         config(['settings' => $general]);
+
+        // Cache-busting version, exposed to every view as $assetVersion and
+        // consumed by versioned_asset() / asset_version(). A composer (not
+        // View::share) keeps the variable honest when the config value changes
+        // inside the same process, e.g. in tests.
+        View::composer('*', static function (\Illuminate\View\View $view): void {
+            $view->with('assetVersion', asset_version());
+        });
 
         RateLimiter::for('withdrawal-request', function (Request $request): Limit {
             $userId = $request->user()?->getAuthIdentifier();

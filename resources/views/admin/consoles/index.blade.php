@@ -69,13 +69,66 @@
     .console-drawer-foot{display:flex;align-items:center;justify-content:flex-end;gap:9px;padding:13px 18px;border-top:1px solid var(--line);background:#fbfdfb}
     .console-advanced{margin-right:auto;font-size:11px;font-weight:800;color:var(--green)}
     .console-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.55;min-height:110px}
+    /* Question bank: answer-type chips, repeatable options and the live preview. */
+    .field-help{margin:0}
+    .console-chips{display:flex;flex-wrap:wrap;gap:7px}
+    .console-chip{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:800;cursor:pointer;transition:.15s}
+    .console-chip:hover{border-color:#8dc2a5;color:var(--ink)}
+    .console-chip.is-on{background:linear-gradient(135deg,#0a8659,#39a97a);border-color:transparent;color:#fff;box-shadow:0 8px 16px rgba(10,134,89,.22)}
+    .console-option-rows{display:flex;flex-direction:column;gap:8px}
+    .console-option-row{display:flex;align-items:center;gap:8px}
+    .console-option-index{width:24px;height:24px;flex:0 0 auto;border-radius:50%;background:#eef4ef;color:var(--green);display:grid;place-items:center;font-size:11px;font-weight:900}
+    .console-option-row .input{flex:1;min-width:0}
+    .console-option-remove{width:30px;height:30px;flex:0 0 auto;border-radius:9px;border:1px solid var(--line);background:#fff;color:#b42318;cursor:pointer;font-size:12px;line-height:1}
+    .console-option-remove:hover{border-color:#e6b3ae;background:#fdf3f2}
+    .console-option-remove:disabled{opacity:.35;cursor:not-allowed}
+    .console-add-option{align-self:flex-start;border:1px dashed #a9cfbb;background:#f4fbf7;color:#08683f;border-radius:10px;padding:8px 12px;font-size:11.5px;font-weight:800;cursor:pointer}
+    .console-add-option:hover{background:#e9f7ef}
+    .console-add-option:disabled{opacity:.45;cursor:not-allowed}
+    .console-preview{border:1px solid #cfe6da;border-radius:14px;padding:14px;background:linear-gradient(135deg,#f2faf6,#f6f4fd)}
+    .console-preview-head{font-size:10px;letter-spacing:.9px;text-transform:uppercase;font-weight:900;color:#08683f}
+    .console-preview-prompt{margin:9px 0 0;font-size:13px;font-weight:800;line-height:1.45;color:var(--ink)}
+    .console-preview-prompt.is-empty{color:#8a9c92;font-weight:600}
+    .console-preview-hint{margin:4px 0 0;font-size:11px;color:var(--muted)}
+    .console-preview-answer{margin-top:11px;display:flex;flex-wrap:wrap;gap:7px}
+    .console-preview-option{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:700;color:var(--ink)}
+    .console-preview-stars{color:#e0a11b;font-size:17px;letter-spacing:2px}
+    .console-preview-textbox{width:100%;min-height:56px;border:1px solid var(--line);border-radius:11px;background:#fff;padding:9px 11px;font-size:11px;color:#8a9c92}
+    .console-preview-empty{font-size:11px;color:#8a9c92}
+    /* Subscription plans: withdrawal-day checks and referral rates by generation. */
+    .console-day{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:8px 12px;font-size:11.5px;font-weight:800;cursor:pointer;transition:.15s}
+    .console-day:hover{border-color:#8dc2a5;color:var(--ink)}
+    .console-day.is-on{background:linear-gradient(135deg,#0a8659,#39a97a);border-color:transparent;color:#fff;box-shadow:0 8px 16px rgba(10,134,89,.22)}
+    .console-day.is-any{border-style:dashed}
+    .console-day.is-any.is-on{border-style:solid}
+    .console-day.is-extra{border-style:dotted;border-color:#c9b8e8;color:#5b3fa8}
+    .console-day.is-extra.is-on{background:linear-gradient(135deg,#5b3fa8,#7c3aed);color:#fff}
+    .console-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+    .console-rate{display:flex;flex-direction:column;gap:5px;background:#f8faf8;border:1px solid #edf2ee;border-radius:12px;padding:9px 10px}
+    .console-rate>span:first-child{font-size:10px;letter-spacing:.7px;text-transform:uppercase;font-weight:900;color:#84968c}
+    .console-rate-input{display:flex;align-items:center;gap:5px}
+    .console-rate-input .input{width:100%;min-width:0;padding:7px 8px;font-weight:800;text-align:right}
+    .console-rate-input em{font-style:normal;font-size:11px;font-weight:800;color:var(--muted)}
+    /* App releases: the APK attached to an Android build. */
+    .console-file-current{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #cfe6da;border-radius:12px;padding:10px 11px;background:linear-gradient(135deg,#f2faf6,#f7fbf8)}
+    .console-file-icon{width:30px;height:30px;flex:0 0 auto;border-radius:9px;background:#e3f4ea;color:var(--green);display:grid;place-items:center;font-size:14px;font-weight:900}
+    .console-file-meta{display:flex;flex-direction:column;gap:1px;min-width:0}
+    .console-file-meta strong{font-size:12px;word-break:break-all}
+    .console-file-meta small{font-size:10.5px;color:var(--muted)}
+    .console-file-link{margin-left:auto;font-size:11px;font-weight:800;color:var(--green);border-bottom:1px solid rgba(15,138,95,.3)}
+    .console-file-remove{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#a2413a;cursor:pointer}
+    .console-file-remove input{width:15px;height:15px;accent-color:#b42318}
+    .console-file-empty{margin:0;padding:12px;border:1px dashed #cfe0d6;border-radius:11px;background:#fbfdfb;color:var(--muted);font-size:11.5px}
+    .console-file-input{width:100%;border:1px solid var(--line);border-radius:11px;padding:9px 11px;background:#fff;font-size:11.5px;color:var(--ink);cursor:pointer}
+    .console-file-input::file-selector-button{margin-right:10px;border:0;border-radius:8px;padding:6px 11px;background:#eaf7ef;color:var(--green);font-weight:800;font-size:11px;cursor:pointer}
+    .console-file-note{font-size:10.5px;color:var(--muted)}
     .console-card-foot .row-actions{flex-wrap:wrap;justify-content:flex-end}
     .console-advanced:hover{text-decoration:underline}
     .console-toast{position:fixed;right:20px;bottom:20px;z-index:60;background:#0f3b29;color:#eaf7ef;padding:11px 16px;border-radius:12px;font-size:12px;font-weight:700;box-shadow:0 14px 30px rgba(10,40,27,.28);max-width:340px}
     .console-toast.is-error{background:#7d1d18}
     [hidden]{display:none !important}
     @media(max-width:1180px){.console-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:760px){.console-grid{grid-template-columns:1fr}.console-field-grid{grid-template-columns:1fr}.console-hero-actions{width:100%}.console-hero-actions .button{flex:1}.console-drawer-panel{width:100%}}
+    @media(max-width:760px){.console-grid{grid-template-columns:1fr}.console-field-grid{grid-template-columns:1fr}.console-hero-actions{width:100%}.console-hero-actions .button{flex:1}.console-drawer-panel{width:100%}.console-rates{grid-template-columns:1fr}}
 </style>
 @endpush
 
@@ -168,6 +221,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
-<script src="{{ asset('js/admin/consoles.js') }}"></script>
+<script src="{{ versioned_asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+<script src="{{ versioned_asset('js/admin/consoles.js') }}"></script>
 @endpush

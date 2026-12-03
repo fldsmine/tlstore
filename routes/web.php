@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\System\Http\Controllers\Web\DownloadController;
 use App\Features\System\Http\Controllers\Web\LandingPageController;
 use App\Features\System\Http\Controllers\Web\LegalDocumentPageController;
 use App\Features\System\Http\Controllers\Web\WellKnownController;
@@ -88,6 +89,12 @@ Route::get('/privacy', [LegalDocumentPageController::class, 'show'])
 Route::get('/terms', [LegalDocumentPageController::class, 'show'])
     ->defaults('slug', 'terms')
     ->name('legal.terms');
+
+// One stable link for the app: serves the uploaded APK on Android and forwards
+// iOS to the App Store, falling back to the store listing when no build is up.
+Route::get('/download/{platform?}', [DownloadController::class, 'show'])
+    ->whereIn('platform', ['android', 'ios'])
+    ->name('download.show');
 
 Route::get('/contact', [ContactController::class, 'show'])->name('contact.show');
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:guest-support')->name('contact.store');

@@ -2,6 +2,7 @@
 *.apk
 .DS_Store
 .env
+.env.bak
 .env.backup
 .env.online
 .env.production
