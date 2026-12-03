@@ -38,9 +38,36 @@ versions, supported currencies and countries/regions —
 `/admin/modules/{module}` and `/admin/modules/{module}/create` for these eight
 slugs redirect to the matching console, so old bookmarks keep working.
 `/admin/modules/{module}/{record}/edit` is intentionally **not** redirected: the
-generic editor remains the escape hatch for file uploads (app icon, screenshots,
-ad creative, APK path) and JSON-only columns. Each console card's editor links
-to it as *Advanced fields & uploads*.
+generic editor remains the escape hatch for the app icon and store screenshots,
+the ad creative and JSON-only columns. App release APKs no longer need it — the
+release drawer uploads them itself. Each console card's editor links to it as
+*Advanced fields & uploads*.
+
+Note that the generic editor is only a raw-JSON editor where JSON is genuinely
+free-form (`system-settings.value`). Privacy & terms left that behind: its
+`sections` column is a `sections` field type with a repeatable card editor, so
+`/admin/modules/legal-documents/{id}/edit` shows heading / body / bullets per
+section with add, remove and reorder controls — see
+[storefront-pages.md](storefront-pages.md#publishing-the-copy).
+
+## Module list rendering
+
+`/admin/modules/{module}` still serves the tables the consoles did not replace —
+referrals, social follow rewards, VAS orders, the audit log, banks, countries,
+regions, app reports, support tickets, system settings and so on. Every cell is
+rendered by `resources/views/admin/modules/partials/cell.blade.php`, so a column
+reads the same whatever module it comes from:
+
+* `status` → the coloured badge (`Active`, `Pending review`, …); booleans →
+  `Yes` / `No`.
+* Dates and datetimes → readable text, `22 Nov 2026, 06:20` (`22 Nov 2026` for a
+  `date` field), inside a `<time>` element whose `datetime` attribute keeps the
+  exact ISO value and whose `title` shows the seconds, timezone and a relative
+  hint. Eloquent's Carbon casts and columns that still hold an ISO-8601 string
+  are both formatted — previously these fell through the "is object" branch and
+  printed as `2026-11-22T06:20:26.000000Z`.
+* JSON arrays/objects stay a truncated preview; anything else is printed as text
+  and an empty cell as `—`.
 
 ## Roles
 
@@ -67,22 +94,84 @@ definition (`roles`) and defaults to `ModuleConsoles::ROLES`.
   server-side validation, grouped into sections. Create and edit share it;
   `Esc` or the backdrop closes it. Field types: `text`, `textarea`, `select`,
   `number`, `decimal`, `toggle`, `datetime`, `url`, `color`, `list`
-  (one value per line → JSON array) and `json` (raw JSON, validated).
+  (one value per line → JSON array), `json` (raw JSON, validated), plus the
+  six structured controls: `choice` (pill buttons), `repeater` (repeatable
+  option rows posted as an array), `attention` (a control that is redrawn from
+  the other fields, used by the question bank), `days` (weekday checks posted as
+  an array of day names), `rates` (one percentage input per generation level)
+  and `file` (an upload that writes a stored path into its `column`, with a
+  "remove attached file" flag — used by the app release APK; see `extension`
+  below). A field can also
+  carry `showWhen` to appear only for some values of another field (the APK
+  picker is Android-only); the console then posts `multipart/form-data` with
+  `_method=PATCH` on an update instead of JSON.
 * Delete rules mirror the modules: ads soft delete, add-ons hard delete
   (blocked once entitlements exist), releases hard delete, apps/plans/templates/
   levels read-only.
 
 ### Resource-specific rules
 
-* **Review questions** are frozen once they belong to a published questionnaire
-  version: edit, toggle and delete all answer `409` and point at building a new
-  version. The same question stays editable while every version using it is a
-  draft.
+* **Review questions** use the same editor model as the Flutter admin screen
+  (`_QuestionEditor` in `admin_review_templates_screen.dart`), not the generic
+  form: the answer type is a row of pills, the option rows only exist for single
+  and multiple choice, and the *Required answer* control is redrawn to match the
+  type — a picker of the options, a comma-separated list of options, a 1–5
+  number, yes/no, or a phrase the answer must contain. A *Preview* section shows
+  the question the way reviewers will meet it (prompt, hint, answer control) and
+  updates as you type.
+  `question_key` is create-only (the field disappears when editing), the 1–5
+  `settings` scale of a rating question is derived instead of typed (other
+  settings keys, such as `risk_option_indexes`, are preserved), and the
+  attention answer is stored in the shape of its type: a label, a list of labels,
+  an integer rating, a boolean, or `{"mode":"contains","phrase":"...","case_sensitive":false}`
+  for long text. Answers that cannot match the question (an option that is not in
+  the list, a rating outside 1–5, an empty answer while the switch is on) come
+  back as `422` field errors, and switching the type to a non-choice value clears
+  the stale options.
+* **Freezing**: a question is frozen once it belongs to a published
+  questionnaire version — edit, toggle and delete all answer `409` and point at
+  building a new version. The same question stays editable while every version
+  using it is a draft.
+* **Subscription plans** expose the same options as the Flutter plan editor
+  (`admin_subscription_plans_screen.dart`), including the two JSON columns the
+  generic form could not express:
+  * *Withdrawal days* is a row of weekday checks. Picks are stored in canonical
+    casing, de-duplicated, and an empty selection stores `null`, which
+    `WithdrawalSchedule` reads as "any day". Choosing **Any day** collapses the
+    schedule to `["daily"]` (the token that always allows a withdrawal) and
+    clears the weekday picks; picking a weekday clears *Any day*. Tokens set
+    through the API that are not weekdays ("monthly 28th") are shown as their own
+    chip and round-trip untouched.
+  * *Referral rates by generation* are two percentage grids (subscription and
+    app review) with Level 1/2/3 inputs, stored in
+    `subscription_referral_tiers` / `task_referral_tiers` as
+    `{"1": …, "2": …, "3": …}`. A blank level keeps its stored (or default
+    10/4/1 and 10/5/2) percentage, and level 1 is mirrored into the legacy
+    `subscription_referral_percent` / `task_referral_percent` columns. Percentages
+    outside 0–100 fail with a `422` on the level that is wrong.
+  * A brand-new plan always gets both schedules, like the API does; an edit only
+    rewrites the schedules the form posted.
+  * `features` is edited as a JSON object.
 * **App versions** derive their status instead of storing it — `draft`
   (`published_at` empty), `scheduled` (future date), `live` (active and already
   published) and `inactive` (switched off). The filter chips and the card badge
   use the same rules. `(platform, build_number)` stays unique; a duplicate
-  answers `422` with a readable message instead of a 500.
+  answers `422` with a readable message instead of a 500. New/Edit release also
+  **attaches the signed APK** (Android only): the attached build is listed with
+  its size and an *Open* link, can be replaced or removed, and the card links to
+  the file. Uploads land in `app-releases/` on the public disk — the same folder
+  the admin API uses — and `GET /download/android` serves them as
+  `tlstore.apk` (iOS forwards to the App Store). Details in
+  [app-downloads.md](app-downloads.md).
+* **APK storage** is a `file` field: it writes `direct_download_path`, never a
+  column of its own, and the previous file is deleted only after the row saves.
+  A `file` field that declares `extension` (`'extension' => 'apk'`) is stored as
+  `app-releases/<random>.apk` through `App\Application\Support\Uploads`;
+  without it the file is named by `store()`, which derives the extension from
+  the MIME type PHP sniffs in the bytes and turns an APK into a `*.zip`. The
+  companion rules are `extensions:apk` + a ZIP-container `mimetypes:` list, not
+  `mimes:apk` — the latter compares the *sniffed* extension, so it rejects the
+  builds it should accept on hosts that call an APK a plain ZIP.
 * **Question templates** link straight to the existing version builder
   (`/admin/review-templates/{id}/versions`), where versions are composed and
   published.

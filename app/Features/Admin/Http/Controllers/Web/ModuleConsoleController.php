@@ -2,6 +2,7 @@
 
 namespace App\Features\Admin\Http\Controllers\Web;
 
+use App\Application\Support\Uploads;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Features\Admin\Support\ModuleConsoles;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -26,6 +28,12 @@ use Illuminate\View\View;
 final class ModuleConsoleController
 {
     private const PER_PAGE = [12, 24, 48];
+
+    /** Files written by this request, deleted again if the save fails. */
+    private array $newUploads = [];
+
+    /** Files replaced or removed by this request, deleted once the row saves. */
+    private array $staleUploads = [];
 
     public function __construct(private readonly AdminAuditLogger $audit) {}
 
@@ -101,9 +109,12 @@ final class ModuleConsoleController
             /** @var Model $model */
             $model = $definition['model']::query()->create($data);
         } catch (QueryException) {
+            $this->discardUploads();
+
             return $this->duplicateResponse();
         }
 
+        $this->commitUploads();
         $this->audit->log('console.'.$resource.'.created', $model, null, $model->only(array_keys($data)));
 
         return response()->json([
@@ -124,15 +135,18 @@ final class ModuleConsoleController
             return response()->json(['message' => $blocker], 409);
         }
 
-        $data = $this->validated($request, $definition, (int) $model->getKey());
+        $data = $this->validated($request, $definition, (int) $model->getKey(), $model);
         $before = $model->only(array_keys($data));
 
         try {
             $model->fill($data)->save();
         } catch (QueryException) {
+            $this->discardUploads();
+
             return $this->duplicateResponse();
         }
 
+        $this->commitUploads();
         $this->audit->log('console.'.$resource.'.updated', $model, $before, $model->only(array_keys($data)));
 
         return response()->json([
@@ -198,6 +212,16 @@ final class ModuleConsoleController
                 'message' => 'This record is referenced by other data, so it cannot be deleted. Disable it instead.',
             ], 409);
         }
+
+        // A deleted release takes its uploaded build with it (the admin API
+        // does the same), so no orphaned APKs stay on the public disk.
+        foreach (ModuleConsoles::fileFieldsFor((array) $definition['fields']) as $field) {
+            $path = $model->getAttribute((string) ($field['column'] ?? $field['name']));
+            if (is_string($path) && trim($path) !== '') {
+                $this->staleUploads[] = [(string) ($field['disk'] ?? 'public'), $path];
+            }
+        }
+        $this->commitUploads();
 
         $this->audit->log('console.'.$resource.'.deleted', $model, $before, null);
 
@@ -286,10 +310,28 @@ final class ModuleConsoleController
      * @param  array<string, mixed>  $definition
      * @return array<string, mixed>
      */
-    private function validated(Request $request, array $definition, ?int $ignoreId = null): array
+    private function validated(Request $request, array $definition, ?int $ignoreId = null, ?Model $existing = null): array
     {
-        $fields = (array) $definition['fields'];
+        // Fields flagged create-only (an immutable key, for instance) are not
+        // part of an edit payload: they are neither required nor accepted.
+        $fields = array_values(array_filter(
+            (array) $definition['fields'],
+            static fn (array $field): bool => $ignoreId === null || empty($field['createOnly']),
+        ));
         $input = ModuleConsoles::normaliseInput($request->all(), $fields);
+        $uploads = ModuleConsoles::fileFieldsFor($fields);
+
+        // File fields carry the upload plus a "remove the attached file" flag.
+        // `normaliseInput()` keeps declared column names only, so both are added
+        // back here before validation sees them.
+        foreach ($uploads as $name => $field) {
+            $flag = ModuleConsoles::removalFlagFor($field);
+            $input[$flag] = $request->boolean($flag);
+
+            if ($request->hasFile($name)) {
+                $input[$name] = $request->file($name);
+            }
+        }
 
         // Unique rules carry a {ignore} placeholder so an edit ignores itself.
         $rules = array_map(static fn (array $set): array => array_map(
@@ -297,13 +339,123 @@ final class ModuleConsoleController
             $set,
         ), ModuleConsoles::rulesFor($fields));
 
+        foreach ($uploads as $name => $field) {
+            $rules[$name] ??= ['nullable', 'file', 'max:204800'];
+            $rules[ModuleConsoles::removalFlagFor($field)] = ['sometimes', 'boolean'];
+        }
+
         $validator = Validator::make($input, $rules);
 
         if ($validator->fails()) {
             throw new ValidationException($validator);
         }
 
-        return ModuleConsoles::castValidated($validator->validated(), $fields);
+        $data = ModuleConsoles::castValidated($validator->validated(), $fields);
+
+        // Definitions may post-process their values (typed answer payloads, a
+        // derived settings column) and raise 422s of their own. The record being
+        // edited is passed along so untouched columns can be preserved.
+        if (isset($definition['prepare'])) {
+            $data = ($definition['prepare'])($data, $existing);
+        }
+
+        return $this->applyUploads($request, $uploads, $data, $existing);
+    }
+
+    /**
+     * Move the posted files onto their disk and point the owning column at them.
+     *
+     * The upload itself is never a column: a `file` field writes into its
+     * `column` (`apk` -> `direct_download_path`). A replacement remembers the
+     * previous path, and so does the removal flag, but neither is deleted until
+     * the row has actually saved — a failed write must not leave the database
+     * pointing at a file that is already gone.
+     *
+     * @param  array<string, array<string, mixed>>  $uploads
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyUploads(Request $request, array $uploads, array $data, ?Model $existing): array
+    {
+        foreach ($uploads as $name => $field) {
+            $column = (string) ($field['column'] ?? $name);
+            $disk = (string) ($field['disk'] ?? 'public');
+            $flag = ModuleConsoles::removalFlagFor($field);
+            $previous = $existing?->getAttribute($column);
+
+            unset($data[$name], $data[$flag]);
+
+            if ($request->hasFile($name)) {
+                $directory = trim((string) ($field['directory'] ?? 'uploads'), '/');
+                // A field that declares an `extension` (the APK) is stored under
+                // that name: `store()` would name the file after the sniffed MIME
+                // type, and an APK that sniffs as a ZIP would land as `*.zip`.
+                $extension = is_string($field['extension'] ?? null) ? trim($field['extension']) : '';
+
+                try {
+                    $path = $extension !== ''
+                        ? Uploads::storeWithExtension($request->file($name), $extension, $directory, $disk)
+                        : $request->file($name)->store($directory, $disk);
+                } catch (\Throwable) {
+                    $path = null;
+                }
+
+                if (! is_string($path) || $path === '') {
+                    throw ValidationException::withMessages([$name => 'That file could not be stored. Try again.']);
+                }
+
+                $data[$column] = $path;
+                $this->newUploads[] = [$disk, $path];
+
+                if (is_string($previous) && $previous !== '' && $previous !== $path) {
+                    $this->staleUploads[] = [$disk, $previous];
+                }
+
+                continue;
+            }
+
+            if ($request->boolean($flag)) {
+                $data[$column] = null;
+
+                if (is_string($previous) && $previous !== '') {
+                    $this->staleUploads[] = [$disk, $previous];
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    /** Delete the files this request made obsolete now that the row has saved. */
+    private function commitUploads(): void
+    {
+        foreach ($this->staleUploads as $upload) {
+            $this->deleteFile($upload[0], $upload[1]);
+        }
+
+        $this->staleUploads = [];
+        $this->newUploads = [];
+    }
+
+    /** The save failed: drop the files just written and keep the old ones. */
+    private function discardUploads(): void
+    {
+        foreach ($this->newUploads as $upload) {
+            $this->deleteFile($upload[0], $upload[1]);
+        }
+
+        $this->newUploads = [];
+        $this->staleUploads = [];
+    }
+
+    private function deleteFile(string $disk, string $path): void
+    {
+        try {
+            Storage::disk($disk)->delete($path);
+        } catch (\Throwable) {
+            // Already gone, or the disk is read-only: the row no longer points
+            // at the file either way, so this is not worth failing a save for.
+        }
     }
 
     private function duplicateResponse(): JsonResponse
