@@ -76,20 +76,38 @@
         }, 3600);
     }
 
+    // What to show when a request fails. Laravel answers with JSON we can pick
+    // apart; a reverse proxy in front of it (an nginx 413 for an oversized
+    // upload, a 502/504, a maintenance page) answers with HTML *before PHP
+    // runs*, so the status code is the only thing to go on.
     function firstError(xhr) {
         var body = xhr.responseJSON;
-        if (!body) {
-            return null;
-        }
-        if (body.errors) {
-            var keys = Object.keys(body.errors);
-            for (var i = 0; i < keys.length; i += 1) {
-                if (body.errors[keys[i]] && body.errors[keys[i]].length) {
-                    return body.errors[keys[i]][0];
+
+        if (body) {
+            if (body.errors) {
+                var keys = Object.keys(body.errors);
+                for (var i = 0; i < keys.length; i += 1) {
+                    if (body.errors[keys[i]] && body.errors[keys[i]].length) {
+                        return body.errors[keys[i]][0];
+                    }
                 }
             }
+            if (body.message) {
+                return body.message;
+            }
         }
-        return body.message || null;
+
+        if (xhr.status === 413) {
+            return 'The server refused the upload (HTTP 413). The file is larger than the server accepts — raise client_max_body_size (nginx) / LimitRequestBody (Apache) and post_max_size, then try again.';
+        }
+        if (xhr.status === 0) {
+            return 'The connection dropped before the server answered. Check your connection and try again.';
+        }
+        if (xhr.status >= 500) {
+            return 'The server failed while handling that request (HTTP ' + xhr.status + '). Try again, and check the server log if it keeps happening.';
+        }
+
+        return null;
     }
 
     // ---------------------------------------------------------------- render
@@ -269,21 +287,159 @@
 
     // ---------------------------------------------------------------- editor
 
+    function optionRowHtml(value) {
+        return '<div class="console-option-row">'
+            + '<span class="console-option-index"></span>'
+            + '<input class="input" type="text" data-repeater-input value="' + esc(value || '') + '" placeholder="Option">'
+            + '<button type="button" class="console-option-remove" data-repeater-remove title="Remove option" aria-label="Remove option">✕</button>'
+            + '</div>';
+    }
+
     function fieldHtml(field, value) {
         var id = 'console-field-' + field.name;
         var name = esc(field.name);
         var label = '<label for="' + id + '">' + esc(field.label) + (field.required ? ' *' : '') + '</label>';
         var help = field.help ? '<span class="field-help">' + esc(field.help) + '</span>' : '';
+        var attrs = ' data-field="' + name + '"' + (field.createOnly ? ' data-create-only="1"' : '')
+            + (field.showWhen ? ' data-show-when="' + esc(JSON.stringify(field.showWhen)) + '"' : '');
+        var options = field.options || {};
 
         if (field.type === 'toggle') {
-            return '<div class="console-field-full console-switch">'
+            return '<div class="console-field-full console-switch"' + attrs + '>'
                 + '<input type="checkbox" id="' + id + '" name="' + name + '"' + (truthy(value) ? ' checked' : '') + '>'
                 + '<label for="' + id + '"><strong>' + esc(field.label) + '</strong>'
                 + (field.help ? '<small>' + esc(field.help) + '</small>' : '') + '</label></div>';
         }
 
+        // Answer type: a chip per option plus the hidden input the payload reads.
+        if (field.type === 'choice') {
+            var chosen = value === null || value === undefined || value === ''
+                ? String(field.default || Object.keys(options)[0] || '')
+                : String(value);
+            var chips = Object.keys(options).map(function (key) {
+                var on = String(chosen) === String(key);
+                return '<button type="button" class="console-chip' + (on ? ' is-on' : '') + '"'
+                    + ' data-console-chip="' + name + '" data-value="' + esc(key) + '"'
+                    + ' aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(options[key]) + '</button>';
+            }).join('');
+
+            return '<div class="field console-field-full"' + attrs + '>' + label
+                + '<input type="hidden" name="' + name + '" value="' + esc(chosen) + '">'
+                + '<div class="console-chips" data-console-chips>' + chips + '</div>'
+                + help + '</div>';
+        }
+
+        // Repeatable text rows (answer options) that post as an array.
+        if (field.type === 'repeater') {
+            var rows = Array.isArray(value) ? value.slice() : [];
+            if (!rows.length) {
+                rows = [''];
+            }
+
+            return '<div class="field console-field-full"' + attrs + ' data-console-repeater>' + label
+                + '<div class="console-option-rows" data-repeater-rows>'
+                + rows.map(function (row) { return optionRowHtml(row); }).join('')
+                + '</div>'
+                + '<button type="button" class="console-add-option" data-repeater-add>+ Add option</button>'
+                + help + '</div>';
+        }
+
+        // Weekday checks (plan withdrawal schedule): chips that post an array.
+        if (field.type === 'days') {
+            var picked = Array.isArray(value) ? value.map(function (item) { return String(item); }) : [];
+            var loweredPicks = picked.map(function (item) { return item.toLowerCase(); });
+            var anyToken = String(field.any || 'daily');
+            var anyOn = loweredPicks.indexOf(anyToken.toLowerCase()) !== -1;
+            var dayButtons = Object.keys(options).map(function (key) {
+                var day = String(options[key]);
+                var on = !anyOn && loweredPicks.indexOf(day.toLowerCase()) !== -1;
+                return '<button type="button" class="console-day' + (on ? ' is-on' : '') + '"'
+                    + ' data-console-day="' + esc(day) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+                    + esc(day) + '</button>';
+            }).join('');
+            var anyButton = '<button type="button" class="console-day is-any' + (anyOn ? ' is-on' : '') + '"'
+                + ' data-console-day="' + esc(anyToken) + '" aria-pressed="' + (anyOn ? 'true' : 'false') + '">Any day</button>';
+
+            // Schedules set elsewhere ("monthly 28th") stay visible and editable.
+            var known = Object.keys(options).map(function (key) { return String(options[key]).toLowerCase(); });
+            known.push(anyToken.toLowerCase());
+            var extraButtons = picked.filter(function (token) {
+                return known.indexOf(token.toLowerCase()) === -1;
+            }).map(function (token) {
+                return '<button type="button" class="console-day is-extra is-on"'
+                    + ' data-console-day="' + esc(token) + '" aria-pressed="true">' + esc(token) + '</button>';
+            }).join('');
+
+            return '<div class="field console-field-full"' + attrs + ' data-console-days>' + label
+                + '<div class="console-chips">' + dayButtons + anyButton + extraButtons + '</div>'
+                + help + '</div>';
+        }
+
+        // Percentage grid (referral rates by generation): one input per level.
+        if (field.type === 'rates') {
+            var levels = field.levels || {};
+            var rateDefaults = field.default && typeof field.default === 'object' ? field.default : {};
+            var source = value && typeof value === 'object' ? value : rateDefaults;
+            var rateInputs = Object.keys(levels).map(function (level) {
+                var current = source[level];
+                return '<label class="console-rate"><span>' + esc(levels[level]) + '</span>'
+                    + '<span class="console-rate-input">'
+                    + '<input class="input" type="number" min="0" max="100" step="0.01"'
+                    + ' data-rate="' + esc(level) + '" value="' + esc(current === null || current === undefined ? '' : current) + '">'
+                    + '<em>%</em></span></label>';
+            }).join('');
+
+            return '<div class="field console-field-full"' + attrs + ' data-console-rates>' + label
+                + '<div class="console-rates">' + rateInputs + '</div>'
+                + help + '</div>';
+        }
+
+        // The required-answer control is rendered by syncQuestionForm() once the
+        // answer type and the option rows are known.
+        if (field.type === 'attention') {
+            return '<div class="field console-field-full"' + attrs + ' data-console-attention'
+                + ' data-value="' + esc(value === null || value === undefined ? '' : value) + '" hidden>' + label
+                + '<div data-console-attention-control></div>'
+                + help + '</div>';
+        }
+
+        // File uploads (the APK attached to an Android release). The stored file
+        // is listed with its size and public URL, a checkbox removes it, and the
+        // picker replaces it. The submit handler switches to FormData for these.
+        if (field.type === 'file') {
+            var attached = value && typeof value === 'object' ? value : null;
+            var removeName = field.removeField || ('remove_' + field.name);
+            var attachedHtml = attached
+                ? '<div class="console-file-current">'
+                    + '<span class="console-file-icon" aria-hidden="true">⬇</span>'
+                    + '<span class="console-file-meta">'
+                    + '<strong>' + esc(attached.name || 'Attached file') + '</strong>'
+                    + '<small>' + esc([
+                        attached.sizeLabel || 'Size unavailable',
+                        attached.path ? 'stored at ' + attached.path : '',
+                    ].filter(Boolean).join(' · ')) + '</small>'
+                    + '</span>'
+                    + (attached.url
+                        ? '<a class="console-file-link" href="' + esc(attached.url) + '" target="_blank" rel="noopener">Open</a>'
+                        : '')
+                    + '<label class="console-file-remove">'
+                    + '<input type="checkbox" name="' + esc(removeName) + '" data-file-remove="' + name + '">'
+                    + '<span>Remove attached file</span></label>'
+                    + '</div>'
+                : '<p class="console-file-empty">No file attached yet.</p>';
+
+            return '<div class="field console-field-full"' + attrs + ' data-console-file="' + name + '">' + label
+                + attachedHtml
+                + '<input class="console-file-input" type="file" id="' + id + '"'
+                + (field.accept ? ' accept="' + esc(field.accept) + '"' : '')
+                + ' data-file-input="' + name + '">'
+                + '<span class="console-file-note" data-file-note="' + name + '">'
+                + (attached ? 'Choose a file to replace the attached one.' : 'Choose the file to attach.')
+                + '</span>'
+                + help + '</div>';
+        }
+
         var control;
-        var options = field.options || {};
 
         if (field.type === 'select') {
             control = '<select class="select" id="' + id + '" name="' + name + '">'
@@ -313,7 +469,221 @@
         var full = field.type === 'textarea' || field.type === 'json' || field.type === 'list'
             ? ' console-field-full' : '';
 
-        return '<div class="field' + full + '">' + label + control + help + '</div>';
+        return '<div class="field' + full + '"' + attrs + '>' + label + control + help + '</div>';
+    }
+
+    // ------------------------------------------------ review-question form
+    // The question bank editor mirrors the Flutter admin screen: the answer
+    // type swaps the option rows and the "required answer" control, a rating
+    // question always uses the 1–5 scale, and a live preview shows the question
+    // the way reviewers will meet it.
+    var questionForm = cfg.key === 'review-questions';
+
+    function isChoiceType(type) {
+        return type === 'single_choice' || type === 'multiple_choice';
+    }
+
+    function questionType() {
+        return String($fields.find('[data-console-chips]').closest('[data-field]')
+            .find('input[type="hidden"]').val() || 'single_choice');
+    }
+
+    function optionValues() {
+        return $fields.find('[data-repeater-input]').map(function () {
+            return String($(this).val() || '').trim();
+        }).get().filter(function (value) { return value !== ''; });
+    }
+
+    function typeLabels() {
+        var field = null;
+        cfg.fields.forEach(function (candidate) {
+            if (candidate.name === 'type') {
+                field = candidate;
+            }
+        });
+        return (field && field.options) || {};
+    }
+
+    function attentionLabel(type) {
+        if (type === 'multiple_choice') {
+            return 'Required answer(s)';
+        }
+        if (type === 'confirmation') {
+            return 'Required response';
+        }
+        if (type === 'rating') {
+            return 'Required rating';
+        }
+        if (type === 'long_text') {
+            return 'Required phrase';
+        }
+        return 'Required answer';
+    }
+
+    function attentionHint(type) {
+        if (type === 'multiple_choice') {
+            return 'Enter the exact option labels, separated by commas.';
+        }
+        if (type === 'rating') {
+            return 'Enter a number inside the 1–5 rating scale.';
+        }
+        if (type === 'long_text') {
+            return 'The reviewer\'s answer must include this phrase.';
+        }
+        return 'Choose the response the prompt requires.';
+    }
+
+    function attentionControl(type, options, current) {
+        var name = 'attention_check_answer';
+        var id = 'console-field-attention_check_answer';
+
+        if (type === 'single_choice') {
+            if (!options.length) {
+                return '<p class="field-help">Add answer options first — the required answer is one of them.</p>';
+            }
+            var keep = options.indexOf(current) !== -1 ? current : '';
+            return '<select class="select" id="' + id + '" name="' + name + '">'
+                + '<option value="">—</option>'
+                + options.map(function (option) {
+                    return '<option value="' + esc(option) + '"' + (option === keep ? ' selected' : '') + '>'
+                        + esc(option) + '</option>';
+                }).join('')
+                + '</select>';
+        }
+
+        if (type === 'confirmation') {
+            var lowered = String(current).toLowerCase();
+            var yes = lowered === 'true' || lowered === '1' || lowered === 'yes';
+            var no = lowered === 'false' || lowered === '0' || lowered === 'no';
+            return '<select class="select" id="' + id + '" name="' + name + '">'
+                + '<option value="">—</option>'
+                + '<option value="true"' + (yes ? ' selected' : '') + '>Yes / confirmed</option>'
+                + '<option value="false"' + (no ? ' selected' : '') + '>No / not confirmed</option>'
+                + '</select>';
+        }
+
+        if (type === 'rating') {
+            var numeric = /^\d+(\.\d+)?$/.test(String(current)) ? String(current) : '';
+            return '<input class="input" id="' + id + '" name="' + name + '" type="number" min="1" max="5" step="1"'
+                + ' value="' + esc(numeric) + '" placeholder="1 – 5">';
+        }
+
+        if (type === 'multiple_choice') {
+            return '<input class="input" id="' + id + '" name="' + name + '" type="text" value="' + esc(current)
+                + '" placeholder="Option A, Option B">';
+        }
+
+        return '<input class="input" id="' + id + '" name="' + name + '" type="text" value="' + esc(current)
+            + '" placeholder="Phrase the answer must contain">';
+    }
+
+    function answerPreview(type, options) {
+        if (isChoiceType(type)) {
+            if (!options.length) {
+                return '<span class="console-preview-empty">Add options to preview the answer list.</span>';
+            }
+            var single = type === 'single_choice';
+            return options.map(function (option) {
+                return '<span class="console-preview-option">' + (single ? '◯' : '☐') + ' ' + esc(option) + '</span>';
+            }).join('');
+        }
+
+        if (type === 'rating') {
+            return '<span class="console-preview-stars">★★★★☆</span>';
+        }
+
+        if (type === 'confirmation') {
+            return '<span class="console-preview-option">☐ I confirm this is my honest review</span>';
+        }
+
+        return '<div class="console-preview-textbox">Long answer…</div>';
+    }
+
+    function ensureQuestionPreview() {
+        if (!questionForm || $fields.find('[data-console-preview]').length) {
+            return;
+        }
+
+        $fields.append('<section class="console-fieldset">'
+            + '<div class="console-fieldset-title">Preview</div>'
+            + '<div class="console-preview" data-console-preview>'
+            + '<div class="console-preview-head">Reviewer preview · <span data-preview-type></span></div>'
+            + '<p class="console-preview-prompt" data-preview-prompt></p>'
+            + '<p class="console-preview-hint" data-preview-hint hidden></p>'
+            + '<div class="console-preview-answer" data-preview-answer></div>'
+            + '</div></section>');
+    }
+
+    function syncQuestionForm() {
+        if (!questionForm) {
+            return;
+        }
+
+        var type = questionType();
+        var options = optionValues();
+        var choice = isChoiceType(type);
+
+        $fields.find('[data-field="options"]').prop('hidden', !choice);
+
+        var $attention = $fields.find('[data-console-attention]');
+        var wantsAttention = $fields.find('[name="is_attention_check"]').is(':checked');
+        $attention.prop('hidden', !wantsAttention);
+
+        if (wantsAttention) {
+            var $control = $attention.find('[data-console-attention-control]');
+            var current = $control.find('[name="attention_check_answer"]').val();
+            if (current === undefined) {
+                current = String($attention.attr('data-value') || '');
+            }
+            $control.html(
+                attentionControl(type, options, String(current))
+                + '<p class="field-help">' + attentionHint(type) + '</p>'
+            );
+            $attention.find('label').first().text(attentionLabel(type));
+            $attention.attr('data-value', String(current));
+        }
+
+        var prompt = String($fields.find('[name="prompt"]').val() || '').trim();
+        var hint = String($fields.find('[name="hint"]').val() || '').trim();
+        var labels = typeLabels();
+        var $preview = $fields.find('[data-console-preview]');
+
+        $preview.find('[data-preview-type]').text(labels[type] || type);
+        $preview.find('[data-preview-prompt]')
+            .toggleClass('is-empty', !prompt)
+            .text(prompt || 'Your question prompt appears here');
+        $preview.find('[data-preview-hint]').prop('hidden', !hint).text(hint);
+        $preview.find('[data-preview-answer]').html(answerPreview(type, options));
+    }
+
+    function renumberOptions() {
+        var total = $fields.find('.console-option-row').length;
+        $fields.find('.console-option-row').each(function (index) {
+            var $row = $(this);
+            $row.find('.console-option-index').text(index + 1);
+            $row.find('[data-repeater-remove]').prop('disabled', total <= 1);
+        });
+        // The server caps a question at 20 options; stop the form at the same
+        // limit instead of letting the save fail.
+        $fields.find('[data-repeater-add]').prop('disabled', total >= 20);
+    }
+
+    /**
+     * Fields can be limited to some values of another field (`showWhen`, used by
+     * the APK upload: Android only). Hidden fields are skipped when collecting,
+     * so an iOS release never posts an APK or a removal flag for one.
+     */
+    function syncConditionalFields() {
+        $fields.find('[data-show-when]').each(function () {
+            var $wrapper = $(this);
+            var condition = $wrapper.data('show-when');
+            if (!condition || !condition.field) {
+                return;
+            }
+            var current = String($fields.find('[name="' + condition.field + '"]').val() || '');
+            var allowed = (condition.values || []).map(function (item) { return String(item); });
+            $wrapper.prop('hidden', allowed.indexOf(current) === -1);
+        });
     }
 
     function renderFields(values) {
@@ -336,6 +706,11 @@
                 + group.fields.map(function (field) { return fieldHtml(field, values[field.name]); }).join('')
                 + '</div></section>';
         }).join(''));
+
+        renumberOptions();
+        ensureQuestionPreview();
+        syncQuestionForm();
+        syncConditionalFields();
     }
 
     function openEditor(row) {
@@ -358,6 +733,12 @@
         }
 
         renderFields(values);
+
+        // Create-only fields (an immutable key) are dropped when editing.
+        if (row) {
+            $fields.find('[data-create-only]').remove();
+        }
+
         $error.prop('hidden', true).text('');
         $drawer.prop('hidden', false);
         $('body').css('overflow', 'hidden');
@@ -378,6 +759,63 @@
         var payload = {};
 
         cfg.fields.forEach(function (field) {
+            // A conditional field that does not apply (an APK on an iOS release)
+            // is neither collected nor allowed to clear its column.
+            var $wrapper = $fields.find('[data-field="' + field.name + '"]');
+            if ($wrapper.length && $wrapper.prop('hidden')) {
+                return;
+            }
+
+            // File fields post a File for FormData plus the removal flag.
+            if (field.type === 'file') {
+                var $picker = $fields.find('[data-file-input="' + field.name + '"]');
+                var picked = $picker.length && $picker[0].files && $picker[0].files.length
+                    ? $picker[0].files[0]
+                    : null;
+                payload[field.name] = picked;
+                payload[field.removeField || ('remove_' + field.name)] =
+                    $fields.find('[data-file-remove="' + field.name + '"]').is(':checked');
+                return;
+            }
+
+            // Repeatable rows carry no name attribute: they post as an array.
+            if (field.type === 'repeater') {
+                payload[field.name] = optionValues();
+                return;
+            }
+
+            // Day pickers and percentage grids post their own structured values.
+            if (field.type === 'days') {
+                var days = [];
+                $fields.find('[data-field="' + field.name + '"] [data-console-day].is-on').each(function () {
+                    days.push(String($(this).attr('data-console-day')));
+                });
+                payload[field.name] = days;
+                return;
+            }
+
+            if (field.type === 'rates') {
+                var rates = {};
+                $fields.find('[data-field="' + field.name + '"] [data-rate]').each(function () {
+                    var level = String($(this).attr('data-rate'));
+                    var raw = String($(this).val() || '').trim();
+                    rates[level] = raw === '' ? null : raw;
+                });
+                payload[field.name] = rates;
+                return;
+            }
+
+            // A hidden attention answer has to clear the column on save.
+            if (field.type === 'attention') {
+                var $wrapper = $fields.find('[data-console-attention]');
+                if (!$wrapper.length) {
+                    return;
+                }
+                var answer = $wrapper.prop('hidden') ? '' : $wrapper.find('[name="attention_check_answer"]').val();
+                payload[field.name] = answer === undefined || answer === '' ? null : answer;
+                return;
+            }
+
             var $input = $fields.find('[name="' + field.name + '"]');
             if (!$input.length) {
                 return;
@@ -407,6 +845,78 @@
             load();
         }, 280);
     });
+
+    // The platform picker decides whether the APK upload applies.
+    $fields.on('change', 'select, input, textarea', function () {
+        syncConditionalFields();
+    });
+
+    // Show the chosen file next to the picker (it cannot be prefilled).
+    $fields.on('change', '[data-file-input]', function () {
+        var name = String($(this).attr('data-file-input') || '');
+        var $note = $fields.find('[data-file-note="' + name + '"]');
+        var picked = this.files && this.files.length ? this.files[0] : null;
+
+        if ($note.length) {
+            $note.text(picked
+                ? picked.name + (picked.size ? ' · ' + (picked.size / (1024 * 1024)).toFixed(1) + ' MB' : '') + ' will be uploaded when you save.'
+                : 'Choose the file to attach.');
+        }
+
+        // Picking a file cancels a pending removal.
+        if (picked) {
+            $fields.find('[data-file-remove="' + name + '"]').prop('checked', false);
+        }
+    });
+
+    // Withdrawal-day chips: weekdays stack, but "Any day" is exclusive.
+    $fields.on('click', '[data-console-day]', function () {
+        var $chip = $(this);
+        var turningOn = !$chip.hasClass('is-on');
+
+        if (turningOn && $chip.hasClass('is-any')) {
+            $fields.find('[data-console-day]').not($chip).removeClass('is-on').attr('aria-pressed', 'false');
+        } else if (turningOn) {
+            $fields.find('[data-console-day].is-any').removeClass('is-on').attr('aria-pressed', 'false');
+        }
+
+        $chip.toggleClass('is-on', turningOn).attr('aria-pressed', turningOn ? 'true' : 'false');
+    });
+
+    if (questionForm) {
+        $fields.on('click', '[data-console-chip]', function () {
+            var $chip = $(this);
+            var $group = $chip.closest('[data-console-chips]');
+            $group.find('.console-chip').removeClass('is-on').attr('aria-pressed', 'false');
+            $chip.addClass('is-on').attr('aria-pressed', 'true');
+            $group.closest('[data-field]').find('input[type="hidden"]').val(String($chip.data('value')));
+            syncQuestionForm();
+        });
+
+        $fields.on('input', '[data-repeater-input], [name="prompt"], [name="hint"]', syncQuestionForm);
+        $fields.on('change', '[name="is_attention_check"]', syncQuestionForm);
+
+        $fields.on('click', '[data-repeater-add]', function () {
+            if ($fields.find('.console-option-row').length >= 20) {
+                return;
+            }
+            var $rows = $fields.find('[data-repeater-rows]');
+            $rows.append(optionRowHtml(''));
+            renumberOptions();
+            syncQuestionForm();
+            $rows.find('[data-repeater-input]').last().trigger('focus');
+        });
+
+        $fields.on('click', '[data-repeater-remove]', function () {
+            // The editor keeps one empty row instead of an empty list.
+            if ($fields.find('.console-option-row').length <= 1) {
+                return;
+            }
+            $(this).closest('.console-option-row').remove();
+            renumberOptions();
+            syncQuestionForm();
+        });
+    }
 
     $filters.on('change', '[data-console-filter]', function () {
         state[$(this).data('console-filter')] = $(this).val() || '';
@@ -537,22 +1047,67 @@
         });
     });
 
+    function hasFileFields() {
+        return cfg.fields.some(function (field) { return field.type === 'file'; });
+    }
+
+    /**
+     * multipart/form-data version of the collected payload: needed whenever a
+     * console has an upload, because a File cannot travel in JSON. Booleans
+     * become 1/0 and empty values become an empty string, which the server
+     * normalises back to null (that is how a cleared date or URL is sent).
+     */
+    function toFormData(payload, creating) {
+        var body = new FormData();
+
+        // PHP only fills $_POST/$_FILES for POST requests, so an upload update is
+        // posted with method spoofing instead of a real PATCH.
+        if (!creating) {
+            body.append('_method', 'PATCH');
+        }
+
+        Object.keys(payload).forEach(function (key) {
+            var value = payload[key];
+
+            if (typeof File !== 'undefined' && value instanceof File) {
+                body.append(key, value, value.name);
+            } else if (typeof value === 'boolean') {
+                body.append(key, value ? '1' : '0');
+            } else if (value === null || value === undefined) {
+                body.append(key, '');
+            } else {
+                body.append(key, String(value));
+            }
+        });
+
+        return body;
+    }
+
     $form.on('submit', function (event) {
         event.preventDefault();
 
         var creating = !editingId;
         var id = editingId;
         var url = creating ? cfg.endpoints.store : cfg.endpoints.update.replace('__id__', id);
+        var payload = collect();
 
         $save.prop('disabled', true).text('Saving…');
         $error.prop('hidden', true).text('');
 
-        ajax({
-            url: url,
-            method: creating ? 'POST' : 'PATCH',
-            contentType: 'application/json',
-            data: JSON.stringify(collect())
-        })
+        ajax(hasFileFields()
+            ? {
+                url: url,
+                method: 'POST',
+                data: toFormData(payload, creating),
+                processData: false,
+                contentType: false
+            }
+            : {
+                url: url,
+                method: creating ? 'POST' : 'PATCH',
+                contentType: 'application/json',
+                data: JSON.stringify(payload)
+            })
             .done(function (response) {
                 closeEditor();
                 toast(response.message || 'Saved.');

@@ -1279,12 +1279,15 @@ class AuthApi {
             filename: fileName,
           ),
         );
+      // An APK is tens of megabytes: the 15s a JSON call can afford is not
+      // enough to push one over mobile data, and a timeout here reads as "the
+      // upload failed" when the server is simply still receiving it.
       final streamed = await _client
           .send(request)
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 120));
       return _decodeResponse(
         await http.Response.fromStream(streamed)
-            .timeout(const Duration(seconds: 30)),
+            .timeout(const Duration(seconds: 60)),
       );
     } on http.ClientException {
       throw const AuthException(
@@ -1334,10 +1337,15 @@ class AuthApi {
   }
 
   Future<Map<String, dynamic>> _decodeResponse(http.Response response) async {
-    final responseBody = response.body;
-    final decoded = responseBody.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(responseBody);
+    final decoded = _tryDecode(response.body);
+    final failed = response.statusCode < 200 || response.statusCode >= 300;
+    // A proxy's refusal (413) or bad-gateway page is HTML, or empty: there is no
+    // JSON envelope to read, so answer with the status instead of a guess.
+    if (decoded == null || (failed && decoded is Map && decoded.isEmpty))
+      throw AuthException(
+        _nonJsonMessage(response.statusCode),
+        unauthorized: response.statusCode == 401,
+      );
     if (decoded is! Map<String, dynamic>)
       throw const AuthException('The server returned an invalid response.');
     if (response.statusCode < 200 || response.statusCode >= 300)
@@ -1628,6 +1636,29 @@ class AuthApi {
     } on FormatException {
       throw const AuthException('The server returned an unreadable response.');
     }
+  }
+
+  /// Decode a response body, or null when it is not JSON at all.
+  Object? _tryDecode(String body) {
+    if (body.isEmpty) return <String, dynamic>{};
+    try {
+      return jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// The message for a response that is not our JSON envelope. A reverse proxy
+  /// in front of the API answers with HTML before PHP runs, and an oversized
+  /// upload is refused there (413) rather than by Laravel's validation: the
+  /// file never reaches the application, so the limit to raise lives on the web
+  /// server (`client_max_body_size` / `LimitRequestBody`) and in `post_max_size`.
+  String _nonJsonMessage(int statusCode) {
+    if (statusCode == 413)
+      return 'The server refused the upload: the file is larger than the server accepts (HTTP 413).';
+    if (statusCode == 502 || statusCode == 503 || statusCode == 504)
+      return 'The server is unavailable right now (HTTP $statusCode). Please try again in a moment.';
+    return 'The server returned an unreadable response (HTTP $statusCode).';
   }
 
   String _messageFrom(Map<String, dynamic> json) {
