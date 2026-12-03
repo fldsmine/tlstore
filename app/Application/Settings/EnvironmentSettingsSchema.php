@@ -196,7 +196,7 @@ final class EnvironmentSettingsSchema
                         'keys' => [
                             'GEMINI_API_KEY' => ['label' => 'API key', 'type' => 'secret'],
                             'GEMINI_BASE_URL' => ['label' => 'Base URL', 'type' => 'url', 'default' => 'https://generativelanguage.googleapis.com'],
-                            'GEMINI_MODEL' => ['label' => 'Model', 'type' => 'text', 'default' => 'gemini-3.8-flash'],
+                            'GEMINI_MODEL' => ['label' => 'Model', 'type' => 'text', 'default' => 'gemini-3.5-flash-lite'],
                         ],
                     ],
                     'groq' => [

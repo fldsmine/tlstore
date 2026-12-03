@@ -116,7 +116,7 @@ return [
             'name' => 'gemini-flash',
             'driver' => 'gemini',
             'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com'),
-            'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),
+            'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
             'api_key' => env('GEMINI_API_KEY'),
             'temperature' => 0.9,
             'weight' => 2,
