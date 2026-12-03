@@ -2,6 +2,7 @@
 
 namespace App\Features\Admin\Http\Controllers\Web;
 
+use App\Application\Support\Uploads;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Features\Admin\Support\ModuleConsoles;
 use Illuminate\Database\Eloquent\Builder;
@@ -386,7 +387,18 @@ final class ModuleConsoleController
 
             if ($request->hasFile($name)) {
                 $directory = trim((string) ($field['directory'] ?? 'uploads'), '/');
-                $path = $request->file($name)->store($directory, $disk);
+                // A field that declares an `extension` (the APK) is stored under
+                // that name: `store()` would name the file after the sniffed MIME
+                // type, and an APK that sniffs as a ZIP would land as `*.zip`.
+                $extension = is_string($field['extension'] ?? null) ? trim($field['extension']) : '';
+
+                try {
+                    $path = $extension !== ''
+                        ? Uploads::storeWithExtension($request->file($name), $extension, $directory, $disk)
+                        : $request->file($name)->store($directory, $disk);
+                } catch (\Throwable) {
+                    $path = null;
+                }
 
                 if (! is_string($path) || $path === '') {
                     throw ValidationException::withMessages([$name => 'That file could not be stored. Try again.']);

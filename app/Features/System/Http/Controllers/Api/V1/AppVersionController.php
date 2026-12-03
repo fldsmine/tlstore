@@ -3,13 +3,16 @@
 namespace App\Features\System\Http\Controllers\Api\V1;
 
 use App\Application\Support\Media;
+use App\Application\Support\Uploads;
 use App\Models\AppVersion;
 use App\Models\AuditLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class AppVersionController
 {
@@ -63,7 +66,7 @@ final class AppVersionController
         $data['created_by'] = $request->user()->id;
         $publish = $request->boolean('publish_now');
         unset($data['apk'], $data['publish_now'], $data['remove_apk']);
-        if ($request->hasFile('apk')) $data['direct_download_path'] = $request->file('apk')->store('app-releases', 'public');
+        if ($request->hasFile('apk')) $data['direct_download_path'] = $this->storeApk($request->file('apk'));
         if ($publish) $data['published_at'] = now();
         $version = AppVersion::query()->create($data);
         $this->audit($request, 'app_version.created', $version, null);
@@ -81,7 +84,7 @@ final class AppVersionController
         }
         if ($request->hasFile('apk')) {
             if ($appVersion->direct_download_path) Storage::disk('public')->delete($appVersion->direct_download_path);
-            $data['direct_download_path'] = $request->file('apk')->store('app-releases', 'public');
+            $data['direct_download_path'] = $this->storeApk($request->file('apk'));
         }
         if ($request->boolean('publish_now') && ! $appVersion->published_at) $data['published_at'] = now();
         $appVersion->fill($data)->save();
@@ -109,10 +112,30 @@ final class AppVersionController
             'direct_download_url' => ['nullable', 'url', 'max:2048'], 'play_store_url' => ['nullable', 'url', 'max:2048'], 'app_store_url' => ['nullable', 'url', 'max:2048'],
             'force_update' => ['sometimes', 'boolean'], 'is_active' => ['sometimes', 'boolean'],
             'publish_now' => ['sometimes', 'boolean'], 'remove_apk' => ['sometimes', 'boolean'],
-            'apk' => ['nullable', 'file', 'mimes:apk', 'max:204800'],
+            // Same rule as the console: the name must end in `.apk`, the bytes
+            // must be a ZIP container. `mimes:apk` would reject a build on hosts
+            // whose `fileinfo` calls it a plain ZIP.
+            'apk' => Uploads::apkRules(),
         ]);
         $data['minimum_supported_build'] = $data['minimum_supported_build'] ?? 0;
         return $data;
+    }
+
+    /**
+     * Store the posted build under its `.apk` name.
+     *
+     * The admin app uploads to the same `app-releases/` folder as the console,
+     * so it must not let PHP name the file after the MIME type it sniffs: an
+     * APK is a ZIP container and can be detected as `application/zip`, which
+     * used to save the release as `*.zip`.
+     */
+    private function storeApk(UploadedFile $file): string
+    {
+        try {
+            return Uploads::storeApk($file);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['apk' => 'That file could not be stored. Try again.']);
+        }
     }
 
     private function present(AppVersion $version): array

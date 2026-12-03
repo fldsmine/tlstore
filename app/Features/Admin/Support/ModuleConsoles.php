@@ -4,6 +4,7 @@ namespace App\Features\Admin\Support;
 
 use App\Application\Money\CurrencyMinorUnits;
 use App\Application\Support\Media;
+use App\Application\Support\Uploads;
 use App\Enums\BillingInterval;
 use App\Enums\CampaignStatus;
 use App\Enums\ReviewQuestionType;
@@ -817,13 +818,17 @@ final class ModuleConsoles
                 // (same column, folder and limit as the admin API); both surfaces
                 // share `app-releases/`, so a release uploaded from either one is
                 // served by `/download/android` and the update check.
-                self::field('apk', 'Android APK', 'Distribution', 'file', ['nullable', 'file', 'max:204800'], [
+                // `extension` pins the stored file's name: an APK is a ZIP
+                // container, so letting `store()` name it after the sniffed MIME
+                // type writes a `.zip` on hosts that report `application/zip`.
+                self::field('apk', 'Android APK', 'Distribution', 'file', Uploads::apkRules(), [
                     'column' => 'direct_download_path',
                     'disk' => 'public',
                     'directory' => 'app-releases',
+                    'extension' => Uploads::APK_EXTENSION,
                     'accept' => '.apk',
                     'removeField' => 'remove_apk',
-                    'help' => 'Upload the signed .apk (max 200 MB). Leave empty to keep the attached file. Served by /download/android.',
+                    'help' => 'Upload the signed .apk (max 200 MB); it is stored with its .apk name. Leave empty to keep the attached file. Served by /download/android.',
                     'showWhen' => ['field' => 'platform', 'values' => ['android']],
                 ]),
                 self::field('play_store_url', 'Google Play URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
