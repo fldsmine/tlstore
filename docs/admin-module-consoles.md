@@ -100,7 +100,8 @@ definition (`roles`) and defaults to `ModuleConsoles::ROLES`.
   the other fields, used by the question bank), `days` (weekday checks posted as
   an array of day names), `rates` (one percentage input per generation level)
   and `file` (an upload that writes a stored path into its `column`, with a
-  "remove attached file" flag — used by the app release APK). A field can also
+  "remove attached file" flag — used by the app release APK; see `extension`
+  below). A field can also
   carry `showWhen` to appear only for some values of another field (the APK
   picker is Android-only); the console then posts `multipart/form-data` with
   `_method=PATCH` on an update instead of JSON.
@@ -164,6 +165,13 @@ definition (`roles`) and defaults to `ModuleConsoles::ROLES`.
   [app-downloads.md](app-downloads.md).
 * **APK storage** is a `file` field: it writes `direct_download_path`, never a
   column of its own, and the previous file is deleted only after the row saves.
+  A `file` field that declares `extension` (`'extension' => 'apk'`) is stored as
+  `app-releases/<random>.apk` through `App\Application\Support\Uploads`;
+  without it the file is named by `store()`, which derives the extension from
+  the MIME type PHP sniffs in the bytes and turns an APK into a `*.zip`. The
+  companion rules are `extensions:apk` + a ZIP-container `mimetypes:` list, not
+  `mimes:apk` — the latter compares the *sniffed* extension, so it rejects the
+  builds it should accept on hosts that call an APK a plain ZIP.
 * **Question templates** link straight to the existing version builder
   (`/admin/review-templates/{id}/versions`), where versions are composed and
   published.

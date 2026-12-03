@@ -76,20 +76,38 @@
         }, 3600);
     }
 
+    // What to show when a request fails. Laravel answers with JSON we can pick
+    // apart; a reverse proxy in front of it (an nginx 413 for an oversized
+    // upload, a 502/504, a maintenance page) answers with HTML *before PHP
+    // runs*, so the status code is the only thing to go on.
     function firstError(xhr) {
         var body = xhr.responseJSON;
-        if (!body) {
-            return null;
-        }
-        if (body.errors) {
-            var keys = Object.keys(body.errors);
-            for (var i = 0; i < keys.length; i += 1) {
-                if (body.errors[keys[i]] && body.errors[keys[i]].length) {
-                    return body.errors[keys[i]][0];
+
+        if (body) {
+            if (body.errors) {
+                var keys = Object.keys(body.errors);
+                for (var i = 0; i < keys.length; i += 1) {
+                    if (body.errors[keys[i]] && body.errors[keys[i]].length) {
+                        return body.errors[keys[i]][0];
+                    }
                 }
             }
+            if (body.message) {
+                return body.message;
+            }
         }
-        return body.message || null;
+
+        if (xhr.status === 413) {
+            return 'The server refused the upload (HTTP 413). The file is larger than the server accepts — raise client_max_body_size (nginx) / LimitRequestBody (Apache) and post_max_size, then try again.';
+        }
+        if (xhr.status === 0) {
+            return 'The connection dropped before the server answered. Check your connection and try again.';
+        }
+        if (xhr.status >= 500) {
+            return 'The server failed while handling that request (HTTP ' + xhr.status + '). Try again, and check the server log if it keeps happening.';
+        }
+
+        return null;
     }
 
     // ---------------------------------------------------------------- render
