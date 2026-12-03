@@ -101,7 +101,6 @@ Route::post('/contact', [ContactController::class, 'store'])->middleware('thrott
 
 Route::get('/ref/{code}', function (string $code) use ($webAppUrl) {
     abort_unless(preg_match('/^[A-Za-z0-9_-]{1,64}$/', $code) === 1, 404);
-	phpinfo(); die;
 
     return response()->view('referral-redirect', [
         'referralCode' => strtoupper($code),

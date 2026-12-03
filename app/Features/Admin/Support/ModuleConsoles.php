@@ -817,7 +817,7 @@ final class ModuleConsoles
                 // (same column, folder and limit as the admin API); both surfaces
                 // share `app-releases/`, so a release uploaded from either one is
                 // served by `/download/android` and the update check.
-                self::field('apk', 'Android APK', 'Distribution', 'file', ['nullable', 'file', 'mimes:apk', 'max:204800'], [
+                self::field('apk', 'Android APK', 'Distribution', 'file', ['nullable', 'file', 'max:204800'], [
                     'column' => 'direct_download_path',
                     'disk' => 'public',
                     'directory' => 'app-releases',
