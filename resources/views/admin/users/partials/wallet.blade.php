@@ -53,13 +53,36 @@
                     </select>
                 </div>
                 <div class="field">
-                    <label for="amount_minor">Amount (minor units, {{ $account->wallet_currency }})</label>
-                    <input class="input" id="amount_minor" name="amount_minor" type="number" min="1" step="1" required>
-                    <span class="field-help">100 = 1.00 {{ $account->wallet_currency }}. Every adjustment posts a ledger entry.</span>
+                    <label for="amount">Amount ({{ $calculator['currency'] }})</label>
+                    <input class="input" id="amount" name="amount" type="number" min="{{ $calculator['step'] }}" step="{{ $calculator['step'] }}" inputmode="decimal" placeholder="{{ $calculator['example'] }}" required>
                 </div>
                 <div class="field">
                     <label for="reason">Reason</label>
                     <input class="input" id="reason" name="reason" required minlength="4" maxlength="500" placeholder="Shown on the ledger entry">
+                </div>
+                <div class="field full">
+                    <div data-wallet-calc
+                         data-currency="{{ $calculator['currency'] }}"
+                         data-target="{{ $calculator['target'] }}"
+                         data-rate="{{ $calculator['rate'] ?? '' }}"
+                         style="display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#f7faf8">
+                        <div style="display:flex;justify-content:space-between;gap:14px;align-items:baseline">
+                            <span class="muted" style="font-size:12px">Amount entered</span>
+                            <strong data-calc-entered style="font-variant-numeric:tabular-nums">—</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;gap:14px;align-items:baseline">
+                            <span class="muted" style="font-size:12px">Equivalent in {{ $calculator['target'] }}</span>
+                            <strong data-calc-value style="font-variant-numeric:tabular-nums">—</strong>
+                        </div>
+                        <div class="muted" data-calc-note style="font-size:11px">
+                            @if($calculator['pair'])
+                                {{ $calculator['pair'] }}@if($calculator['fresh']) · rates updated {{ $calculator['fresh'] }}@endif
+                                @if($calculator['stale'])<span class="badge gold">stale rate</span>@endif
+                            @else
+                                No {{ $calculator['currency'] }} → {{ $calculator['target'] }} rate on file yet. Add one on the Exchange rates page and this box starts converting.
+                            @endif
+                        </div>
+                    </div>
                 </div>
                 <div class="field full"><button class="button" type="submit">Post adjustment</button></div>
             </form>

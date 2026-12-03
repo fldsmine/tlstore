@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../services/media_url.dart';
+import '../../../../core/utils/compact_number.dart';
 import '../../../../core/utils/helper.dart';
 
 /// Compact store-style card for an app review campaign.
@@ -48,6 +49,7 @@ class AppListingCard extends StatelessWidget {
     final screenshots = _screenshots;
     final location = item['location']?.toString();
     final iconUrl = MediaUrl.resolve(app['app_icon']?.toString());
+    final totalReviews = compactCountValue(app['total_reviews']);
     final radius = BorderRadius.circular(16);
 	  final storeInfo = getStoreInfo(app['store']?.toString());
 
@@ -130,6 +132,12 @@ class AppListingCard extends StatelessWidget {
                       icon: Icons.location_on_outlined,
                       label: location,
                       color: scheme.secondary,
+                    ),
+                  if (totalReviews != null && totalReviews > 0)
+                    _Pill(
+                      icon: Icons.reviews_outlined,
+                      label: '${compactCount(totalReviews)} reviews',
+                      color: scheme.onSurfaceVariant,
                     ),
                   if (app['rating'] != null)
                     _Pill(

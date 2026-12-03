@@ -222,7 +222,7 @@ class AdminUsersAreaTest extends TestCase
         $payload = [
             'wallet_type' => 'share',
             'direction' => 'credit',
-            'amount_minor' => 25000,
+            'amount' => 250,
             'reason' => 'Goodwill credit for a delayed payout',
         ];
 
@@ -248,10 +248,10 @@ class AdminUsersAreaTest extends TestCase
             ->post(route('admin.users.action', [$user->id, 'wallet-adjustment']), [
                 'wallet_type' => 'share',
                 'direction' => 'debit',
-                'amount_minor' => 500,
+                'amount' => 5,
                 'reason' => 'Clawback attempt',
             ])
-            ->assertSessionHasErrors('amount_minor');
+            ->assertSessionHasErrors('amount');
     }
 
     public function test_banning_revokes_sessions_and_unbanning_restores_access(): void
