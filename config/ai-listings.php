@@ -126,7 +126,7 @@ return [
             'name' => 'groq-llama',
             'driver' => 'openai',
             'base_url' => env('GROQ_BASE_URL', 'https://api.groq.com/openai/v1'),
-            'model' => env('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+            'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),
             'api_key' => env('GROQ_API_KEY'),
             'temperature' => 0.8,
             'weight' => 1,

@@ -205,7 +205,7 @@ final class EnvironmentSettingsSchema
                         'keys' => [
                             'GROQ_API_KEY' => ['label' => 'API key', 'type' => 'secret'],
                             'GROQ_BASE_URL' => ['label' => 'Base URL', 'type' => 'url', 'default' => 'https://api.groq.com/openai/v1'],
-                            'GROQ_MODEL' => ['label' => 'Model', 'type' => 'text', 'default' => 'llama-3.3-70b-versatile'],
+                            'GROQ_MODEL' => ['label' => 'Model', 'type' => 'text', 'default' => 'openai/gpt-oss-120b'],
                         ],
                     ],
                     'openrouter' => [
