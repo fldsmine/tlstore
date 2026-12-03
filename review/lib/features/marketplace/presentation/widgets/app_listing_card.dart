@@ -150,7 +150,7 @@ class AppListingCard extends StatelessWidget {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: onTap,
-                    child: Text('View Review & Earn'),
+                    child: Text('View, Review & Earn'),
                   ),
                 ),
               ],
