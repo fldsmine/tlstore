@@ -15,6 +15,8 @@ use App\Models\ReviewTemplateVersionQuestion;
 use App\Models\SubscriptionPlan;
 use App\Models\UserRankLevel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -237,6 +239,162 @@ class AdminModuleConsoleTest extends TestCase
 
         $this->assertFalse((bool) $plan->refresh()->is_active);
         $this->assertSame(1, AuditLog::query()->where('action', 'console.subscription-plans.toggled')->count());
+    }
+
+    public function test_plans_store_withdrawal_days_and_referral_rates_by_generation(): void
+    {
+        $admin = $this->admin('super_admin');
+
+        $base = [
+            'plan_key' => 'tiered-plan',
+            'name' => 'Tiered plan',
+            'product_type' => 'marketplace_access',
+            'billing_interval' => 'monthly',
+            'duration_count' => 1,
+            'price_minor' => 400000,
+            'currency' => 'NGN',
+            'is_active' => true,
+            'is_special' => false,
+            'addons' => false,
+        ];
+
+        // Same payload the drawer posts: weekday names and one value per level.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'subscription-plans'), $base + [
+                'withdrawal_days' => ['Thursday', 'monday', 'Monday'],
+                'subscription_referral_tiers' => ['1' => '12.5', '2' => '4', '3' => '1'],
+                'task_referral_tiers' => ['1' => '10', '2' => '', '3' => '2'],
+            ])
+            ->assertCreated();
+
+        $plan = SubscriptionPlan::query()->where('plan_key', 'tiered-plan')->firstOrFail();
+
+        // Weekdays are canonicalised, de-duplicated and stored in week order.
+        $this->assertSame(['Monday', 'Thursday'], $plan->withdrawal_days);
+
+        // Levels are floats and the legacy single-rate column follows level 1.
+        $this->assertSame(12.5, (float) $plan->subscription_referral_tiers[1]);
+        $this->assertSame(4.0, (float) $plan->subscription_referral_tiers[2]);
+        $this->assertSame(1.0, (float) $plan->subscription_referral_tiers[3]);
+        $this->assertSame(12.5, (float) $plan->subscription_referral_percent);
+
+        // A blank level keeps its default instead of dropping to zero.
+        $this->assertSame(10.0, (float) $plan->task_referral_tiers[1]);
+        $this->assertSame(5.0, (float) $plan->task_referral_tiers[2]);
+        $this->assertSame(2.0, (float) $plan->task_referral_tiers[3]);
+        $this->assertSame(10.0, (float) $plan->task_referral_percent);
+
+        // The card summarises the schedule and the level-1 referral rates.
+        $this->actingAs($admin, 'admin')
+            ->getJson(route('admin.console.data', 'subscription-plans'))
+            ->assertOk()
+            ->assertJsonPath('items.0.facts.4.label', 'Payout days')
+            ->assertJsonPath('items.0.facts.4.value', 'Monday, Thursday')
+            ->assertJsonPath('items.0.facts.5.label', 'Referral L1')
+            ->assertJsonPath('items.0.facts.5.value', '12.5% / 10%');
+
+        // The drawer reads them back in the shapes it renders.
+        $values = $this->actingAs($admin, 'admin')
+            ->getJson(route('admin.console.data', 'subscription-plans'))
+            ->assertOk()
+            ->json('items.0.values');
+
+        $this->assertSame(['Monday', 'Thursday'], $values['withdrawal_days']);
+        $this->assertSame(12.5, (float) $values['subscription_referral_tiers'][1]);
+        $this->assertSame(2.0, (float) $values['task_referral_tiers'][3]);
+    }
+
+    public function test_any_day_collapses_the_withdrawal_schedule_and_bad_rates_are_rejected(): void
+    {
+        $admin = $this->admin('super_admin');
+
+        $base = [
+            'plan_key' => 'daily-plan',
+            'name' => 'Daily plan',
+            'product_type' => 'marketplace_access',
+            'billing_interval' => 'monthly',
+            'duration_count' => 1,
+            'price_minor' => 250000,
+            'currency' => 'NGN',
+        ];
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'subscription-plans'), $base + [
+                'withdrawal_days' => ['daily', 'Monday'],
+                'subscription_referral_tiers' => ['1' => '10', '2' => '4', '3' => '1'],
+            ])
+            ->assertCreated();
+
+        $plan = SubscriptionPlan::query()->where('plan_key', 'daily-plan')->firstOrFail();
+        $this->assertSame(['daily'], $plan->withdrawal_days);
+        // An omitted schedule column keeps the definition defaults.
+        $this->assertSame(5.0, (float) $plan->task_referral_tiers[2]);
+
+        // Schedules written through the API keep their custom tokens.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'subscription-plans'), array_merge($base, [
+                'plan_key' => 'monthly-plan',
+                'withdrawal_days' => ['monthly 28th', 'Wednesday'],
+            ]))
+            ->assertCreated();
+
+        $this->assertSame(
+            ['Wednesday', 'monthly 28th'],
+            SubscriptionPlan::query()->where('plan_key', 'monthly-plan')->firstOrFail()->withdrawal_days,
+        );
+
+        // Percentages outside 0–100 fail on the level that is wrong.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'subscription-plans'), array_merge($base, [
+                'plan_key' => 'too-much',
+                'subscription_referral_tiers' => ['1' => '150', '2' => '4', '3' => '1'],
+            ]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['subscription_referral_tiers.1']);
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'subscription-plans'), array_merge($base, [
+                'plan_key' => 'not-a-number',
+                'task_referral_tiers' => ['1' => 'ten', '2' => '5', '3' => '2'],
+            ]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['task_referral_tiers.1']);
+    }
+
+    public function test_editing_a_plan_leaves_untouched_schedules_alone(): void
+    {
+        $plan = $this->plan();
+        $plan->withdrawal_days = ['Tuesday'];
+        $plan->subscription_referral_tiers = ['1' => 30, '2' => 10, '3' => 5];
+        $plan->save();
+
+        $payload = [
+            'name' => 'Renamed plan',
+            'plan_key' => $plan->plan_key,
+            'product_type' => 'marketplace_access',
+            'billing_interval' => 'monthly',
+            'duration_count' => 1,
+            'price_minor' => 150000,
+            'currency' => 'NGN',
+        ];
+
+        // A save that does not mention the schedules keeps them.
+        $this->actingAs($this->admin('super_admin'), 'admin')
+            ->patchJson(route('admin.console.update', ['subscription-plans', $plan->id]), $payload)
+            ->assertOk();
+
+        $plan->refresh();
+        $this->assertSame('Renamed plan', $plan->name);
+        $this->assertSame(['Tuesday'], $plan->withdrawal_days);
+        $this->assertSame(30.0, (float) $plan->subscription_referral_tiers[1]);
+
+        // Clearing the day picker stores null, which WithdrawalSchedule reads as
+        // "any day".
+        $this->actingAs($this->admin('super_admin'), 'admin')
+            ->patchJson(route('admin.console.update', ['subscription-plans', $plan->id]), array_merge($payload, ['withdrawal_days' => []]))
+            ->assertOk();
+
+        $this->assertNull($plan->refresh()->withdrawal_days);
     }
 
     public function test_an_addon_with_entitlements_is_not_deleted(): void
@@ -473,10 +631,149 @@ class AdminModuleConsoleTest extends TestCase
         $this->assertNull(AppVersion::query()->find($release->id));
     }
 
-    public function test_review_questions_round_trip_options_and_json_settings(): void
+    public function test_a_release_apk_can_be_uploaded_replaced_and_removed(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin('super_admin');
+
+        // The shell hands the drawer the upload field (Android-only picker).
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.console.index', 'app-versions'))
+            ->assertOk()
+            ->assertSee('"type":"file"', false)
+            ->assertSee('"showWhen"', false)
+            ->assertSee('app-releases', false);
+
+        $payload = [
+            'platform' => 'android',
+            'version_name' => '2.0.0',
+            'build_number' => 200,
+            'minimum_supported_build' => 0,
+            'title' => 'Direct install',
+            'is_active' => true,
+            'force_update' => false,
+            'published_at' => now()->subMinute()->toDateTimeString(),
+            'apk' => UploadedFile::fake()->create('tlstore-200.apk', 4096, 'application/vnd.android.package-archive'),
+        ];
+
+        $created = $this->actingAs($admin, 'admin')
+            ->post(route('admin.console.store', 'app-versions'), $payload)
+            ->assertCreated();
+
+        $release = AppVersion::query()->where('build_number', 200)->firstOrFail();
+        $path = (string) $release->direct_download_path;
+
+        $this->assertStringStartsWith('app-releases/', $path);
+        $this->assertStringEndsWith('.apk', $path);
+        Storage::disk('public')->assertExists($path);
+
+        // The drawer gets the file back with its size and public URL, and the
+        // card links straight at it.
+        $created->assertJsonPath('row.values.apk.path', $path)
+            ->assertJsonPath('row.values.apk.sizeLabel', '4.0 MB');
+        $this->assertStringContainsString('app-releases', (string) $created->json('row.values.apk.url'));
+        $this->assertContains('APK file', array_column((array) $created->json('row.links'), 'label'));
+
+        // Replacing the build stores the new file and deletes the old one.
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.console.update', ['app-versions', $release->id]), [
+                '_method' => 'PATCH',
+                'platform' => 'android',
+                'version_name' => '2.0.0',
+                'build_number' => 200,
+                'minimum_supported_build' => 0,
+                'is_active' => true,
+                'published_at' => $release->published_at?->toDateTimeString(),
+                'apk' => UploadedFile::fake()->create('tlstore-201.apk', 2048, 'application/vnd.android.package-archive'),
+            ])
+            ->assertOk();
+
+        $replacement = (string) $release->refresh()->direct_download_path;
+        $this->assertNotSame($path, $replacement);
+        Storage::disk('public')->assertExists($replacement);
+        Storage::disk('public')->assertMissing($path);
+
+        // POST without a file or the removal flag keeps the attached build.
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.console.update', ['app-versions', $release->id]), [
+                '_method' => 'PATCH',
+                'platform' => 'android',
+                'version_name' => '2.0.0',
+                'build_number' => 200,
+                'minimum_supported_build' => 0,
+                'is_active' => true,
+                'remove_apk' => '0',
+            ])
+            ->assertOk();
+
+        $this->assertSame($replacement, $release->refresh()->direct_download_path);
+
+        // "Remove attached file" clears the column and deletes the build.
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.console.update', ['app-versions', $release->id]), [
+                '_method' => 'PATCH',
+                'platform' => 'android',
+                'version_name' => '2.0.0',
+                'build_number' => 200,
+                'minimum_supported_build' => 0,
+                'is_active' => true,
+                'remove_apk' => '1',
+            ])
+            ->assertOk()
+            ->assertJsonPath('row.values.apk', null);
+
+        $this->assertNull($release->refresh()->direct_download_path);
+        Storage::disk('public')->assertMissing($replacement);
+
+        // Deleting a release takes its uploaded build with it.
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.console.update', ['app-versions', $release->id]), [
+                '_method' => 'PATCH',
+                'platform' => 'android',
+                'version_name' => '2.0.0',
+                'build_number' => 200,
+                'minimum_supported_build' => 0,
+                'is_active' => true,
+                'apk' => UploadedFile::fake()->create('tlstore-202.apk', 1024, 'application/vnd.android.package-archive'),
+            ])
+            ->assertOk();
+
+        $attached = (string) $release->refresh()->direct_download_path;
+        Storage::disk('public')->assertExists($attached);
+
+        $this->actingAs($admin, 'admin')
+            ->deleteJson(route('admin.console.destroy', ['app-versions', $release->id]))
+            ->assertOk();
+
+        Storage::disk('public')->assertMissing($attached);
+    }
+
+    public function test_an_apk_upload_must_be_an_apk(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin('super_admin');
+
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.console.store', 'app-versions'), [
+                'platform' => 'android',
+                'version_name' => '3.0.0',
+                'build_number' => 300,
+                'minimum_supported_build' => 0,
+                'is_active' => true,
+                'apk' => UploadedFile::fake()->create('notes.txt', 12, 'text/plain'),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('apk');
+
+        $this->assertSame(0, AppVersion::query()->count());
+    }
+
+    public function test_the_question_editor_payload_round_trips_through_the_console(): void
     {
         $admin = $this->admin('content_admin');
 
+        // The Flutter editor and the web drawer now post the same shape: real
+        // option rows and an answer typed for the chosen answer type.
         $payload = [
             'question_key' => 'match',
             'step_name' => 'First impressions',
@@ -485,9 +782,9 @@ class AdminModuleConsoleTest extends TestCase
             'prompt' => 'Do the store screenshots match the app?',
             'hint' => 'Compare with the pictures on the left.',
             'type' => 'single_choice',
-            'options' => "Yes, they match\nMostly\nNo, not at all",
-            'settings' => '{"risk_option_indexes":[2]}',
-            'is_attention_check' => false,
+            'options' => ['Yes, they match', 'Mostly', 'No, not at all', '   ', 'Mostly'],
+            'is_attention_check' => true,
+            'attention_check_answer' => 'Mostly',
         ];
 
         $this->actingAs($admin, 'admin')
@@ -496,32 +793,219 @@ class AdminModuleConsoleTest extends TestCase
 
         $question = ReviewQuestion::query()->where('question_key', 'match')->firstOrFail();
         $this->assertSame(['Yes, they match', 'Mostly', 'No, not at all'], $question->options);
-        $this->assertSame(['risk_option_indexes' => [2]], $question->settings);
+        $this->assertSame([], $question->settings);
+        $this->assertTrue((bool) $question->is_attention_check);
+        $this->assertSame('Mostly', $question->attention_check_answer);
 
+        // The editor gets its rows back as an array, and the answer as text.
         $this->actingAs($admin, 'admin')
             ->getJson(route('admin.console.data', 'review-questions'))
             ->assertOk()
-            ->assertJsonPath('items.0.values.options', "Yes, they match\nMostly\nNo, not at all")
-            ->assertJsonPath('items.0.facts.2.value', '3');
+            ->assertJsonPath('items.0.values.options.0', 'Yes, they match')
+            ->assertJsonPath('items.0.values.type', 'single_choice')
+            ->assertJsonPath('items.0.values.attention_check_answer', 'Mostly')
+            ->assertJsonPath('items.0.values.question_key', 'match');
+    }
+
+    public function test_the_attention_answer_is_stored_in_the_shape_of_the_answer_type(): void
+    {
+        $admin = $this->admin('content_admin');
+        $base = [
+            'step_name' => 'App experience',
+            'step_order' => 1,
+            'question_order' => 1,
+            'prompt' => 'How did the app feel?',
+        ];
 
         $this->actingAs($admin, 'admin')
-            ->patchJson(route('admin.console.update', ['review-questions', $question->id]), array_merge($payload, [
-                'options' => "Yes\nNo",
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'rating',
+                'type' => 'rating',
                 'is_attention_check' => true,
-            ]))
-            ->assertOk()
-            ->assertJsonPath('row.toggles.0.on', true);
+                'attention_check_answer' => '4',
+            ])
+            ->assertCreated();
+
+        $rating = ReviewQuestion::query()->where('question_key', 'rating')->firstOrFail();
+        $this->assertSame(['scale' => ['min' => 1, 'max' => 5]], $rating->settings);
+        $this->assertNull($rating->options);
+        $this->assertSame(4, $rating->attention_check_answer);
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'confirm',
+                'type' => 'confirmation',
+                'is_attention_check' => true,
+                'attention_check_answer' => 'yes',
+            ])
+            ->assertCreated();
+        $this->assertTrue(ReviewQuestion::query()->where('question_key', 'confirm')->firstOrFail()->attention_check_answer);
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'honest',
+                'type' => 'long_text',
+                'is_attention_check' => true,
+                'attention_check_answer' => 'honest review',
+            ])
+            ->assertCreated();
+        $this->assertSame(
+            ['mode' => 'contains', 'phrase' => 'honest review', 'case_sensitive' => false],
+            ReviewQuestion::query()->where('question_key', 'honest')->firstOrFail()->attention_check_answer,
+        );
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'pick-two',
+                'type' => 'multiple_choice',
+                'options' => ['Fast', 'Clean', 'Slow'],
+                'is_attention_check' => true,
+                'attention_check_answer' => 'Fast, Clean',
+            ])
+            ->assertCreated();
+        $this->assertSame(
+            ['Fast', 'Clean'],
+            ReviewQuestion::query()->where('question_key', 'pick-two')->firstOrFail()->attention_check_answer,
+        );
+
+        // Answers that cannot match the question are rejected with a field error.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'pick-missing',
+                'type' => 'multiple_choice',
+                'options' => ['Fast', 'Clean'],
+                'is_attention_check' => true,
+                'attention_check_answer' => 'Slow',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['attention_check_answer']);
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'one-option',
+                'type' => 'single_choice',
+                'options' => ['Only'],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['options']);
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'blank-answer',
+                'type' => 'single_choice',
+                'options' => ['Yes', 'No'],
+                'is_attention_check' => true,
+                'attention_check_answer' => '',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['attention_check_answer']);
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), $base + [
+                'question_key' => 'bad-rating',
+                'type' => 'rating',
+                'is_attention_check' => true,
+                'attention_check_answer' => '9',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['attention_check_answer']);
+    }
+
+    public function test_editing_a_question_keeps_its_key_and_clears_a_disabled_attention_check(): void
+    {
+        $admin = $this->admin('content_admin');
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.store', 'review-questions'), [
+                'question_key' => 'looks',
+                'step_name' => 'Look and feel',
+                'step_order' => 1,
+                'question_order' => 1,
+                'prompt' => 'Does the app look polished?',
+                'type' => 'single_choice',
+                'options' => ['Yes', 'No'],
+                'is_attention_check' => true,
+                'attention_check_answer' => 'Yes',
+            ])
+            ->assertCreated();
+
+        $question = ReviewQuestion::query()->where('question_key', 'looks')->firstOrFail();
+
+        // An edit never carries the key; sending one is ignored, not applied.
+        $this->actingAs($admin, 'admin')
+            ->patchJson(route('admin.console.update', ['review-questions', $question->id]), [
+                'question_key' => 'renamed',
+                'step_name' => 'Look and feel',
+                'step_order' => 1,
+                'question_order' => 2,
+                'prompt' => 'Does the app look polished and current?',
+                'type' => 'single_choice',
+                'options' => ['Yes', 'No'],
+                'is_attention_check' => false,
+            ])
+            ->assertOk();
 
         $question->refresh();
-        $this->assertSame(['Yes', 'No'], $question->options);
-        $this->assertTrue((bool) $question->is_attention_check);
+        $this->assertSame('looks', $question->question_key);
+        $this->assertSame(2, $question->question_order);
+        $this->assertSame('Does the app look polished and current?', $question->prompt);
+        $this->assertFalse((bool) $question->is_attention_check);
+        $this->assertNull($question->attention_check_answer);
+
+        // Switching to a non-choice type drops the stale options and scale.
+        $this->actingAs($admin, 'admin')
+            ->patchJson(route('admin.console.update', ['review-questions', $question->id]), [
+                'step_name' => 'Look and feel',
+                'step_order' => 1,
+                'question_order' => 2,
+                'prompt' => 'Describe the look of the app.',
+                'type' => 'long_text',
+                'options' => [],
+                'is_attention_check' => true,
+                'attention_check_answer' => 'polished',
+            ])
+            ->assertOk();
+
+        $question->refresh();
+        $this->assertNull($question->options);
+        $this->assertSame([], $question->settings);
+        $this->assertSame(['mode' => 'contains', 'phrase' => 'polished', 'case_sensitive' => false], $question->attention_check_answer);
+    }
+
+    public function test_editing_a_question_keeps_unrelated_settings(): void
+    {
+        $admin = $this->admin('content_admin');
+        $question = $this->question();
+        $question->settings = ['risk_option_indexes' => [0]];
+        $question->save();
+
+        $payload = [
+            'step_name' => 'First impressions',
+            'step_order' => 1,
+            'question_order' => 1,
+            'prompt' => 'Does the app match its screenshots?',
+            'type' => 'single_choice',
+            'options' => ['Yes', 'No'],
+            'is_attention_check' => false,
+        ];
+
+        $this->actingAs($admin, 'admin')
+            ->patchJson(route('admin.console.update', ['review-questions', $question->id]), $payload)
+            ->assertOk();
+
+        // The answer-type change only owns the scale, never the risk indexes.
+        $this->assertSame(['risk_option_indexes' => [0]], $question->refresh()->settings);
 
         $this->actingAs($admin, 'admin')
             ->patchJson(route('admin.console.update', ['review-questions', $question->id]), array_merge($payload, [
-                'settings' => 'not json',
+                'type' => 'rating',
             ]))
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['settings']);
+            ->assertOk();
+
+        $this->assertSame(
+            ['risk_option_indexes' => [0], 'scale' => ['min' => 1, 'max' => 5]],
+            $question->refresh()->settings,
+        );
     }
 
     public function test_a_question_in_a_published_version_is_frozen(): void

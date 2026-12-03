@@ -437,6 +437,19 @@ final class AdminConsoleController
                 $rules[$field['name']] = $record ? ['sometimes', 'nullable', 'string', 'min:8', 'max:255'] : ['required', 'string', 'min:8', 'max:255'];
                 continue;
             }
+            if ($field['type'] === 'sections') {
+                // A repeatable list of {heading, body, items} rows (legal pages).
+                // Bullets are typed one per line, so `items` arrives as text; the
+                // optional `extra` hidden field carries keys the editor does not
+                // model, so re-saving never drops them.
+                $rules[$field['name']] = ['sometimes', 'array'];
+                $rules[$field['name'].'.*'] = ['array'];
+                $rules[$field['name'].'.*.heading'] = ['nullable', 'string', 'max:200'];
+                $rules[$field['name'].'.*.body'] = ['nullable', 'string', 'max:20000'];
+                $rules[$field['name'].'.*.items'] = ['nullable', 'string', 'max:20000'];
+                $rules[$field['name'].'.*.extra'] = ['nullable', 'string', 'max:20000'];
+                continue;
+            }
             if ($field['name'] === 'review_template_version_id' && in_array($definition['model'], [\App\Models\AppReviewCampaign::class], true)) {
                 $rules[$field['name']] = ['nullable', 'integer', Rule::exists('review_template_versions', 'id')->where('status', 'published')];
                 continue;
@@ -482,12 +495,108 @@ final class AdminConsoleController
                 } catch (\JsonException) {
                     throw ValidationException::withMessages([$name => 'Enter valid JSON.']);
                 }
+            } elseif ($field['type'] === 'sections') {
+                // Absence means the editor posted no rows at all, i.e. every
+                // section was removed, so the column is cleared rather than kept.
+                $validated[$name] = $this->normaliseSections($validated[$name] ?? []);
             } elseif ($field['type'] === 'file' && $request->hasFile($name)) {
                 $validated[$name] = $request->file($name)->store('admin/'.$definition['label'], 'public');
             }
         }
 
         return collect($validated)->only(collect($definition['fields'])->pluck('name')->all())->all();
+    }
+
+    /**
+     * Turn the repeatable section editor into the shape the storefront and the
+     * mobile API read: an ordered list of `{heading, body?, items?}`.
+     *
+     * The editor posts one row per section (heading, body, bullets one per
+     * line). Empty keys are omitted rather than stored as `null`/`[]`, matching
+     * the documents already in `legal_documents`, and a row left completely
+     * blank is dropped so adding a row "for later" never publishes an empty
+     * section. Keys the editor does not model survive through the hidden
+     * `extra` field, so saving the form is lossless.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function normaliseSections(mixed $input): array
+    {
+        if (! is_array($input)) {
+            return [];
+        }
+
+        $sections = [];
+        foreach ($input as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $heading = trim((string) ($row['heading'] ?? ''));
+            $body = trim((string) ($row['body'] ?? ''));
+            $items = $this->sectionItems($row['items'] ?? []);
+
+            if ($heading === '' && $body === '' && $items === []) {
+                continue;
+            }
+
+            $section = ['heading' => $heading];
+            if ($body !== '') {
+                $section['body'] = $body;
+            }
+            if ($items !== []) {
+                $section['items'] = $items;
+            }
+            foreach ($this->sectionExtras($row['extra'] ?? null) as $key => $value) {
+                if (! is_string($key) || array_key_exists($key, $section) || in_array($key, ['heading', 'body', 'items'], true)) {
+                    continue;
+                }
+                $section[$key] = $value;
+            }
+
+            $sections[] = $section;
+        }
+
+        return $sections;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sectionItems(mixed $items): array
+    {
+        $lines = is_array($items) ? $items : (preg_split('/\R/', (string) $items) ?: []);
+
+        $bullets = [];
+        foreach ($lines as $line) {
+            if (! is_scalar($line)) {
+                continue;
+            }
+            $line = trim((string) $line);
+            if ($line !== '') {
+                $bullets[] = $line;
+            }
+        }
+
+        return $bullets;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sectionExtras(mixed $encoded): array
+    {
+        if (! is_string($encoded) || trim($encoded) === '') {
+            return [];
+        }
+
+        try {
+            $decoded = json_decode($encoded, true, 32, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return [];
+        }
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     private function saveAppScreenshots(string $module, Model $record, Request $request): void

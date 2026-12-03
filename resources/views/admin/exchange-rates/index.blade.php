@@ -164,6 +164,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
-<script src="{{ asset('js/admin/exchange-rates.js') }}"></script>
+<script src="{{ versioned_asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+<script src="{{ versioned_asset('js/admin/exchange-rates.js') }}"></script>
 @endpush

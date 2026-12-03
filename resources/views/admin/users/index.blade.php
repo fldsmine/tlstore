@@ -127,10 +127,10 @@
 <div class="usr-toast" id="usrToast" role="status" aria-live="polite" hidden></div>
 
 @push('scripts')
-<script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+<script src="{{ versioned_asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
 <script>
     window.TL_USERS = @json($directory);
 </script>
-<script src="{{ asset('js/admin/users.js') }}"></script>
+<script src="{{ versioned_asset('js/admin/users.js') }}"></script>
 @endpush
 @endsection

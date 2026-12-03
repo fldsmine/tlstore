@@ -135,7 +135,7 @@ return [
         ]),
         'legal-documents' => $module('Legal documents', LegalDocument::class, ['id', 'slug', 'title', 'version', 'is_published'], [
             $field('slug', 'Document key', 'text', true), $field('title', 'Title', 'text', true), $field('eyebrow', 'Eyebrow'), $field('subtitle', 'Subtitle'),
-            $field('hero_text', 'Hero text', 'textarea'), $field('sections', 'Sections (JSON)', 'json'), $field('version', 'Version'), $field('last_updated', 'Last updated', 'date'), $field('is_published', 'Published', 'boolean'),
+            $field('hero_text', 'Hero text', 'textarea'), $field('sections', 'Sections', 'sections'), $field('version', 'Version'), $field('last_updated', 'Last updated', 'date'), $field('is_published', 'Published', 'boolean'),
         ], ['deletable' => false]),
         'rank-levels' => $module('Ranking levels', UserRankLevel::class, ['id', 'level', 'name', 'monthly_reward_usd', 'reward_duration_months', 'is_active'], [
             $field('level', 'Level number', 'integer', true), $field('name', 'Name', 'text', true),
@@ -161,7 +161,7 @@ return [
         'app-versions' => $module('App versions', AppVersion::class, ['id', 'platform', 'version_name', 'build_number', 'minimum_supported_build', 'force_update', 'is_active'], [
             $field('platform', 'Platform', 'text', true), $field('version_name', 'Version', 'text', true), $field('build_number', 'Build number', 'integer'),
             $field('minimum_supported_build', 'Minimum supported build', 'integer'), $field('title', 'Release title'), $field('release_notes', 'Release notes', 'textarea'),
-            $field('direct_download_path', 'Download path'), $field('direct_download_url', 'Download URL', 'url'), $field('play_store_url', 'Play Store URL', 'url'), $field('app_store_url', 'App Store URL', 'url'),
+            $field('direct_download_path', 'Uploaded APK path (set by the release upload)'), $field('direct_download_url', 'Download URL', 'url'), $field('play_store_url', 'Play Store URL', 'url'), $field('app_store_url', 'App Store URL', 'url'),
             $field('force_update', 'Force update', 'boolean'), $field('is_active', 'Active', 'boolean'), $field('published_at', 'Published at', 'datetime'),
         ], ['deletable' => false]),
         'app-reports' => $module('App reports', AppReport::class, ['id', 'app.name', 'reporter.username', 'reason_code', 'details', 'status', 'created_at'], [], ['deletable' => false, 'with' => ['app:id,name', 'reporter:id,username'], 'search' => ['reason_code', 'details']]),

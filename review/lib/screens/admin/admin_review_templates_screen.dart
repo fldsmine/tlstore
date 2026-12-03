@@ -710,94 +710,99 @@ class _AdminReviewTemplatesScreenState extends State<AdminReviewTemplatesScreen>
     );
   }
 
+  /// One row, horizontally scrollable: the counters, the search box and (on the
+  /// question bank) the answer-type filters.
+  ///
+  /// Stacking these used to cost a third of the viewport, so the list below had
+  /// almost no room and the header scrolled away with the page. Everything is a
+  /// single pill now, so the list owns the rest of the screen.
   Widget _buildTabHeader(BuildContext context) {
     final bool onTemplates = _tabs.index == 0;
     int countByType(String type) => _questions
-        .where((Map<String, dynamic> question) =>
-            question['type']?.toString() == type)
+        .where(
+          (Map<String, dynamic> question) =>
+              question['type']?.toString() == type,
+        )
         .length;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _TileRow(
-            minItemWidth: 150,
-            children: <Widget>[
-              _StatTile(
-                label: 'Templates',
-                value: '${_templates.length}',
-                icon: Icons.folder_special_rounded,
-                gradient: _Palette.ocean,
-              ),
-              _StatTile(
-                label: 'Published versions',
-                value: '$_publishedVersionCount',
-                icon: Icons.verified_rounded,
-                gradient: _Palette.mint,
-              ),
-              _StatTile(
-                label: 'Questions',
-                value: '${_questions.length}',
-                icon: Icons.quiz_rounded,
-                gradient: _Palette.berry,
-              ),
-              _StatTile(
-                label: 'Locked in use',
-                value: '$_lockedQuestionCount',
-                icon: Icons.lock_rounded,
-                gradient: _Palette.sunset,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _SearchField(
-            controller: onTemplates ? _templateSearch : _questionSearch,
-            hint: onTemplates
-                ? 'Search templates by name or key'
-                : 'Search prompts, steps or keys',
-            onChanged: (String value) => setState(() {
-              if (onTemplates) {
-                _templateQuery = value;
-              } else {
-                _questionQuery = value;
-              }
-            }),
-          ),
-          if (!onTemplates && _questions.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 40,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: <Widget>[
-                  _FilterChip(
-                    label: 'All',
-                    count: _questions.length,
-                    color: _Palette.indigo,
-                    selected: _typeFilter == 'all',
-                    onSelected: () => setState(() => _typeFilter = 'all'),
-                  ),
-                  for (final MapEntry<String, _TypeMeta> entry
-                      in _typeMeta.entries)
-                    if (countByType(entry.key) > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: _FilterChip(
-                          label: entry.value.label,
-                          count: countByType(entry.key),
-                          color: entry.value.color,
-                          selected: _typeFilter == entry.key,
-                          onSelected: () =>
-                              setState(() => _typeFilter = entry.key),
-                        ),
-                      ),
-                ],
-              ),
+    final List<Widget> items = <Widget>[
+      _HeaderStat(
+        label: 'Templates',
+        value: '${_templates.length}',
+        icon: Icons.folder_special_rounded,
+        gradient: _Palette.ocean,
+      ),
+      _HeaderStat(
+        label: 'Published',
+        value: '$_publishedVersionCount',
+        icon: Icons.verified_rounded,
+        gradient: _Palette.mint,
+      ),
+      _HeaderStat(
+        label: 'Questions',
+        value: '${_questions.length}',
+        icon: Icons.quiz_rounded,
+        gradient: _Palette.berry,
+      ),
+      _HeaderStat(
+        label: 'Locked',
+        value: '$_lockedQuestionCount',
+        icon: Icons.lock_rounded,
+        gradient: _Palette.sunset,
+      ),
+      SizedBox(
+        width: 240,
+        child: _SearchField(
+          controller: onTemplates ? _templateSearch : _questionSearch,
+          hint: onTemplates
+              ? 'Search templates by name or key'
+              : 'Search prompts, steps or keys',
+          onChanged: (String value) => setState(() {
+            if (onTemplates) {
+              _templateQuery = value;
+            } else {
+              _questionQuery = value;
+            }
+          }),
+        ),
+      ),
+      if (!onTemplates && _questions.isNotEmpty) ...<Widget>[
+        _FilterChip(
+          label: 'All',
+          count: _questions.length,
+          color: _Palette.indigo,
+          selected: _typeFilter == 'all',
+          onSelected: () => setState(() => _typeFilter = 'all'),
+        ),
+        for (final MapEntry<String, _TypeMeta> entry in _typeMeta.entries)
+          if (countByType(entry.key) > 0)
+            _FilterChip(
+              label: entry.value.label,
+              count: countByType(entry.key),
+              color: entry.value.color,
+              selected: _typeFilter == entry.key,
+              onSelected: () => setState(() => _typeFilter = entry.key),
             ),
+      ],
+    ];
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      // One intrinsic-height row: the pills stay 34px tall, the search box
+      // decides the row height, and the whole strip scrolls sideways when it
+      // does not fit the screen.
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            for (int index = 0; index < items.length; index++) ...<Widget>[
+              if (index > 0) const SizedBox(width: 9),
+              items[index],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -3075,8 +3080,8 @@ class _FilterChip extends StatelessWidget {
   );
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
+class _HeaderStat extends StatelessWidget {
+  const _HeaderStat({
     required this.label,
     required this.value,
     required this.icon,
@@ -3090,59 +3095,40 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
     decoration: BoxDecoration(
       gradient: gradient,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(999),
       boxShadow: <BoxShadow>[
         BoxShadow(
-          color: gradient.colors.last.withValues(alpha: .3),
-          blurRadius: 16,
-          offset: const Offset(0, 8),
+          color: gradient.colors.last.withValues(alpha: .28),
+          blurRadius: 12,
+          offset: const Offset(0, 5),
         ),
       ],
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Icon(icon, color: Colors.white, size: 18),
-            const Spacer(),
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .7),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            maxLines: 1,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              height: 1.1,
-            ),
+        Icon(icon, size: 15, color: Colors.white),
+        const SizedBox(width: 7),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w900,
+            height: 1.1,
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(width: 6),
         Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: .9),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+            color: Colors.white.withValues(alpha: .86),
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            height: 1.1,
           ),
         ),
       ],

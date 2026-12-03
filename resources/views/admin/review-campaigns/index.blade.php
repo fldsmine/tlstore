@@ -169,6 +169,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
-<script src="{{ asset('js/admin/review-campaigns.js') }}"></script>
+<script src="{{ versioned_asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+<script src="{{ versioned_asset('js/admin/review-campaigns.js') }}"></script>
 @endpush

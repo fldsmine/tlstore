@@ -97,3 +97,43 @@ function gs(?string $key = null, mixed $default = null): mixed
 
     return data_get($settings, $key, $default);
 }
+
+if (! function_exists('asset_version')) {
+    /**
+     * The cache-busting string appended to local assets.
+     *
+     * Lives in config/assets.php (ASSET_VERSION in .env); bump it on a deploy
+     * to force browsers to re-fetch the scripts and stylesheets.
+     */
+    function asset_version(): string
+    {
+        $version = config('assets.version');
+
+        if ($version === null || $version === '') {
+            return '';
+        }
+
+        return trim((string) $version);
+    }
+}
+
+if (! function_exists('versioned_asset')) {
+    /**
+     * asset() with the cache-busting query string attached.
+     *
+     * versioned_asset('js/admin/consoles.js') renders
+     * /js/admin/consoles.js?ver=<ASSET_VERSION>, so changing the version
+     * invalidates the cached copy without renaming the file.
+     */
+    function versioned_asset(string $path, ?string $version = null): string
+    {
+        $url = asset($path);
+        $value = $version ?? asset_version();
+
+        if ($value === '') {
+            return $url;
+        }
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'ver=' . rawurlencode($value);
+    }
+}

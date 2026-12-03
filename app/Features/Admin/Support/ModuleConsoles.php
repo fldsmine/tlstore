@@ -3,6 +3,7 @@
 namespace App\Features\Admin\Support;
 
 use App\Application\Money\CurrencyMinorUnits;
+use App\Application\Support\Media;
 use App\Enums\BillingInterval;
 use App\Enums\CampaignStatus;
 use App\Enums\ReviewQuestionType;
@@ -22,7 +23,9 @@ use App\Models\UserSubscription;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Definitions for the module consoles that replace the generic
@@ -337,6 +340,9 @@ final class ModuleConsoles
                         ['label' => 'Billing', 'value' => Str::headline($interval ?: 'monthly').' ×'.max(1, (int) $plan->duration_count)],
                         ['label' => 'Subscribers', 'value' => number_format((int) ($plan->subscriptions_count ?? 0))],
                         ['label' => 'Review limit', 'value' => $plan->max_review_tasks ? number_format((int) $plan->max_review_tasks).' tasks' : 'Unlimited'],
+                        ['label' => 'Payout days', 'value' => self::describeWithdrawalDays($plan->withdrawal_days)],
+                        ['label' => 'Referral L1', 'value' => self::describeReferralRate($plan, 'subscription_referral_tiers', 'subscription_referral_percent')
+                            .' / '.self::describeReferralRate($plan, 'task_referral_tiers', 'task_referral_percent')],
                     ],
                     'progress' => null,
                     'toggles' => [
@@ -374,10 +380,35 @@ final class ModuleConsoles
                 self::field('eligible_app_store', 'Eligible store', 'Limits', 'text', ['nullable', 'string', 'max:100']),
                 self::field('eligible_app_category', 'Eligible category', 'Limits', 'text', ['nullable', 'string', 'max:100']),
 
+                // Same controls as the Flutter plan editor: seven weekday checks
+                // (or "Any day"), and the three-generation referral schedule for
+                // subscription payments and app review rewards.
+                self::field('withdrawal_days', 'Withdrawal days', 'Payouts', 'days', ['nullable', 'array'], [
+                    'options' => self::WEEKDAYS,
+                    'any' => 'daily',
+                    'help' => 'Days a member on this plan can request a withdrawal. "Any day" allows every day and overrides the weekday picks.',
+                ]),
+
+                self::field('subscription_referral_tiers', 'Subscription referral rates (%)', 'Referrals', 'rates', ['nullable', 'array'], [
+                    'levels' => ['1' => 'Level 1', '2' => 'Level 2', '3' => 'Level 3'],
+                    'default' => ['1' => 10, '2' => 4, '3' => 1],
+                    'help' => 'Share of each subscription payment paid to the referrer at that generation. Level 1 also feeds the legacy single-rate column.',
+                ]),
+                self::field('task_referral_tiers', 'App review referral rates (%)', 'Referrals', 'rates', ['nullable', 'array'], [
+                    'levels' => ['1' => 'Level 1', '2' => 'Level 2', '3' => 'Level 3'],
+                    'default' => ['1' => 10, '2' => 5, '3' => 2],
+                    'help' => 'Share of each app review reward paid to the referrer at that generation.',
+                ]),
+
+                self::field('features', 'Feature details (JSON)', 'Features', 'json', ['nullable', 'string'], [
+                    'help' => 'Optional object rendered on the package card, e.g. {"daily_revenue_label":"10"}.',
+                ]),
+
                 self::field('is_active', 'Available for purchase', 'Visibility', 'toggle', ['boolean']),
                 self::field('is_special', 'Featured plan', 'Visibility', 'toggle', ['boolean']),
                 self::field('addons', 'Requires add-on', 'Visibility', 'toggle', ['boolean'], ['help' => 'Plan only unlocks package add-ons when switched on.']),
             ],
+            'prepare' => static fn (array $data, ?SubscriptionPlan $existing = null): array => self::prepareSubscriptionPlan($data, $existing),
         ];
     }
 
@@ -568,12 +599,21 @@ final class ModuleConsoles
     // Review questions
     // -----------------------------------------------------------------------
 
+    /** Answer-type labels, worded exactly like the Flutter admin editor. */
+    private static function reviewQuestionTypeLabels(): array
+    {
+        return [
+            ReviewQuestionType::SingleChoice->value => 'Single choice',
+            ReviewQuestionType::MultipleChoice->value => 'Multiple choice',
+            ReviewQuestionType::Rating->value => 'Rating (1–5)',
+            ReviewQuestionType::LongText->value => 'Long text',
+            ReviewQuestionType::Confirmation->value => 'Confirmation',
+        ];
+    }
+
     private static function reviewQuestions(): array
     {
-        $types = [];
-        foreach (ReviewQuestionType::cases() as $case) {
-            $types[$case->value] = Str::headline($case->value);
-        }
+        $types = self::reviewQuestionTypeLabels();
 
         return [
             'key' => 'review-questions',
@@ -629,7 +669,7 @@ final class ModuleConsoles
                     'media' => null,
                     'initials' => Str::upper(Str::substr((string) ($question->question_key ?: 'Q'), 0, 2)),
                     'badge' => [
-                        'label' => $type ? Str::headline($type->value) : 'Question',
+                        'label' => $type ? (self::reviewQuestionTypeLabels()[$type->value] ?? 'Question') : 'Question',
                         'tone' => $question->is_attention_check ? 'gold' : 'muted',
                     ],
                     'facts' => [
@@ -651,20 +691,25 @@ final class ModuleConsoles
                 ['label' => 'Locked', 'value' => number_format(self::lockedQuestionCount()), 'icon' => '⚿', 'hint' => 'Frozen in a published version'],
             ],
             'fields' => [
-                self::field('question_key', 'Question key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_questions,question_key,{ignore}']),
-                self::field('step_name', 'Step / section', 'Identity', 'text', ['required', 'string', 'max:120']),
+                // Same shape as the Flutter editor: the key is fixed once the
+                // question exists, the type drives the answer controls, and the
+                // 1–5 scale of a rating question is never typed by hand.
+                self::field('question_key', 'Question key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_questions,question_key,{ignore}'], ['help' => 'Lowercase letters, numbers and dashes. Cannot change later.', 'createOnly' => true]),
+                self::field('step_name', 'Step / section', 'Identity', 'text', ['required', 'string', 'max:120'], ['default' => 'App experience']),
                 self::field('step_order', 'Step number', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),
                 self::field('question_order', 'Order in step', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),
+
                 self::field('prompt', 'Question prompt', 'Copy', 'textarea', ['required', 'string', 'max:2000']),
-                self::field('hint', 'Helper text', 'Copy', 'textarea', ['nullable', 'string', 'max:2000']),
+                self::field('hint', 'Helper text', 'Copy', 'textarea', ['nullable', 'string', 'max:2000'], ['help' => 'Optional line shown under the prompt.']),
 
-                self::field('type', 'Answer type', 'Answers', 'select', ['required', 'in:'.implode(',', array_map(static fn (ReviewQuestionType $case): string => $case->value, ReviewQuestionType::cases()))], ['options' => $types, 'default' => 'single_choice']),
-                self::field('options', 'Answer options', 'Answers', 'list', ['nullable', 'string', 'max:4000'], ['help' => 'One option per line. Used by single and multiple choice questions.']),
-                self::field('settings', 'Advanced settings (JSON)', 'Answers', 'json', ['nullable', 'string'], ['help' => 'Scale limits or risk option indexes, e.g. {"scale":{"min":1,"max":5}}.']),
+                self::field('type', 'Answer type', 'Answers', 'choice', ['required', 'in:'.implode(',', array_keys($types))], ['options' => $types, 'default' => 'single_choice', 'help' => 'Changes the option rows and the required-answer control below.']),
+                self::field('options', 'Answer options', 'Answers', 'repeater', ['nullable', 'array', 'max:20'], ['help' => 'At least two options for single and multiple choice. Ignored by rating, long text and confirmation.']),
 
-                self::field('is_attention_check', 'Attention check', 'Quality', 'toggle', ['boolean'], ['help' => 'Marks this question as a rushed-answer trap.']),
-                self::field('attention_check_answer', 'Required answer', 'Quality', 'text', ['nullable', 'string', 'max:255'], ['help' => 'The option the reviewer must pick, e.g. Somewhat.']),
+                self::field('is_attention_check', 'Attention check', 'Quality', 'toggle', ['boolean'], ['help' => 'Require a specific answer stated in the question prompt.']),
+                // The label and hint of this control are redrawn from the type.
+                self::field('attention_check_answer', 'Required answer', 'Quality', 'attention', ['nullable']),
             ],
+            'prepare' => static fn (array $data, ?ReviewQuestion $existing = null): array => self::prepareReviewQuestion($data, $existing),
             'update_blocker' => static fn (ReviewQuestion $question): ?string => self::questionLocked($question)
                 ? 'This question is part of a published questionnaire version. Build a new version to change it.'
                 : null,
@@ -746,6 +791,7 @@ final class ModuleConsoles
                         ['key' => 'force_update', 'label' => 'Force update', 'on' => (bool) $version->force_update],
                     ],
                     'links' => array_values(array_filter([
+                        $version->direct_download_path ? ['label' => 'APK file', 'href' => Media::url($version->direct_download_path)] : null,
                         $version->direct_download_url ? ['label' => 'Download', 'href' => $version->direct_download_url, 'external' => true] : null,
                         $version->play_store_url ? ['label' => 'Play Store', 'href' => $version->play_store_url, 'external' => true] : null,
                         $version->app_store_url ? ['label' => 'App Store', 'href' => $version->app_store_url, 'external' => true] : null,
@@ -767,6 +813,19 @@ final class ModuleConsoles
                 self::field('release_notes', 'Release notes', 'Release', 'textarea', ['nullable', 'string', 'max:5000']),
 
                 self::field('direct_download_url', 'Direct download URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
+                // The upload stores into `direct_download_path` on the public disk
+                // (same column, folder and limit as the admin API); both surfaces
+                // share `app-releases/`, so a release uploaded from either one is
+                // served by `/download/android` and the update check.
+                self::field('apk', 'Android APK', 'Distribution', 'file', ['nullable', 'file', 'mimes:apk', 'max:204800'], [
+                    'column' => 'direct_download_path',
+                    'disk' => 'public',
+                    'directory' => 'app-releases',
+                    'accept' => '.apk',
+                    'removeField' => 'remove_apk',
+                    'help' => 'Upload the signed .apk (max 200 MB). Leave empty to keep the attached file. Served by /download/android.',
+                    'showWhen' => ['field' => 'platform', 'values' => ['android']],
+                ]),
                 self::field('play_store_url', 'Google Play URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
                 self::field('app_store_url', 'App Store URL', 'Distribution', 'url', ['nullable', 'url', 'max:2048']),
 
@@ -909,6 +968,292 @@ final class ModuleConsoles
             ->all();
     }
 
+    /** Canonical weekday names accepted by WithdrawalSchedule. */
+    private const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+    /** Tokens WithdrawalSchedule reads as "every day". */
+    private const ANY_DAY_TOKENS = ['daily', 'any', 'anytime', 'everyday', 'every_day'];
+
+    /** Short card label for a withdrawal schedule: "Any day", "Mon, Thu". */
+    private static function describeWithdrawalDays(mixed $days): string
+    {
+        $tokens = is_array($days) ? array_values(array_filter(array_map(
+            static fn ($day): string => is_scalar($day) ? trim((string) $day) : '',
+            $days,
+        ), static fn (string $day): bool => $day !== '')) : [];
+
+        if ($tokens === []) {
+            return 'Any day';
+        }
+
+        foreach ($tokens as $token) {
+            if (in_array(mb_strtolower($token), self::ANY_DAY_TOKENS, true)) {
+                return 'Any day';
+            }
+        }
+
+        return implode(', ', $tokens);
+    }
+
+    /** Level 1 of a referral schedule as "12.5%", falling back to the legacy column. */
+    private static function describeReferralRate(SubscriptionPlan $plan, string $tiersColumn, string $legacyColumn): string
+    {
+        $tiers = $plan->getAttribute($tiersColumn);
+        $rate = is_array($tiers) && array_key_exists('1', $tiers)
+            ? $tiers['1']
+            : $plan->getAttribute($legacyColumn);
+
+        return rtrim(rtrim(number_format((float) $rate, 2, '.', ''), '0'), '.').'%';
+    }
+
+    /**
+     * Plans carry two JSON columns the generic field types could not express:
+     * `withdrawal_days` (a list of weekday names) and the two three-generation
+     * referral schedules. They are normalised here so the console form and the
+     * API accept the same payloads.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function prepareSubscriptionPlan(array $data, ?SubscriptionPlan $existing = null): array
+    {
+        if (array_key_exists('withdrawal_days', $data)) {
+            $data['withdrawal_days'] = self::normaliseWithdrawalDays($data['withdrawal_days']);
+        }
+
+        // A new plan always gets both schedules (the API does the same); an edit
+        // only rewrites the ones the form actually posted.
+        foreach ([
+            'subscription_referral_tiers' => ['subscription_referral_percent', ['1' => 10.0, '2' => 4.0, '3' => 1.0]],
+            'task_referral_tiers' => ['task_referral_percent', ['1' => 10.0, '2' => 5.0, '3' => 2.0]],
+        ] as $column => [$legacyColumn, $defaults]) {
+            $posted = array_key_exists($column, $data);
+
+            if (! $posted && $existing !== null) {
+                continue;
+            }
+
+            $stored = $existing?->getAttribute($column);
+            $tiers = self::normaliseReferralTiers($data[$column] ?? [], is_array($stored) ? $stored : $defaults, $defaults);
+
+            $data[$column] = $tiers;
+            // Level 1 doubles as the legacy single-rate column older screens read.
+            $data[$legacyColumn] = $tiers['1'];
+        }
+
+        return $data;
+    }
+
+    /**
+     * Weekday names in canonical casing; "any day" collapses the whole schedule
+     * to `['daily']`, which WithdrawalSchedule always allows.
+     *
+     * @return array<int, string>|null
+     */
+    private static function normaliseWithdrawalDays(mixed $raw): ?array
+    {
+        $days = [];
+        $extra = [];
+
+        foreach (is_array($raw) ? $raw : [] as $value) {
+            $token = trim(is_scalar($value) ? (string) $value : '');
+            $day = mb_strtolower($token);
+
+            if ($day === '') {
+                continue;
+            }
+
+            if (in_array($day, self::ANY_DAY_TOKENS, true)) {
+                return ['daily'];
+            }
+
+            $matched = false;
+            foreach (self::WEEKDAYS as $weekday) {
+                if ($day === mb_strtolower($weekday)) {
+                    $days[] = $weekday;
+                    $matched = true;
+                    break;
+                }
+            }
+
+            // Schedules written through the API ("monthly 28th", "month end")
+            // are not weekday names; keep them instead of silently dropping them.
+            if (! $matched) {
+                $extra[] = $day;
+            }
+        }
+
+        $days = array_values(array_unique($days));
+
+        // Store Monday → Sunday regardless of the click order.
+        usort($days, static fn (string $left, string $right): int => array_search($left, self::WEEKDAYS, true) <=> array_search($right, self::WEEKDAYS, true));
+
+        $days = array_merge($days, array_values(array_unique($extra)));
+
+        return $days === [] ? null : $days;
+    }
+
+    /**
+     * Three levels keyed "1".."3" as floats; a missing level keeps its stored
+     * (or default) percentage instead of silently becoming zero.
+     *
+     * @param  array<string, mixed>  $fallback
+     * @param  array<string, float>  $defaults
+     * @return array<string, float>
+     */
+    private static function normaliseReferralTiers(mixed $raw, array $fallback, array $defaults): array
+    {
+        $input = is_array($raw) ? $raw : [];
+        $tiers = [];
+
+        foreach (array_keys($defaults) as $level) {
+            $key = (string) $level;
+            $value = $input[$key] ?? null;
+
+            if ($value === null || $value === '') {
+                $previous = $fallback[$key] ?? $defaults[$key];
+                $tiers[$key] = is_numeric($previous) ? (float) $previous : $defaults[$key];
+
+                continue;
+            }
+
+            // Validation already rejects non-numeric and out-of-range values.
+            $tiers[$key] = is_numeric($value) ? (float) $value : $defaults[$key];
+        }
+
+        return $tiers;
+    }
+
+    /**
+     * Turn the console's typed inputs into the column values the app expects.
+     *
+     * Mirrors the Flutter question editor: choice questions own their option
+     * list, a rating question always uses the 1–5 scale, and the attention
+     * answer is stored in the shape the chosen type needs — a label, a list of
+     * labels, a rating, a boolean, or a contains-phrase rule. Keys that were not
+     * submitted at all are left alone so partial updates keep working.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function prepareReviewQuestion(array $data, ?ReviewQuestion $existing = null): array
+    {
+        $type = ReviewQuestionType::tryFrom((string) ($data['type'] ?? '')) ?? ReviewQuestionType::SingleChoice;
+        $isChoice = in_array($type, [ReviewQuestionType::SingleChoice, ReviewQuestionType::MultipleChoice], true);
+
+        $options = [];
+
+        if (array_key_exists('options', $data)) {
+            foreach (is_array($data['options']) ? $data['options'] : [] as $option) {
+                $value = is_scalar($option) ? trim((string) $option) : '';
+                if ($value !== '' && ! in_array($value, $options, true)) {
+                    $options[] = $value;
+                }
+            }
+
+            if ($isChoice && count($options) < 2) {
+                throw ValidationException::withMessages(['options' => 'Add at least two answer options.']);
+            }
+
+            $data['options'] = $isChoice ? $options : null;
+        }
+
+        if (array_key_exists('type', $data)) {
+            // The scale is derived, but any other setting (a risk option index
+            // list set from the legacy editor, say) survives the change.
+            $settings = $existing !== null && is_array($existing->settings) ? $existing->settings : [];
+
+            if ($type === ReviewQuestionType::Rating) {
+                $settings['scale'] = ['min' => 1, 'max' => 5];
+            } else {
+                unset($settings['scale']);
+            }
+
+            $data['settings'] = $settings;
+        }
+
+        $touched = array_key_exists('type', $data)
+            || array_key_exists('is_attention_check', $data)
+            || array_key_exists('attention_check_answer', $data);
+
+        if ($touched) {
+            $attention = filter_var($data['is_attention_check'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $data['attention_check_answer'] = $attention
+                ? self::reviewQuestionAttentionAnswer($type, $data['attention_check_answer'] ?? null, $options)
+                : null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * The typed attention answer, or a 422 when it cannot match the question.
+     *
+     * @param  array<int, string>  $options
+     */
+    private static function reviewQuestionAttentionAnswer(ReviewQuestionType $type, mixed $raw, array $options): mixed
+    {
+        $value = is_scalar($raw) ? trim((string) $raw) : '';
+
+        if ($value === '') {
+            throw ValidationException::withMessages([
+                'attention_check_answer' => 'Set the required answer for this attention check.',
+            ]);
+        }
+
+        $mismatch = static fn (): ValidationException => ValidationException::withMessages([
+            'attention_check_answer' => 'The required answer has to match the answer type and its options.',
+        ]);
+
+        return match ($type) {
+            ReviewQuestionType::SingleChoice => in_array($value, $options, true) ? $value : throw $mismatch(),
+            ReviewQuestionType::MultipleChoice => (static function () use ($value, $options, $mismatch): array {
+                $answers = array_values(array_filter(
+                    array_map('trim', explode(',', $value)),
+                    static fn (string $answer): bool => $answer !== '',
+                ));
+
+                if ($answers === [] || array_diff($answers, $options) !== []) {
+                    throw $mismatch();
+                }
+
+                return $answers;
+            })(),
+            ReviewQuestionType::Rating => is_numeric($value) && (float) $value >= 1 && (float) $value <= 5
+                ? (int) round((float) $value)
+                : throw $mismatch(),
+            ReviewQuestionType::Confirmation => in_array(mb_strtolower($value), ['1', 'true', 'yes', 'on'], true)
+                ? true
+                : (in_array(mb_strtolower($value), ['0', 'false', 'no', 'off'], true) ? false : throw $mismatch()),
+            ReviewQuestionType::LongText => ['mode' => 'contains', 'phrase' => $value, 'case_sensitive' => false],
+        };
+    }
+
+    /** Flatten a stored attention answer into the single text box the console shows. */
+    private static function reviewQuestionAttentionValue(mixed $raw): string
+    {
+        if (is_bool($raw)) {
+            return $raw ? 'true' : 'false';
+        }
+
+        if (is_int($raw) || is_float($raw)) {
+            return (string) $raw;
+        }
+
+        if (is_array($raw)) {
+            if (isset($raw['phrase'])) {
+                return (string) $raw['phrase'];
+            }
+
+            return implode(', ', array_map(
+                static fn ($item): string => is_scalar($item) ? (string) $item : '',
+                $raw,
+            ));
+        }
+
+        return (string) $raw;
+    }
+
     /** A question is frozen once it belongs to a published questionnaire version. */
     private static function questionLocked(ReviewQuestion $question): bool
     {
@@ -977,20 +1322,108 @@ final class ModuleConsoles
             $name = (string) $field['name'];
             $raw = $model->getAttribute($name);
 
-            if ($raw instanceof \BackedEnum) {
+            if ($field['type'] === 'file') {
+                // The upload has its own column (`apk` -> `direct_download_path`)
+                // and the drawer needs the stored file's name, size and URL.
+                $column = (string) ($field['column'] ?? $name);
+                $path = $model->getAttribute($column);
+                $values[$name] = is_string($path) && trim($path) !== '' ? self::filePayload($path, $field) : null;
+
+                continue;
+            }
+
+            if ($field['type'] === 'attention') {
+                // The form shows one text control whatever the answer type is.
+                $raw = self::reviewQuestionAttentionValue($raw);
+            } elseif ($raw instanceof \BackedEnum) {
                 $raw = $raw->value;
             } elseif ($raw instanceof \DateTimeInterface) {
                 $raw = $raw->format('Y-m-d\TH:i');
             } elseif (is_array($raw)) {
-                $raw = $field['type'] === 'list'
-                    ? implode("\n", array_map(static fn ($item): string => is_scalar($item) ? (string) $item : json_encode($item, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $raw))
-                    : json_encode($raw, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $raw = match ($field['type']) {
+                    'repeater', 'days' => array_values(array_map(static fn ($item): string => is_scalar($item) ? (string) $item : '', $raw)),
+                    'rates' => array_map(static fn ($item) => is_numeric($item) ? (float) $item : null, $raw),
+                    'list' => implode("\n", array_map(static fn ($item): string => is_scalar($item) ? (string) $item : json_encode($item, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $raw)),
+                    default => json_encode($raw, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                };
             }
 
             $values[$name] = $raw;
         }
 
         return $values;
+    }
+
+    /**
+     * The file-upload fields of a definition, keyed by field name.
+     *
+     * A `file` field posts an upload under its own name plus a `<name>` removal
+     * flag (the API's `remove_apk`), and writes the stored path into its
+     * `column`. The controller reads this to add the upload rules and to move
+     * the file, so a definition only declares where the bytes should live.
+     *
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, array<string, mixed>>
+     */
+    public static function fileFieldsFor(array $fields): array
+    {
+        $files = [];
+
+        foreach ($fields as $field) {
+            if (($field['type'] ?? '') === 'file') {
+                $files[(string) $field['name']] = $field;
+            }
+        }
+
+        return $files;
+    }
+
+    /** Name of the "remove the attached file" flag that travels with a file field. */
+    public static function removalFlagFor(array $field): string
+    {
+        return (string) ($field['removeField'] ?? 'remove_'.$field['name']);
+    }
+
+    /**
+     * What the drawer shows for an attached file: its display name, public URL
+     * and size. A row whose file disappeared from the disk still lists the path
+     * so the admin can see the release needs a new upload.
+     *
+     * @param  array<string, mixed>  $field
+     * @return array<string, mixed>
+     */
+    private static function filePayload(string $path, array $field): array
+    {
+        $disk = (string) ($field['disk'] ?? 'public');
+        $size = null;
+
+        try {
+            $storage = Storage::disk($disk);
+            $size = $storage->exists($path) ? (int) $storage->size($path) : null;
+        } catch (\Throwable) {
+            $size = null;
+        }
+
+        return [
+            'path' => $path,
+            'name' => basename($path),
+            'url' => Media::url($path, $disk),
+            'size' => $size,
+            'sizeLabel' => self::humanFileSize($size),
+        ];
+    }
+
+    private static function humanFileSize(?int $bytes): ?string
+    {
+        if ($bytes === null || $bytes <= 0) {
+            return null;
+        }
+
+        if ($bytes < 1024 * 1024) {
+            return number_format($bytes / 1024, 0).' KB';
+        }
+
+        return number_format($bytes / (1024 * 1024), 1).' MB';
     }
 
     /**
@@ -1031,6 +1464,32 @@ final class ModuleConsoles
             // JSON fields are edited as raw text and validated as JSON.
             if ($field['type'] === 'json' && ! in_array('json', $fieldRules, true)) {
                 $fieldRules[] = 'json';
+            }
+
+            // Repeaters post a real array of rows.
+            if ($field['type'] === 'repeater') {
+                if (! in_array('array', $fieldRules, true)) {
+                    $fieldRules[] = 'array';
+                }
+                $rules[(string) $field['name'].'.*'] = ['string', 'max:200'];
+            }
+
+            // Day pickers post the chosen weekday names.
+            if ($field['type'] === 'days') {
+                if (! in_array('array', $fieldRules, true)) {
+                    $fieldRules[] = 'array';
+                }
+                $rules[(string) $field['name'].'.*'] = ['string', 'max:32'];
+            }
+
+            // Percentage grids post one value per generation level.
+            if ($field['type'] === 'rates') {
+                if (! in_array('array', $fieldRules, true)) {
+                    $fieldRules[] = 'array';
+                }
+                foreach (array_keys((array) ($field['levels'] ?? [])) as $level) {
+                    $rules[(string) $field['name'].'.'.(string) $level] = ['nullable', 'numeric', 'min:0', 'max:100'];
+                }
             }
 
             if ($fieldRules !== []) {

@@ -9,10 +9,10 @@
 <div class="uw-toast" id="uwToast" role="status" aria-live="polite" hidden></div>
 
 @push('scripts')
-<script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+<script src="{{ versioned_asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
 <script>
     window.TL_USER = @json($workspace);
 </script>
-<script src="{{ asset('js/admin/user-workspace.js') }}"></script>
+<script src="{{ versioned_asset('js/admin/user-workspace.js') }}"></script>
 @endpush
 @endsection
