@@ -66,7 +66,7 @@ final class VtpassClient
     {
         try {
             $response = $this->client()->asForm()->post('api/pay', $payload);
-            return $this->normalizeOutcome($response);
+            return $this->normalizeOutcome($response, purchaseRequest: true);
         } catch (Throwable $exception) {
             Log::warning('VTpass purchase request failed', [
                 'request_id' => $payload['request_id'] ?? null,
@@ -161,13 +161,35 @@ final class VtpassClient
     }
 
     /** @return array{reached:bool,status:string,external_id:?string,token:?string,code:?string,message:string} */
-    private function normalizeOutcome(Response $response): array
+    private function normalizeOutcome(Response $response, bool $purchaseRequest = false): array
     {
         $json = (array) $response->json();
         $code = trim((string) ($json['code'] ?? ''));
         $transaction = (array) data_get($json, 'content.transactions', []);
         $providerStatus = strtolower((string) ($transaction['status'] ?? ''));
-        $message = trim((string) ($json['response_description'] ?? ''));
+        $message = trim((string) ($json['response_description'] ?? $json['message'] ?? ''));
+
+        // VTpass documents 087 as INVALID CREDENTIALS. A purchase rejected at
+        // authentication was not accepted by the provider, so release the local
+        // reserved debit instead of leaving the order indefinitely pending.
+        // Do not apply this to requery: an auth failure during reconciliation is
+        // not evidence that an earlier accepted purchase failed.
+        if ($purchaseRequest && $code === '087') {
+            Log::error('VTpass rejected purchase credentials', [
+                'http_status' => $response->status(),
+                'provider_code' => $code,
+                'request_id' => $json['requestId'] ?? $json['request_id'] ?? null,
+            ]);
+
+            return [
+                'reached' => true,
+                'status' => 'failed',
+                'external_id' => null,
+                'token' => null,
+                'code' => $code,
+                'message' => 'VTpass rejected its API credentials. Please contact support.',
+            ];
+        }
 
         // An HTTP/transport failure or a response without a VTpass transaction code is uncertain;
         // it must remain pending because VTpass may have accepted the original request.

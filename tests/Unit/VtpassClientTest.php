@@ -63,4 +63,35 @@ class VtpassClientTest extends TestCase
             );
         }
     }
+
+    public function test_invalid_purchase_credentials_return_a_failed_outcome(): void
+    {
+        config([
+            'services.vtpass.base_url' => 'https://vtpass.com/api/',
+            'services.vtpass.api_key' => 'test-api-key',
+            'services.vtpass.secret_key' => 'test-secret-key',
+        ]);
+        Http::fake([
+            'https://vtpass.com/api/pay' => Http::response([
+                'code' => '087',
+                'response_description' => 'INVALID CREDENTIALS',
+            ], 401),
+        ]);
+
+        $result = app(VtpassClient::class)->purchase([
+            'request_id' => 'test-vas-request-auth',
+            'serviceID' => 'mtn',
+            'phone' => '08012345678',
+            'amount' => 100,
+        ]);
+
+        $this->assertTrue($result['reached']);
+        $this->assertSame('failed', $result['status']);
+        $this->assertSame('087', $result['code']);
+        Http::assertSent(static fn (Request $request): bool =>
+            $request->method() === 'POST'
+            && $request->url() === 'https://vtpass.com/api/pay'
+            && $request->hasHeader('secret-key', 'test-secret-key')
+        );
+    }
 }
