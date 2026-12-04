@@ -99,7 +99,7 @@ final class AccountHistoryController
         $successRows = (clone $userTransactions)
             ->whereIn('status', [...TransactionStatus::settledValues(), 'posted', 'success', 'successful'])
             ->where('direction', 'credit')
-            ->whereIn('type', ['app_review', 'ads_share', 'referral_bonus', 'rank_earning', 'social_follow_reward'])
+            ->whereIn('type', ['app_review', 'ads_share', 'referral_bonus', 'rank_earning', 'social_follow_reward', 'subscription_bonus'])
             ->selectRaw("{$currencyExpression} as currency, SUM(amount) as total_amount")
             ->groupBy('currency')
             ->get();
@@ -147,7 +147,7 @@ final class AccountHistoryController
             'payment' => ['top_up_fund', 'subscription_plan', 'package_addon', 'fund_transfer', 'vtu_purchase', 'campaign_order'],
             'withdrawal' => ['withdrawal'],
             'referral' => ['referral_bonus'],
-            'bonus' => ['referral_bonus', 'social_follow_reward', 'rank_earning'],
+            'bonus' => ['referral_bonus', 'social_follow_reward', 'rank_earning', 'subscription_bonus'],
             default => null,
         };
         if ($types !== null) {
@@ -156,7 +156,7 @@ final class AccountHistoryController
             $query->whereNotIn('type', [
                 'app_review', 'ads_share', 'top_up_fund', 'subscription_plan', 'package_addon',
                 'fund_transfer', 'vtu_purchase', 'campaign_order', 'withdrawal', 'referral_bonus',
-                'social_follow_reward', 'rank_earning',
+                'social_follow_reward', 'rank_earning', 'subscription_bonus',
             ]);
         }
 

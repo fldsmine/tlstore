@@ -713,7 +713,7 @@
                     <p class="copy">{{ $processingNote }}</p>
 
                     @if ($playUri || $appleUri)
-                        <p class="h green">Find us in stores</p>
+                        <p class="h green">Find us in stores or visit TLstore.org</p>
                         <table class="badges">
                             <tr>
                                 @if ($playUri)
@@ -733,15 +733,10 @@
 
         <p class="thanks">Thank you for using {{ $brand['name'] }}</p>
         <p class="support">
-            For questions about your withdrawal, visit
-            <span class="link">{{ $brand['domain'] }}</span> or contact
-            {{ $brand['name'] }} support.
+            Thank you for using TLstore, visit
+            <span class="link">{{ $brand['domain'] }}</span> for more info.
         </p>
-        <p class="fine">
-            {{ $brand['legal'] ?? ($brand['name'].'. All rights reserved.') }}
-            This receipt confirms a withdrawal request submitted to {{ $brand['name'] }}.
-            Funds are subject to processing. Keep this document for your records.
-        </p>
+        <p class="fine">All rights reserved. This receipt confirms a withdrawal request submitted to TLstore.</p>
     </div>
 
     <div class="page-end">

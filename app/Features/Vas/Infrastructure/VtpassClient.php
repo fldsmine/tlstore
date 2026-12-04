@@ -143,7 +143,12 @@ final class VtpassClient
 
     private function client(bool $publicKey = false): PendingRequest
     {
-        return Http::baseUrl(rtrim((string) config('services.vtpass.base_url', 'https://sandbox.vtpass.com'), '/'))
+        $baseUrl = rtrim((string) config('services.vtpass.base_url', 'https://sandbox.vtpass.com'), '/');
+        // Accept either the host root (https://vtpass.com) or VTpass' documented
+        // API root (https://vtpass.com/api[/]). Requests below use the /api/... paths.
+        $baseUrl = preg_replace('~/api$~i', '', $baseUrl) ?: $baseUrl;
+
+        return Http::baseUrl($baseUrl)
             ->acceptJson()
             ->connectTimeout(8)
             ->timeout(max(5, (int) config('services.vtpass.timeout', 20)))
@@ -167,6 +172,13 @@ final class VtpassClient
         // An HTTP/transport failure or a response without a VTpass transaction code is uncertain;
         // it must remain pending because VTpass may have accepted the original request.
         if (! $response->successful() || $code === '' || $code === 'error') {
+            Log::warning('VTpass returned an inconclusive transaction response', [
+                'http_status' => $response->status(),
+                'provider_code' => $code !== '' ? $code : null,
+                'provider_message' => mb_substr($message, 0, 240),
+                'request_id' => data_get($json, 'requestId') ?? data_get($json, 'content.transactions.requestId'),
+            ]);
+
             return [
                 'reached' => false,
                 'status' => 'pending',

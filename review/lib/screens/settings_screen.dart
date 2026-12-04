@@ -247,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _shareApp() async {
     await SharePlus.instance.share(
       ShareParams(
-        text: 'Explore TrustLens: app feedback and sponsored sharing rewards.',
+        text: 'Explore TLstore: app feedback and sponsored sharing rewards.',
       ),
     );
   }
@@ -440,7 +440,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _SettingsTile(
                   icon: Icons.share_rounded,
-                  title: 'Share TrustLens',
+                  title: 'Share TLstore',
                   subtitle: 'Invite others to join',
                   onTap: _shareApp,
                 ),
@@ -479,7 +479,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _SettingsTile(
                   icon: Icons.description_outlined,
                   title: 'Participation terms',
-                  subtitle: 'Rules and conditions for using TrustLens',
+                  subtitle: 'Rules and conditions for using TLstore',
                   onTap: () => _openLegal('terms'),
                 ),
               ],
@@ -737,7 +737,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'TrustLens',
+                  'TLstore',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -1033,7 +1033,7 @@ class _UpdateDetailsScreen extends StatelessWidget {
           Text(
             info.title?.isNotEmpty == true
                 ? info.title!
-                : 'TrustLens ${info.versionName}',
+                : 'TLstore ${info.versionName}',
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w800,

@@ -238,7 +238,17 @@ class _NotificationCard extends StatelessWidget {
               ),
             ),
           InkWell(
-            onTap: onTap,
+            onTap: () {
+              onTap();
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                showDragHandle: true,
+                backgroundColor: colors.surface,
+                builder: (_) => _NotificationDetailsSheet(item: item),
+              );
+            },
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
               child: Row(
@@ -297,7 +307,7 @@ class _NotificationCard extends StatelessWidget {
                           item['body']?.toString() ??
                               item['message']?.toString() ??
                               '',
-                          maxLines: 3,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: unread
@@ -341,6 +351,102 @@ class _NotificationCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NotificationDetailsSheet extends StatelessWidget {
+  const _NotificationDetailsSheet({required this.item});
+
+  final Map<String, dynamic> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = item['title']?.toString().trim() ?? '';
+    final message = (item['body'] ?? item['message'])?.toString().trim() ?? '';
+    final date = DateTime.tryParse(item['created_at']?.toString() ?? '')
+        ?.toLocal();
+    final dateLabel = date == null
+        ? null
+        : '${date.day}/${date.month}/${date.year} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .82,
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          22,
+          8,
+          22,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(
+                    Icons.notifications_active_outlined,
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Text(
+                    'Notification details',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            if (dateLabel != null) ...[
+              const SizedBox(height: 14),
+              Text(
+                dateLabel,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              title.isEmpty ? 'Update' : title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                height: 1.35,
+              ),
+            ),
+            if (message.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                message,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.55,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

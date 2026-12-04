@@ -364,14 +364,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           children: [
                             Expanded(child: _form(_api)),
                             const SizedBox(width: 72),
-                            Expanded(child: AuthSpotlightPanel(api: _api)),
+                            //Expanded(child: AuthSpotlightPanel(api: _api)),
                           ],
                         )
                       : Column(
                           children: [
                             _form(_api),
                             const SizedBox(height: 46),
-                            AuthSpotlightPanel(api: _api),
+                            //AuthSpotlightPanel(api: _api),
                           ],
                         ),
                 ),

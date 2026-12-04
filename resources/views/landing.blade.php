@@ -1,6 +1,6 @@
 @extends('frontend.layout')
 
-@section('title', $appName.' — Review apps, share campaigns, get paid')
+@section('title', $appName.' — One wallet, every everyday payment')
 @section('description', 'Turn honest app reviews, sponsored social campaigns and referrals into simple, trackable tasks — with a wallet and ledger that show exactly where every reward comes from.')
 
 @push('head')
@@ -347,12 +347,12 @@
     <section class="hero" aria-labelledby="heroTitle">
         <div class="wrap hero-grid">
             <div class="hero-copy">
-                <span class="eyebrow eyebrow--on-dark"><i></i> Reviews · Campaigns · Referrals</span>
-                <h1 class="hero-title" id="heroTitle">Review apps. Share campaigns. <em>Get paid.</em></h1>
-                <p class="hero-sub">{{ $appName }} pays you for the work you already do online — installing and reviewing apps, sharing sponsored campaigns, completing surveys and inviting friends. Every task is tracked end to end, and every reward lands in a wallet you control.</p>
+                <span class="eyebrow eyebrow--on-dark"><i></i> Reviews · Campaigns · UTV</span>
+                <h1 class="hero-title" id="heroTitle">One wallet. Every everyday <em>payment.</em></h1>
+                <p class="hero-sub">Review apps, collect rewards, then top up airtime, pay electricity and unlock more value added services, all from one place.</p>
                 <div class="hero-cta">
                     <a class="btn btn--lime" href="{{ $webAppUrl }}/register">Create free account <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-                    <a class="btn btn--ghost" href="#app-tour"><svg aria-hidden="true"><use href="#i-bolt"/></svg> Take the app tour</a>
+                    <a class="btn btn--ghost" href="{{ $webAppUrl }}/login"><svg aria-hidden="true"><use href="#i-bolt"/></svg> I have an account</a>
                 </div>
                 @if ($androidUrl || $iosUrl)
                     <div class="stores">
@@ -394,9 +394,9 @@
                     </div>
                 @endif
                 <div class="hero-proof">
-                    <span><svg aria-hidden="true"><use href="#i-shield"/></svg> KYC-verified payouts</span>
-                    <span><svg aria-hidden="true"><use href="#i-bolt"/></svg> Tasks reviewed in 24h</span>
-                    <span><svg aria-hidden="true"><use href="#i-wallet"/></svg> Withdraw to bank or mobile money</span>
+                    <span><svg aria-hidden="true"><use href="#i-shield"/></svg> Verfied App Review</span>
+                    <span><svg aria-hidden="true"><use href="#i-bolt"/></svg> Swift Review Processing</span>
+                    <span><svg aria-hidden="true"><use href="#i-wallet"/></svg> Multiple App Store</span>
                 </div>
             </div>
 
@@ -407,15 +407,15 @@
 
                 <div class="chip chip--a">
                     <span class="ico"><svg><use href="#i-bell"/></svg></span>
-                    <span>New campaign live<small>FitTrack Pro · 12 slots</small></span>
+                    <span>New campaign live<small>FitTrack Pro </small></span>
                 </div>
                 <div class="chip chip--b">
                     <span class="ico"><svg><use href="#i-check"/></svg></span>
-                    <span>Task approved<small>+&#8358;1,500 to wallet</small></span>
+                    <span>Review approved<small>+&#x24;1,500 to wallet</small></span>
                 </div>
                 <div class="chip chip--c">
                     <span class="ico"><svg><use href="#i-chart"/></svg></span>
-                    <span>This week<small>&#8358;12,300 earned</small></span>
+                    <span>This week<small>&#x24;12,300 earned</small></span>
                 </div>
 
                 <div class="device device--back" style="height:496px">
@@ -425,19 +425,19 @@
                             <div class="wallet-head"><b>Wallet</b><small>Updated just now</small></div>
                             <div class="wallet-total">
                                 <small>Total balance</small>
-                                <strong>&#8358;128,450</strong>
+                                <strong>&#x24;128,450</strong>
                                 <span class="delta">&#9650; 10.6% this month</span>
                             </div>
                             <div class="wallet-split">
-                                <div><span>Reviews</span><b>&#8358;64k</b></div>
-                                <div><span>Social</span><b>&#8358;38k</b></div>
-                                <div><span>Referrals</span><b>&#8358;26k</b></div>
+                                <div><span>Reviews</span><b>&#x24;64k</b></div>
+                                <div><span>Social</span><b>&#x24;38k</b></div>
+                                <div><span>Referrals</span><b>&#x24;26k</b></div>
                             </div>
                             <div class="bars"><span></span><span></span><span></span><span class="hot"></span><span></span><span class="hot"></span><span></span></div>
                             <div class="bars-label"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
-                            <div class="mini-row"><span class="dot">&#9733;</span><span>Review reward<small>Nova Bank</small></span><span class="amt up">+&#8358;1,500</span></div>
-                            <div class="mini-row"><span class="dot">&#10148;</span><span>Campaign share<small>FitTrack Pro</small></span><span class="amt up">+&#8358;900</span></div>
-                            <div class="mini-row"><span class="dot">&#8681;</span><span>Withdrawal<small>Bank transfer</small></span><span class="amt">-&#8358;20,000</span></div>
+                            <div class="mini-row"><span class="dot">&#9733;</span><span>Review reward<small>Nova Bank</small></span><span class="amt up">+&#x24;1,500</span></div>
+                            <div class="mini-row"><span class="dot">&#10148;</span><span>Campaign share<small>FitTrack Pro</small></span><span class="amt up">+&#x24;900</span></div>
+                            <div class="mini-row"><span class="dot">&#8681;</span><span>Withdrawal<small>Bank transfer</small></span><span class="amt">-&#x24;20,000</span></div>
                         </div>
                     </div>
                 </div>
@@ -452,8 +452,8 @@
                             </div>
                             <div class="balance">
                                 <small>Available balance</small>
-                                <strong data-count-to="128450" data-count-prefix="&#8358;" data-count-decimals="2">&#8358;128,450.00</strong>
-                                <em>+&#8358;12,300 this week</em>
+                                <strong data-count-to="128450" data-count-prefix="&#x24;" data-count-decimals="2">&#x24;128,450.00</strong>
+                                <em>+&#x24;12,300 this week</em>
                                 <svg class="spark" viewBox="0 0 60 24" aria-hidden="true"><path d="M2 19l9-5 8 3 9-9 8 4 10-9"/></svg>
                             </div>
                             <div class="pills">
@@ -465,28 +465,38 @@
                             <div class="task">
                                 <i style="background:#e8f2ff">&#9733;</i>
                                 <span><b>Review Nova Bank app</b><small>Finance · 2 min</small></span>
-                                <span class="amt">+&#8358;1,500</span>
+                                <span class="amt">+&#x24;1,500</span>
                             </div>
                             <div class="task">
                                 <i style="background:#fdeee8">&#10148;</i>
                                 <span><b>Share FitTrack campaign</b><small>Social · 3 min</small></span>
-                                <span class="amt">+&#8358;900</span>
+                                <span class="amt">+&#x24;900</span>
                             </div>
                             <div class="task">
-                                <i style="background:#eaf7e6">&#9745;</i>
-                                <span><b>Quick lifestyle survey</b><small>Survey · 5 min</small></span>
-                                <span class="amt">+&#8358;2,400</span>
+                                <i style="background:#f8f654">&#9745;</i>
+                                <span><b>Purchase of Airtime</b><small>MTN · 4 min</small></span>
+                                <span class="amt">+&#x24;400</span>
+                            </div>
+                            <div class="task">
+                                <i style="background:#e17f30">&#9745;</i>
+                                <span><b>Paid electricity bill</b><small>AEDC · 8 min</small></span>
+                                <span class="amt">+&#x24;250</span>
+                            </div>
+                            <div class="task">
+                                <i style="background:#37b345">&#9745;</i>
+                                <span><b>Purchase of Data</b><small>Glo · 11 min</small></span>
+                                <span class="amt">+&#x24;150.2</span>
                             </div>
                             <div class="task">
                                 <i style="background:#f2ecff">&#9825;</i>
-                                <span><b>Follow sponsors</b><small>Social · 1 min</small></span>
+                                <span><b>Follow sponsors</b><small>Social · 21 min</small></span>
                                 <span class="amt done">Done</span>
                             </div>
                             <div class="app-foot"><span class="on">Home</span><span>Tasks</span><span>Wallet</span><span>Profile</span></div>
                         </div>
                         <div class="toast">
                             <span class="tick">&#10003;</span>
-                            <span>Reward credited · <b>&#8358;1,500</b> added to your wallet</span>
+                            <span>Reward credited · <b>&#x24;1,500</b> added to your wallet</span>
                         </div>
                     </div>
                 </div>
@@ -508,7 +518,7 @@
             <div class="section-head reveal">
                 <span class="eyebrow"><i></i> Everything you can do</span>
                 <h2 id="featuresTitle">One account. Several ways to earn.</h2>
-                <p>Pick the work that fits your day — a two-minute app review, a quick campaign share, or a referral that keeps paying long after you send it.</p>
+                <p>Pick the work that fits your day — a few minutes app review, a quick campaign share, or a referral that keeps paying long after you send it.</p>
             </div>
 
             <div class="feature-grid">
@@ -534,8 +544,8 @@
                             <use href="#i-check" x="196" y="73" width="18" height="18" style="color:#0f8a5f"/>
                         </svg>
                     </div>
-                    <h3>App review tasks</h3>
-                    <p>Install a partner app, use it for real, then leave an honest rating and review. Submissions are checked against the campaign brief before the reward clears.</p>
+                    <h3>App review</h3>
+                    <p>Download and explore apps, share genuine ratings, and review based on your experience, and earn rewards for approved submission. All review undergo authenticity checks. Once verified, your reward is credited instantly.</p>
                     <span class="feature-tag">Most popular</span>
                 </article>
 
@@ -621,10 +631,10 @@
                             <rect x="30" y="76" width="64" height="5" rx="2.5" fill="#175640"/>
                             <rect x="96" y="74" width="28" height="12" rx="4" fill="#c9f26a"/>
                             <g class="blip">
-                                <circle cx="170" cy="38" r="13" fill="#fff" stroke="#cfe3d6" stroke-width="1.5"/><text x="170" y="42" text-anchor="middle" font-family="Manrope,sans-serif" font-size="10" font-weight="800" fill="#0f8a5f">&#8358;</text>
+                                <circle cx="170" cy="38" r="13" fill="#fff" stroke="#cfe3d6" stroke-width="1.5"/><text x="170" y="42" text-anchor="middle" font-family="Manrope,sans-serif" font-size="10" font-weight="800" fill="#0f8a5f">&#x24;</text>
                             </g>
                             <g class="blip-2">
-                                <circle cx="196" cy="60" r="11" fill="#fff" stroke="#cfe3d6" stroke-width="1.5"/><text x="196" y="64" text-anchor="middle" font-family="Manrope,sans-serif" font-size="9" font-weight="800" fill="#0f8a5f">&#8358;</text>
+                                <circle cx="196" cy="60" r="11" fill="#fff" stroke="#cfe3d6" stroke-width="1.5"/><text x="196" y="64" text-anchor="middle" font-family="Manrope,sans-serif" font-size="9" font-weight="800" fill="#0f8a5f">&#x24;</text>
                             </g>
                             <path class="dash-line" d="M138 62h22" stroke="#b9d3c6" stroke-width="2" fill="none"/>
                             <g>
@@ -660,176 +670,9 @@
                         </svg>
                     </div>
                     <h3>Compliance &amp; anti-fraud</h3>
-                    <p>Duplicate devices, recycled receipts and suspicious activity are flagged before payout — so genuine reviewers keep the rewards pool healthy.</p>
+                    <p>We promote a transparent and secure platform where every account is managed responsibly. Our verification system monitor suspicious activity, invalid submission and abuse to ensure accurate tracking and fair compensation for genuine participation</p>
                     <span class="feature-tag">Trust by design</span>
                 </article>
-            </div>
-        </div>
-    </section>
-
-    <section class="section showcase on-dark" id="app-tour" aria-labelledby="tourTitle">
-        <div class="wrap showcase-grid">
-            <div>
-                <span class="eyebrow eyebrow--on-dark"><i></i> Inside the app</span>
-                <h2 id="tourTitle" style="font-size:clamp(30px,4vw,46px);margin:18px 0 8px;color:#fff">A tour of what you see on your phone.</h2>
-                <div class="switcher" aria-label="App screens">
-                    <button class="switch-btn" type="button" aria-pressed="true" aria-controls="tour-feed" id="tab-feed" data-screen="feed">
-                        <svg aria-hidden="true"><use href="#i-bolt"/></svg> Task feed
-                    </button>
-                    <button class="switch-btn" type="button" aria-pressed="false" aria-controls="tour-wallet" id="tab-wallet" data-screen="wallet">
-                        <svg aria-hidden="true"><use href="#i-wallet"/></svg> Wallet
-                    </button>
-                    <button class="switch-btn" type="button" aria-pressed="false" aria-controls="tour-payout" id="tab-payout" data-screen="payout">
-                        <svg aria-hidden="true"><use href="#i-download"/></svg> Withdraw
-                    </button>
-                </div>
-
-                <div class="panel is-active" id="tour-feed">
-                    <h3>Today's tasks, ranked for you</h3>
-                    <p>New campaigns appear the moment a brand funds them. Filter by review, social or survey, see the reward and the time it takes before you commit — no surprises afterwards.</p>
-                    <ul>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Reward and effort shown on every card</li>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Progress tracked from install to approval</li>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Clear reason if a submission is rejected</li>
-                    </ul>
-                </div>
-                <div class="panel" id="tour-wallet">
-                    <h3>Every naira, accounted for</h3>
-                    <p>Your wallet splits earnings by source, tracks pending rewards and shows a full transaction ledger — with the running balance beside each movement.</p>
-                    <ul>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Pending vs available balance, always separate</li>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Weekly earnings chart and streak tracking</li>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Filter by reviews, social, surveys, referrals</li>
-                    </ul>
-                </div>
-                <div class="panel" id="tour-payout">
-                    <h3>Cash out on your terms</h3>
-                    <p>Choose a saved payout method, confirm the amount, and follow the request through every stage — submitted, approved, paid — from the same screen.</p>
-                    <ul>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Bank transfer or mobile money</li>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Fees and minimums shown before you submit</li>
-                        <li><svg aria-hidden="true"><use href="#i-check"/></svg> Downloadable receipts for every payout</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="stage" aria-hidden="true">
-                <div class="stage-glow"></div>
-
-                <div class="phone-slot is-active" data-slot="feed">
-                    <div class="device">
-                        <div class="screen">
-                            <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i><i></i></span><span class="battery"></span></div>
-                            <div class="app">
-                                <div class="app-head">
-                                    <div><small>Available tasks</small><b>Discover</b></div>
-                                    <span class="avatar">AM</span>
-                                </div>
-                                <div class="pills">
-                                    <span class="pill on">All</span>
-                                    <span class="pill">Reviews</span>
-                                    <span class="pill">Social</span>
-                                    <span class="pill">Surveys</span>
-                                </div>
-                                <div class="task">
-                                    <i style="background:#e8f2ff">&#9733;</i>
-                                    <span><b>Review Nova Bank app</b><small>Finance · 2 min · 1,500 slots</small></span>
-                                    <span class="amt">+&#8358;1,500</span>
-                                </div>
-                                <div class="task">
-                                    <i style="background:#fdeee8">&#10148;</i>
-                                    <span><b>Share FitTrack campaign</b><small>Social · 3 min · 800 slots</small></span>
-                                    <span class="amt">+&#8358;900</span>
-                                </div>
-                                <div class="task">
-                                    <i style="background:#eaf7e6">&#9745;</i>
-                                    <span><b>Lifestyle survey</b><small>Survey · 5 min · 2,000 slots</small></span>
-                                    <span class="amt">+&#8358;2,400</span>
-                                </div>
-                                <div class="task">
-                                    <i style="background:#f2ecff">&#9825;</i>
-                                    <span><b>Follow @lenspay</b><small>Social · 1 min · 1,200 slots</small></span>
-                                    <span class="amt">+&#8358;600</span>
-                                </div>
-                                <div class="task">
-                                    <i style="background:#fff4d9">&#9993;</i>
-                                    <span><b>Install TrailKit</b><small>Utility · 4 min · 400 slots</small></span>
-                                    <span class="amt">+&#8358;1,200</span>
-                                </div>
-                                <div class="task">
-                                    <i style="background:#eaf7f0">&#9873;</i>
-                                    <span><b>Test a checkout flow</b><small>Research · 6 min · 150 slots</small></span>
-                                    <span class="amt">+&#8358;3,000</span>
-                                </div>
-                                <div class="app-foot"><span>Home</span><span class="on">Tasks</span><span>Wallet</span><span>Profile</span></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="phone-slot" data-slot="wallet">
-                    <div class="device">
-                        <div class="screen">
-                            <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i><i></i></span><span class="battery"></span></div>
-                            <div class="app">
-                                <div class="wallet-head"><b>Wallet</b><small>Updated just now</small></div>
-                                <div class="wallet-total">
-                                    <small>Available to withdraw</small>
-                                    <strong>&#8358;128,450.00</strong>
-                                    <span class="delta">&#9650; &#8358;12,300 added this week</span>
-                                </div>
-                                <div class="wallet-split">
-                                    <div><span>Reviews</span><b>&#8358;64k</b></div>
-                                    <div><span>Social</span><b>&#8358;38k</b></div>
-                                    <div><span>Referrals</span><b>&#8358;26k</b></div>
-                                </div>
-                                <div class="bars"><span></span><span></span><span></span><span class="hot"></span><span></span><span class="hot"></span><span></span></div>
-                                <div class="bars-label"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
-                                <div class="mini-row"><span class="dot">&#9733;</span><span>Review reward<small>Nova Bank · today</small></span><span class="amt up">+&#8358;1,500</span></div>
-                                <div class="mini-row"><span class="dot">&#10148;</span><span>Campaign share<small>FitTrack Pro · today</small></span><span class="amt up">+&#8358;900</span></div>
-                                <div class="mini-row"><span class="dot">&#9825;</span><span>Follow reward<small>@lenspay · yesterday</small></span><span class="amt up">+&#8358;600</span></div>
-                                <div class="mini-row"><span class="dot">&#8681;</span><span>Withdrawal<small>Bank transfer · Mon</small></span><span class="amt">-&#8358;20,000</span></div>
-                                <div class="app-foot"><span>Home</span><span>Tasks</span><span class="on">Wallet</span><span>Profile</span></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="phone-slot" data-slot="payout">
-                    <div class="device">
-                        <div class="screen">
-                            <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i><i></i></span><span class="battery"></span></div>
-                            <div class="app">
-                                <div class="wallet-head"><b>Withdraw funds</b><small>Available &#8358;128,450.00</small></div>
-                                <div class="payout-amount">
-                                    <small>You are sending</small>
-                                    <strong>&#8358;50,000</strong>
-                                    <em>Balance after: &#8358;78,450</em>
-                                </div>
-                                <div class="method">
-                                    <span class="bank">GTB</span>
-                                    <span><b>Guaranty Trust Bank</b><small>0123456789 · Amaka O.</small></span>
-                                    <span class="check">&#10003;</span>
-                                </div>
-                                <div class="method">
-                                    <span class="bank" style="background:#fdf1e6;color:#b06a2c">M</span>
-                                    <span><b>Mobile money</b><small>Add a wallet number</small></span>
-                                    <span class="check" style="color:#b9c9c0">&#9675;</span>
-                                </div>
-                                <div class="fee"><span>Processing fee</span><b>&#8358;0</b></div>
-                                <div class="fee"><span>Arrival</span><b>within 24 hours</b></div>
-                                <div class="app-btn">Confirm withdrawal</div>
-                                <div class="timeline">
-                                    <div class="tl done"><i>&#10003;</i> Request submitted</div>
-                                    <div class="tl done"><i>&#10003;</i> Compliance check passed</div>
-                                    <div class="tl"><i></i> Payout queued to bank</div>
-                                    <div class="tl"><i></i> Funds delivered</div>
-                                </div>
-                                <div class="app-foot"><span>Home</span><span>Tasks</span><span>Wallet</span><span class="on">Payouts</span></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </section>
@@ -838,8 +681,8 @@
         <div class="wrap">
             <div class="section-head reveal">
                 <span class="eyebrow"><i></i> How it works</span>
-                <h2 id="howTitle">Three steps from sign-up to payout.</h2>
-                <p>No interviews, no schedules, no hidden steps. Create your account, complete verified work, and withdraw what you earned.</p>
+                <h2 id="howTitle">From Registration to Rewards in Three Simple Steps.</h2>
+                <p>TLstore provides a seamless way to participate in app review and digital job assignments. Create your account, complete eligible Jobs, and earn rewards from successfully verified submission. No Interviews or schedules required</p>
             </div>
             <div class="steps">
                 <article class="step reveal">
@@ -891,7 +734,7 @@
                 <div class="ledger-top">
                     <div class="left">
                         <small>Wallet balance</small>
-                        <div><strong>&#8358;128,450.00</strong><em>&#9650; 10.6%</em></div>
+                        <div><strong>&#x24;128,450.00</strong><em>&#9650; 10.6%</em></div>
                     </div>
                     <span class="stamp">Ledger</span>
                 </div>
@@ -899,22 +742,22 @@
                     <div class="ledger-row">
                         <span class="badge" style="background:#e8f2ff">&#9733;</span>
                         <span class="who"><b>Review reward</b><small>Nova Bank · campaign #4821</small></span>
-                        <span class="val up"><b>+&#8358;1,500</b><small>&#8358;128,450</small></span>
+                        <span class="val up"><b>+&#x24;1,500</b><small>&#x24;128,450</small></span>
                     </div>
                     <div class="ledger-row">
                         <span class="badge" style="background:#fdeee8">&#10148;</span>
                         <span class="who"><b>Campaign share</b><small>FitTrack Pro · campaign #4790</small></span>
-                        <span class="val up"><b>+&#8358;900</b><small>&#8358;126,950</small></span>
+                        <span class="val up"><b>+&#x24;900</b><small>&#x24;126,950</small></span>
                     </div>
                     <div class="ledger-row">
                         <span class="badge" style="background:#f2ecff">&#9825;</span>
                         <span class="who"><b>Referral bonus</b><small>@tunde joined · first task cleared</small></span>
-                        <span class="val up"><b>+&#8358;2,000</b><small>&#8358;126,050</small></span>
+                        <span class="val up"><b>+&#x24;2,000</b><small>&#x24;126,050</small></span>
                     </div>
                     <div class="ledger-row">
                         <span class="badge" style="background:#eef7f1">&#8681;</span>
                         <span class="who"><b>Withdrawal</b><small>GTBank · 0123456789 · paid</small></span>
-                        <span class="val down"><b>&#8722;&#8358;20,000</b><small>&#8358;124,050</small></span>
+                        <span class="val down"><b>&#8722;&#x24;20,000</b><small>&#x24;124,050</small></span>
                     </div>
                 </div>
             </div>
@@ -924,20 +767,20 @@
     <section class="section safety" aria-labelledby="safetyTitle">
         <div class="wrap">
             <div class="section-head reveal">
-                <span class="eyebrow"><i></i> Built on trust</span>
-                <h2 id="safetyTitle">A rewards platform that protects both sides.</h2>
-                <p>Brands get genuine feedback; you get paid for genuine work. Verification runs quietly in the background so the honest majority never waits long.</p>
+                <span class="eyebrow"><i></i> Built on trust & Accountability</span>
+                <h2 id="safetyTitle">A digital Job platform built to protect everyone.</h2>
+                <p>Brands access genuine user feedback and reliable Jobs completion, while workers receive fair compensation for approved assignments. Our verification processes promote transparency, accountability and confidence throughout every engagement.</p>
             </div>
             <div class="safety-grid">
                 <div class="safety-card reveal">
                     <span class="ico"><svg aria-hidden="true"><use href="#i-lock"/></svg></span>
                     <b>Identity verification</b>
-                    <p>Payouts are only released to verified accounts, protecting your balance and the reward pool.</p>
+                    <p>Account verification helps protect worker profiles, secure earnings and ensure payments are released to eligible account holders.</p>
                 </div>
                 <div class="safety-card reveal">
                     <span class="ico"><svg aria-hidden="true"><use href="#i-shield"/></svg></span>
-                    <b>Duplicate detection</b>
-                    <p>Device, receipt and account signals are checked so one person can't farm the same campaign.</p>
+                    <b>Submission checks</b>
+                    <p>Our review systems assess submitted assignments for authenticity, accuracy and compliance with employer requirements, helping maintain the quality of completed work.</p>
                 </div>
                 <div class="safety-card reveal">
                     <span class="ico"><svg aria-hidden="true"><use href="#i-bell"/></svg></span>
@@ -959,7 +802,7 @@
                 <div class="download-grid">
                     <div>
                         <span class="eyebrow eyebrow--on-dark"><i></i> Get the app</span>
-                        <h2 id="downloadTitle">Download {{ $appName }} and start earning today.</h2>
+                        <h2 id="downloadTitle">Download Tlstore and start earning today.</h2>
                         <p>Install the mobile app for push notifications when new campaigns drop, or use the full web app in any browser — your wallet, tasks and ledger stay in sync.</p>
 
                         <div class="dl-badges">
@@ -992,7 +835,7 @@
                         @endif
 
                         <div class="dl-steps">
-                            <div class="dl-step"><i>1</i> Install from your store or open the web app</div>
+                            <div class="dl-step"><i>1</i> Download TLStore from Google play store or Apple App Store, or access it through our web app</div>
                             <div class="dl-step"><i>2</i> Create your free account and verify your email</div>
                             <div class="dl-step"><i>3</i> Pick your first task and watch your wallet grow</div>
                         </div>
@@ -1009,12 +852,12 @@
                                     </div>
                                     <div class="balance">
                                         <small>Wallet balance</small>
-                                        <strong>&#8358;128,450</strong>
-                                        <em>+&#8358;12,300 this week</em>
+                                        <strong>&#x24;128,450</strong>
+                                        <em>+&#x24;12,300 this week</em>
                                     </div>
                                     <div class="pills"><span class="pill on">For you</span><span class="pill">Reviews</span><span class="pill">Social</span></div>
-                                    <div class="task"><i style="background:#e8f2ff">&#9733;</i><span><b>Review Nova Bank</b><small>2 min</small></span><span class="amt">+&#8358;1,500</span></div>
-                                    <div class="task"><i style="background:#fdeee8">&#10148;</i><span><b>Share FitTrack</b><small>3 min</small></span><span class="amt">+&#8358;900</span></div>
+                                    <div class="task"><i style="background:#e8f2ff">&#9733;</i><span><b>Review Nova Bank</b><small>2 min</small></span><span class="amt">+&#x24;1,500</span></div>
+                                    <div class="task"><i style="background:#fdeee8">&#10148;</i><span><b>Share FitTrack</b><small>3 min</small></span><span class="amt">+&#x24;900</span></div>
                                     <div class="app-foot"><span class="on">Home</span><span>Tasks</span><span>Wallet</span></div>
                                 </div>
                             </div>
@@ -1033,18 +876,69 @@
     <section class="section" id="faq" aria-labelledby="faqTitle">
         <div class="wrap">
             <div class="section-head reveal">
-                <span class="eyebrow"><i></i> Questions</span>
+                <span class="eyebrow"><i></i> FAQs</span>
                 <h2 id="faqTitle">Good to know before you start.</h2>
-                <p>Still curious? Our team replies to support messages through the web app.</p>
             </div>
             <div class="faq-list">
                 <details class="faq-item reveal" open>
-                    <summary>Is {{ $appName }} free to join? <span class="plus" aria-hidden="true">+</span></summary>
-                    <div class="answer">Completely free. Creating an account, browsing campaigns and receiving rewards costs nothing — the brands running campaigns fund every reward you earn.</div>
+                    <summary>What is TLstore? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">TLstore is a digital work and employment-opportunity platform that connects individuals with businesses, brands and organisations seeking people to complete digital assignments. Opportunities include application testing, product reviews, promotional campaigns, surveys, advertising engagement and other remote work activities.</div>
                 </details>
                 <details class="faq-item reveal">
-                    <summary>How much can I realistically earn? <span class="plus" aria-hidden="true">+</span></summary>
-                    <div class="answer">Each task shows its reward before you start: reviews typically pay the most, followed by surveys, campaign shares and follows. Earnings depend on how many eligible campaigns your region and profile unlock, so we never promise a fixed figure — you always see the exact amount on the card.</div>
+                    <summary>How does TLstore work? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">Businesses and campaign providers publish work opportunities on TLstore. Registered workers can browse available assignments, review their requirements, apply or participate where eligible, complete the assigned work and submit it for verification. Approved assignments attract the corresponding compensation, which is credited to the worker's account.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Is TLstore a registered company? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">TLstore operates under its registered business identity.<br/>Registration details:<br><br/>- Registered Business Name: [Insert CAC registered name]<br/>- CAC Registration Number: [Insert registration number]<br/>- Country of Registration: Nigeria</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>What membership packages are available? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">TLstore offers different membership packages designed to provide access to varying platform features, work opportunities and participation benefits. Each package comes with its own terms and eligibility requirements. Users can review the available packages, pricing and benefits before subscribing.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>What types of jobs are available on TLstore? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">TLstore provides access to different categories of digital assignments, including:<br/><br/>- Mobile application testing and reviews.<br/>- Product testing and consumer feedback.<br/>- Digital advertising and promotional campaigns.<br/>- Online surveys and market research.<br/>- Social media engagement assignments.<br/>- Brand awareness and marketing campaigns.<br/>- Other approved digital work opportunities.<br/><br/>Available assignments depend on employer requirements, campaign availability and regional eligibility.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Can I access international job opportunities through TLstore? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer"><br/>Yes. TLstore aims to connect workers with both local and international digital work opportunities.<br/>Through approved regional partners and proxy-supported arrangements, eligible users may gain access to assignments originating from other countries, subject to the campaign provider's requirements and applicable regulations.<br/>International assignments may have specific eligibility, verification and payment conditions. Users must provide accurate information and comply with the requirements attached to each opportunity.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>What does proxy-supported work mean on TLstore? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">Proxy-supported work refers to arrangements that facilitate access to eligible assignments across different geographical markets through approved intermediaries or regional service providers.<br/><br/>These arrangements help extend access to international campaigns where the employer or campaign provider permits such participation. They do not override geographical restrictions, identity verification or other eligibility requirements.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Where does TLstore generate the funds used to compensate workers? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">TLstore's compensation model is supported by revenue generated through business partnerships, advertising services, application testing, market research, promotional campaigns, product feedback and other commercial engagements.<br/><br/>Businesses and campaign providers pay for the services and deliverables they require. Eligible workers receive compensation for assignments successfully completed and approved under the applicable terms.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>How do I receive payment for completed assignments? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">Approved earnings are credited to your TLstore wallet. Workers can monitor their balances, review transaction records and request withdrawals through the supported payment channels available in their region.<br/>Applicable withdrawal requirements, processing conditions and transaction charges are displayed on the platform.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Can I submit AI-generated, fake or misleading reviews? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">No. All reviews, ratings and feedback must comply with the specific assignment requirements and applicable platform policies.<br/><br/>Where an assignment requires a genuine personal experience, submissions must reflect actual use and honest opinions. Fabricated experiences, misleading feedback, automated submissions and prohibited AI-generated content are not accepted.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Can my TLstore account be suspended? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">Yes. TLstore maintains platform standards to protect businesses, workers and the integrity of its work opportunities.<br/><br/>Accounts involved in fraudulent submissions, identity misrepresentation, manipulation of assignments, prohibited activity or violations of the platform's terms and conditions may be restricted or suspended.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Are job opportunities guaranteed on TLstore? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">No. Work opportunities depend on campaign availability, employer requirements, regional eligibility and membership conditions. Registration does not guarantee continuous assignments or a fixed income.<br/>Workers are encouraged to regularly check the job board for new opportunities and apply for assignments that match their eligibility.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Can I work remotely from my location? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">Yes. Many TLstore assignments are designed for remote participation, allowing eligible workers to complete approved digital work using their internet-enabled devices.<br/>Some assignments may have specific location, device, technical or experience requirements, which will be communicated before participation.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>Who can join TLstore? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">Individuals who meet the platform's registration requirements and applicable age, identity and regional eligibility conditions can create an account. Access to specific assignments may depend on additional employer or campaign requirements.</div>
+                </details>
+                <details class="faq-item reveal">
+                    <summary>How can businesses and employers work with TLstore? <span class="plus" aria-hidden="true">+</span></summary>
+                    <div class="answer">Businesses, brands, application developers and campaign providers can use TLstore to connect with a network of digital workers for application testing, consumer feedback, promotional campaigns and other approved assignments.<br/>Interested organisations can contact TLstore through its official communication channels to discuss campaign requirements and partnership opportunities.</div>
                 </details>
                 <details class="faq-item reveal">
                     <summary>How fast do payouts arrive? <span class="plus" aria-hidden="true">+</span></summary>
@@ -1052,7 +946,7 @@
                 </details>
                 <details class="faq-item reveal">
                     <summary>Do you support my country? <span class="plus" aria-hidden="true">+</span></summary>
-                    <div class="answer">{{ $appName }} operates across a growing list of supported countries, each with its own currency and payout methods. Available countries are listed during sign-up, so you can confirm support before you invest any time.</div>
+                    <div class="answer">TLstore operates across a growing list of supported countries, each with its own currency and payout methods. Available countries are listed during sign-up, so you can confirm support before you invest any time.</div>
                 </details>
                 <details class="faq-item reveal">
                     <summary>How does the referral programme work? <span class="plus" aria-hidden="true">+</span></summary>
@@ -1069,8 +963,8 @@
     <section class="final" aria-labelledby="finalTitle">
         <div class="wrap">
             <span class="eyebrow eyebrow--on-dark"><i></i> Ready when you are</span>
-            <h2 id="finalTitle">Your next app review could pay for itself.</h2>
-            <p>Join {{ $appName }}, pick your first campaign, and watch your wallet update in real time.</p>
+            <h2 id="finalTitle">Your next Digital Work Opportunity Starts Here.</h2>
+            <p>Join TLstore, explore available job assignments, complete app testing and review projects, and earn compensation for approved work. Put your skills, time and feedback to work. Get paid for your contribution</p>
             <div class="final-actions">
                 <a class="btn btn--lime" href="{{ $webAppUrl }}/register">Create free account <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
                 <a class="btn btn--ghost" href="{{ $webAppUrl }}/login">I already have an account</a>

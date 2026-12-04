@@ -113,7 +113,7 @@ class _NotificationSettingsScreenState
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  'Choose how TrustLens reaches you. Your in-app inbox continues to receive all account notifications.',
+                  'Choose how TLstore reaches you. Your in-app inbox continues to receive all account notifications.',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     height: 1.45,

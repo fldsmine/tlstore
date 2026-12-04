@@ -157,7 +157,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   child: Text(
                     _text(
                       'mission_body',
-                      'TrustLens connects app creators with people who can provide thoughtful feedback and earn rewards after approval.',
+                      'TLstore connects app creators with people who can provide thoughtful feedback and earn rewards after approval.',
                     ),
                     style: theme.textTheme.bodyLarge?.copyWith(height: 1.55),
                   ),
@@ -236,7 +236,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text(
                   _text(
                     'footer_copyright',
-                    '© TrustLens. All rights reserved.',
+                    '© TLstore. All rights reserved.',
                   ),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -321,7 +321,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          _text('brand_name', 'TrustLens'),
+                          _text('brand_name', 'TLstore'),
                           style: Theme.of(context).textTheme.headlineMedium
                               ?.copyWith(
                                 color: colors.onPrimary,

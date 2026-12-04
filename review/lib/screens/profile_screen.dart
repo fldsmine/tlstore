@@ -2365,7 +2365,7 @@ class _ProfileHero extends StatelessWidget {
                       Expanded(
                         child: _HeroStat(
                           icon: Icons.workspace_premium_outlined,
-                          label: 'Active packs',
+                          label: 'Active package',
                           value: activePlans == null ? '—' : '$activePlans',
                         ),
                       ),

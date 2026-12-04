@@ -31,7 +31,7 @@ final class SubscriptionController
     {
         $data = $request->validate([
             'group_key' => ['required', 'string', 'in:group_b,group_c'],
-            'answers' => ['required', 'array:device,weekly_income,daily_time,tested_before,ready_today,motivation'],
+            'answers' => ['required', 'array:device,weekly_income,daily_time,tested_before,give_feedback,ready_install,ready_today,motivation'],
             'answers.device' => ['required', 'in:iphone,android,other'],
             'answers.weekly_income' => ['required', 'in:100_200,200_500,500_plus'],
             'answers.daily_time' => ['required', 'in:5_10,10_30,30_plus'],
@@ -39,6 +39,7 @@ final class SubscriptionController
             'answers.ready_today' => ['required', 'in:yes,maybe_later'],
             'answers.motivation' => ['required', 'in:extra_income,pay_bills,side_hustle'],
         ]);
+
         abort_unless(SubscriptionGroup::query()->where('group_key', $data['group_key'])->where('is_active', true)->exists(), 404);
 
         $user = $request->user();

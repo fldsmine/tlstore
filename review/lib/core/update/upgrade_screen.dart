@@ -99,8 +99,8 @@ class UpgradeScreen extends StatelessWidget {
                               const SizedBox(height: 8),
                               Text(
                                 isForced
-                                    ? 'To continue using TrustLens, please update to the latest build to access critical updates.'
-                                    : 'A new version of TrustLens is available. Upgrade now for the latest features and stability fixes.',
+                                    ? 'To continue using TLstore, please update to the latest build to access critical updates.'
+                                    : 'A new version of TLstore is available. Upgrade now for the latest features and stability fixes.',
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: colors.onSurfaceVariant,

@@ -31,7 +31,6 @@ return new class extends Migration
             $table->char('currency', 3);
             $table->string('status', 24)->default('pending');
             $table->timestamps();
-            $table->unique(['referral_attribution_id', 'reward_type', 'source_type', 'source_id'], 'referral_reward_source_unique');
         });
     }
 

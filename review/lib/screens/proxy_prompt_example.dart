@@ -10,7 +10,7 @@ class ProxyPromptExamplePage extends StatelessWidget {
   const ProxyPromptExamplePage({super.key});
 
   static const _samplePlan = ProxyPromptPlan(
-    storeName: 'TrustLens Store',
+    storeName: 'TLstore',
     titleLead: 'Why do I need\na ',
     titleHighlight: 'Proxy',
     titleTail: '?',
@@ -24,7 +24,7 @@ class ProxyPromptExamplePage extends StatelessWidget {
     requiredLabel: 'Required',
     purchaseLabel: 'CHOOSE THIS PROXY',
     trustLabel: 'Secure checkout',
-    footerBrand: 'TrustLens Store',
+    footerBrand: 'TLstore',
     features: <ProxyPromptFeature>[
       ProxyPromptFeature(label: '3 Locations', icon: Icons.location_on_rounded),
       ProxyPromptFeature(label: '5GB Bandwidth', icon: Icons.speed_rounded),

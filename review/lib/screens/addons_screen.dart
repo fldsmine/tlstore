@@ -430,9 +430,11 @@ class _AddonsScreenState extends State<AddonsScreen> {
           final colors = Theme.of(context).colorScheme;
           return Scaffold(
             appBar: AppBar(
-              title: const Text(
-                'TLsotre Proxy',
-                style: TextStyle(fontWeight: FontWeight.w800),
+              titleSpacing: 0,
+              title: Image.asset(
+                'assets/others/logo.png',
+                height: 48,
+                fit: BoxFit.contain,
               ),
               foregroundColor: Colors.white,
               backgroundColor: _AddonColors.greenDark,
@@ -446,23 +448,6 @@ class _AddonsScreenState extends State<AddonsScreen> {
                   tooltip: 'Refresh add-ons',
                   onPressed: _refreshing ? null : _refresh,
                   icon: const Icon(Icons.refresh_rounded),
-                ),
-                Container(
-                  width: 40, // Container size
-                  height: 40,
-                  clipBehavior:
-                      Clip.antiAlias, // Crucial for clipping the image
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200], // Optional background color
-                    borderRadius: BorderRadius.circular(
-                      12,
-                    ), // Rounded corners radius
-                  ),
-                  child: Image.asset(
-                    'assets/logo.jpg',
-                    fit: BoxFit
-                        .cover, // Ensures the image fills the container space
-                  ),
                 ),
                 const SizedBox(width: 8),
               ],
@@ -522,9 +507,9 @@ class _AddonsScreenState extends State<AddonsScreen> {
                         ],
                         const SizedBox(height: 20),
                         _SectionHeading(
-                          eyebrow: 'SECURE ACCESS',
-                          title: 'Your proxy add-ons',
-                          subtitle: 'Review proxies, locations access, IP addresses and security features attached to your app packages.',
+                          eyebrow: 'NETWORK SERVICES',
+                          title: 'Your Reviewer Proxy Services',
+                          subtitle: 'Access and manage the network connections assigned to your reviewer account. These services support regional app testing and international assignments.',
                         ),
                         const SizedBox(height: 11),
                         if (_refreshing && !_hasLoadedAddons)
@@ -556,8 +541,8 @@ class _AddonsScreenState extends State<AddonsScreen> {
                     ),
                   ),
                   const _PrivacyFootnote(),
-                  const SizedBox(height: 10),
-                  const _ProxyBenefits(imageLink: 'assets/cards/benefits.png'),
+                  const SizedBox(height: 60),
+                  //const _ProxyBenefits(imageLink: 'assets/cards/benefits.png'),
                 ],
               ),
             ),
@@ -918,7 +903,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
     await ProxyAddonsDialog.show<void>(
       context: context,
       plan: ProxyPromptPlan(
-        storeName: 'TrustLens Store',
+        storeName: 'TLstore',
         storeWord: 'proxy',
         titleLead: 'Why do i need a\n',
         titleHighlight: 'Proxy',
@@ -926,14 +911,14 @@ class _AddonsScreenState extends State<AddonsScreen> {
         noticeLead: 'An ',
         noticeHighlight: 'active $addonName',
         noticeBody:
-            ' is required to submit $planName reviews on TrustLens Store. Work done without a proxy ',
+            ' is required to submit $planName reviews on TLstore. Work done without a proxy ',
         noticeWarning: 'may be rejected.',
         price: price,
         billingPeriod: getDuration(addon),
         requiredLabel: 'Required',
         purchaseLabel: 'ACTIVATE PROXY',
         trustLabel: 'Secure checkout',
-        footerBrand: 'TrustLens Store',
+        footerBrand: 'TLstore',
         features: featured,
       ),
       onPurchase: () => _showPaymentOptions(record),

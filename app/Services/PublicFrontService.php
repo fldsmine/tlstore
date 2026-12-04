@@ -68,6 +68,7 @@ class PublicFrontService
 							'id' => $t->id,
 							'content' => $t->content,
 							'name' => $t->full_name,
+							'role' => $t->role,
 							'avatar' => \App\Application\Support\Media::url($t->avatar),
 							'rating' => (int) $t->rating,
 						])->values()->all(),

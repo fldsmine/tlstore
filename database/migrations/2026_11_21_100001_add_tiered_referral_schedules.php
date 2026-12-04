@@ -43,7 +43,6 @@ return new class extends Migration
             ]);
 
         Schema::table('referral_rewards', function (Blueprint $table): void {
-            //$table->dropUnique('referral_reward_source_unique');
             $table->unique(
                 ['referral_attribution_id', 'beneficiary_user_id', 'referral_level', 'reward_type', 'source_type', 'source_id'],
                 'referral_reward_tier_source_unique',

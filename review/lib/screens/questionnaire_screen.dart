@@ -122,10 +122,31 @@ const List<_QualificationQuestion> _questions = <_QualificationQuestion>[
   ),
   _QualificationQuestion(
     key: 'tested_before',
-    title: 'Have you ever tested a mobile app for money before?',
+    title: 'Have you ever tested a mobile application before?',
     subtitle: 'Let us know about your previous app-testing experience.',
     options: [
+      _QuestionOption('✅', 'Yes, professionally', 'yes'),
+      _QuestionOption('✅', 'Yes, casually', 'yes'),
+      _QuestionOption('❌', 'No, but i am willing to learn', 'no'),
+    ],
+  ),
+  _QualificationQuestion(
+    key: 'give_feedback',
+    title: 'Can you provide written feedback about your experience using an application?',
+    subtitle: 'Let us understand your experience and how best to attend to you.',
+    options: [
+      _QuestionOption('✅', 'Yes, confidently', 'yes'),
+      _QuestionOption('✅', 'Yes, with guidance', 'yes'),
+      _QuestionOption('❌', 'No', 'no'),
+    ],
+  ),
+  _QualificationQuestion(
+    key: 'ready_install',
+    title: 'Are you willing to install and explore applications for testing purposes?',
+    subtitle: 'This helps us understand your williness.',
+    options: [
       _QuestionOption('✅', 'Yes', 'yes'),
+      _QuestionOption('✅', 'Yes, depends on application', 'yes'),
       _QuestionOption('❌', 'No', 'no'),
     ],
   ),

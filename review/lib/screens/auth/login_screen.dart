@@ -437,14 +437,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             Expanded(child: _form(_api)),
                             const SizedBox(width: 72),
-                            Expanded(child: AuthSpotlightPanel(api: _api)),
+//                            Expanded(child: AuthSpotlightPanel(api: _api)),
                           ],
                         )
                       : Column(
                           children: [
                             _form(_api),
                             const SizedBox(height: 46),
-                            AuthSpotlightPanel(api: _api),
+//                            AuthSpotlightPanel(api: _api),
                           ],
                         ),
                 ),
@@ -610,7 +610,7 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Text(
-                  'New to TrustLens?',
+                  'New to TLstore?',
                   style: TextStyle(fontSize: 13, color: mutedInk),
                 ),
                 TextButton(

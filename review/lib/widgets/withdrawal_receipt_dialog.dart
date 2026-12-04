@@ -770,7 +770,7 @@ class _PdfReceiptImage extends StatelessWidget {
                             ),
                             SizedBox(height: 3 * scale),
                             Text(
-                              'For questions about your withdrawal, visit tlstore.org or contact $brandName support.',
+                              'Thank you for using TLstore',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -781,7 +781,7 @@ class _PdfReceiptImage extends StatelessWidget {
                             ),
                             SizedBox(height: 5 * scale),
                             Text(
-                              '$brandName. All rights reserved. This receipt confirms a withdrawal request submitted to $brandName. Funds are subject to processing.',
+                              'All rights reserved. This receipt confirms a withdrawal request submitted to TLstore.',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1023,7 +1023,7 @@ class _PdfReceiptImage extends StatelessWidget {
               ),
               SizedBox(height: 4 * scale),
               Text(
-                'Find us in stores',
+                'Find us in stores or visit TLstore.org',
                 style: TextStyle(
                   color: _green,
                   fontSize: 9 * scale,
@@ -1050,54 +1050,6 @@ class _PdfReceiptImage extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-      Container(
-        width: 84 * scale,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: _green, width: 3 * scale),
-          borderRadius: BorderRadius.circular(10 * scale),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: 5 * scale),
-            Text(
-              '1–24hrs',
-              style: TextStyle(
-                color: _green,
-                fontSize: 14 * scale,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.4 * scale,
-              ),
-            ),
-            Text(
-              'business days',
-              style: TextStyle(color: _muted, fontSize: 6.7 * scale),
-            ),
-            SizedBox(height: 6 * scale),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(vertical: 4 * scale),
-              decoration: BoxDecoration(
-                color: _green,
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(7 * scale),
-                ),
-              ),
-              child: Text(
-                receipt.isPending ? 'PROCESSING' : 'STATUS',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 6.2 * scale,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .4 * scale,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     ],

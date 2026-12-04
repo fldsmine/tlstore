@@ -427,10 +427,10 @@ class _ContactUsState extends State<ContactUs> {
                                 ),
                                 child: Text(
                                   supportLinks.length == 1
-                                      ? '+ Ticket'
+                                      ? '+ Chat Agent'
                                       : index == 0
                                           ? '+ Community'
-                                          : '+ Ticket',
+                                          : '+ Chat Agent',
                                   textAlign: TextAlign.center,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

@@ -846,40 +846,32 @@ class _HomeScreenState extends State<HomeScreen>
     body: SafeArea(
       child: Column(
         children: [
+          _buildHeader(),
           if (widget.api.isImpersonating) _buildImpersonationBanner(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refreshHome,
               color: brandGreen,
               child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
                 children: [
-                  _buildHeader(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildEarningsCard(),
-                        _buildAccountSetupCard(),
-                        _buildInlineAnnouncements(),
-                        _buildQuickAccess(),
-                        const SizedBox(height: 14),
-                        _buildCategoryTabs(),
-                        const SizedBox(height: 19),
-                        _buildWalletGrid(),
-                        const SizedBox(height: 23),
-                        _buildRecentHeading(),
-                        const SizedBox(height: 10),
-                        _buildTransactions(),
+                  _buildEarningsCard(),
+                  _buildAccountSetupCard(),
+                  _buildInlineAnnouncements(),
+                  _buildQuickAccess(),
+                  const SizedBox(height: 14),
+                  _buildCategoryTabs(),
+                  const SizedBox(height: 19),
+                  _buildWalletGrid(),
+                  const SizedBox(height: 23),
+                  _buildRecentHeading(),
+                  const SizedBox(height: 10),
+                  _buildTransactions(),
 
-                        if (_error != null) ...[
-                          const SizedBox(height: 15),
-                          _buildErrorCard(),
-                        ],
-
-                      ],
-                    ),
-                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 15),
+                    _buildErrorCard(),
+                  ],
 
                 ],
               ),
@@ -1371,36 +1363,15 @@ class _HomeScreenState extends State<HomeScreen>
       child: Row(
         children: [
           const SizedBox(width: 6),
-
-          GestureDetector(
-            onTap: _toggleDrawer,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [brandGreen, ink],
-                ),
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 20,
-                ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                'assets/others/favicon.jpg',
-                fit: BoxFit.cover,
-                ),
-              ),
+          IconButton(
+            onPressed: _toggleDrawer,
+            icon: AnimatedIcon(
+              icon: AnimatedIcons.menu_arrow,
+              progress: _drawerProgress,
+              color: const Color(0xFF18563D),
+              size: 29,
             ),
           ),
-
-          const SizedBox(width: 8),
-
           Expanded(
             child: GestureDetector(
               onTap: () {
@@ -2670,18 +2641,7 @@ class _HomeScreenState extends State<HomeScreen>
       child: SafeArea(
         top: false,
         child: Row(
-          children: [
-            IconButton(
-              tooltip: 'Open menu',
-              onPressed: _toggleDrawer,
-              icon: AnimatedIcon(
-                icon: AnimatedIcons.menu_arrow,
-                progress: _drawerProgress,
-                color: Theme.of(context).colorScheme.primary,
-                size: 25,
-              ),
-            ),
-            ...List.generate(items.length, (index) {
+          children: List.generate(items.length, (index) {
             final selected = _selectedNav == index;
             return Expanded(
               child: InkWell(
@@ -2733,8 +2693,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
             );
-            }),
-          ],
+          }),
         ),
       ),
     );

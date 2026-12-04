@@ -1291,7 +1291,7 @@ class AuthApi {
       );
     } on http.ClientException {
       throw const AuthException(
-        'Could not reach TrustLens. Check your connection and try again.',
+        'Could not reach TLstore. Check your connection and try again.',
       );
     } on TimeoutException {
       throw const AuthException('The upload timed out. Please try again.');
@@ -1629,7 +1629,7 @@ class AuthApi {
       return decoded;
     } on http.ClientException {
       throw const AuthException(
-        'Could not reach TrustLens. Check your connection and try again.',
+        'Could not reach TLstore. Check your connection and try again.',
       );
     } on TimeoutException {
       throw const AuthException('The request timed out. Please try again.');

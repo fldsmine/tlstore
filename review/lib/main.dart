@@ -134,7 +134,7 @@ class _TrustLensAppState extends State<TrustLensApp> {
       animation: AppThemeController.instance,
       builder: (context, _) => MaterialApp(
         navigatorKey: _navigatorKey,
-        title: 'TrustLens',
+        title: 'TLstore',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),

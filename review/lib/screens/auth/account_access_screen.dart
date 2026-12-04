@@ -20,7 +20,7 @@ class AccountAccessScreen extends StatelessWidget {
   Future<void> _contactSupport(BuildContext context) async {
     final email = supportEmail?.trim();
     if (email == null || email.isEmpty) {
-      showAuthMessage(context, 'Please contact TrustLens support for help.');
+      showAuthMessage(context, 'Please contact TLstore support for help.');
       return;
     }
     final uri = Uri(
@@ -28,7 +28,7 @@ class AccountAccessScreen extends StatelessWidget {
       path: email,
       queryParameters: {
         'subject':
-            'TrustLens account ${state == 'deleted' ? 'recovery' : 'access'} help',
+            'TLstore account ${state == 'deleted' ? 'recovery' : 'access'} help',
       },
     );
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&

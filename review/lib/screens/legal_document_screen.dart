@@ -166,7 +166,7 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'TrustLens · ${_isPrivacy ? 'Privacy' : 'Terms'}',
+                                  'TLstore · ${_isPrivacy ? 'Privacy' : 'Terms'}',
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     color: colors.onSurfaceVariant,
                                     fontWeight: FontWeight.w700,

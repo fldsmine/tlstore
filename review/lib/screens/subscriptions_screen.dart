@@ -430,7 +430,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                       ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
-                Text('Active until $ends'),
+                Text('Active'),
                 if (features.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(
@@ -554,7 +554,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                 ),
                               ),
                               subtitle: Text(
-                                '${_groupName(plan['group_key'])} · until ${_formatDate(subscription['ends_at'])}',
+                                '${_groupName(plan['group_key'])} ',
                               ),
                               trailing: const Icon(Icons.chevron_right_rounded),
                               onTap: () => _showActiveDetails(subscription),

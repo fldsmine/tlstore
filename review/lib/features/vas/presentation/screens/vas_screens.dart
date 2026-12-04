@@ -2485,7 +2485,7 @@ class _VasPurchaseScreenState extends State<VasPurchaseScreen> {
         if (_key == 'electricity') 'meter_type': _meterType ?? 'prepaid',
         if (_key == 'tv') 'subscription_action': _tvAction,
         'idempotency_key': _idempotencyKey ??=
-            '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}',
+            '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(0x7fffffff)}',
         if (_pin.text.isNotEmpty) 'security_pin': _pin.text,
       });
       _idempotencyKey = null;
