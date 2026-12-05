@@ -2,13 +2,13 @@
 
 namespace App\Application\Actions\Vas;
 
-use App\Features\Vas\Infrastructure\VtpassClient;
+use App\Features\Vas\Application\VasProviderRegistry;
 use App\Models\VtuOrder;
 
 final class ReconcileVasOrder
 {
     public function __construct(
-        private readonly VtpassClient $vtpass,
+        private readonly VasProviderRegistry $providers,
         private readonly SettleVasOrder $settle,
     ) {}
 
@@ -18,15 +18,14 @@ final class ReconcileVasOrder
             return $order;
         }
 
-        if ($order->provider !== 'vtpass') {
-            // Orders are pinned to their provider. Never query an order through another driver.
+        // Orders are pinned to the provider they were sent to. Never query an
+        // order through another driver, even when the admin has switched the
+        // active provider since.
+        $provider = $this->providers->find($order->provider);
+        if ($provider === null || ! $provider->configured()) {
             return $order;
         }
 
-        if (! $this->vtpass->configured()) {
-            return $order;
-        }
-
-        return $this->settle->handle($order, $this->vtpass->requery($order->request_id));
+        return $this->settle->handle($order, $provider->requery($order));
     }
 }

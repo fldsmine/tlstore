@@ -140,7 +140,11 @@ final class SystemSettingsManager
                 'decimal' => ['nullable', 'numeric', 'min:'.$field['min'], 'max:'.$field['max']],
                 'email' => ['nullable', 'email', 'max:190'],
                 'url' => ['nullable', 'string', 'max:500', 'regex:/^(https?:\/\/\S+|\/\S*)?$/i'],
-                'select' => ['nullable', 'in:'.implode(',', array_keys($field['options']))],
+                // A select without options (nothing configured yet) cannot accept
+                // a value; skip the `in:` rule so the field stays validatable.
+                'select' => $field['options'] === []
+                    ? ['nullable']
+                    : ['nullable', 'in:'.implode(',', array_keys($field['options']))],
                 // The textarea submits one string; newlines are split on save.
                 'lines' => ['nullable', 'string', 'max:8000'],
                 'textarea' => ['nullable', 'string', 'max:'.($field['max'] ?? 5000)],

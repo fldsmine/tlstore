@@ -50,7 +50,9 @@ return [
         ],
     ],
 
-    // VTpass is the sole provider for user value-added services.
+    // Value-added-services upstreams. The admin chooses which one receives
+    // purchases (Settings → VAS); only providers whose keys are present can be
+    // selected. See docs/vas-providers.md.
     'vtpass' => [
         'base_url' => env('VTPASS_BASE_URL', 'https://sandbox.vtpass.com'),
         'api_key' => env('VTPASS_API_KEY'),
@@ -58,6 +60,18 @@ return [
         'secret_key' => env('VTPASS_SECRET_KEY'),
         'webhook_secret' => env('VTPASS_WEBHOOK_SECRET'),
         'timeout' => (int) env('VTPASS_TIMEOUT', 20),
+    ],
+
+    // VTU.ng Partner API — https://developer.vtu.ng/docs. Keys are environment
+    // locked: a vtu_sk_test_… key only works against the sandbox host.
+    'vtu_ng' => [
+        'base_url' => env('VTU_NG_BASE_URL', 'https://sandbox.vtu.ng/v1'),
+        'api_key' => env('VTU_NG_API_KEY'),
+        'webhook_secret' => env('VTU_NG_WEBHOOK_SECRET'),
+        'timeout' => (int) env('VTU_NG_TIMEOUT', 20),
+        // VTU.ng names the plan/package identifier field per product. Override
+        // this one value if the account's reference uses another name.
+        'plan_field' => env('VTU_NG_PLAN_FIELD', 'variation_code'),
     ],
 
 ];

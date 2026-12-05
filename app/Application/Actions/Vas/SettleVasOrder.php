@@ -7,7 +7,7 @@ use App\Enums\VtuOrderStatus;
 use App\Models\VtuOrder;
 use Illuminate\Support\Facades\DB;
 
-/** Applies an authoritative VTpass outcome once, regardless of whether it came from pay or requery. */
+/** Applies an authoritative provider outcome once, regardless of whether it came from pay or requery. */
 final class SettleVasOrder
 {
     /** @param array{reached:bool,status:string,external_id:?string,token:?string,code:?string,message:string} $result */
@@ -25,12 +25,16 @@ final class SettleVasOrder
 
             $locked->external_id = $result['external_id'] ?? $locked->external_id;
             $locked->token = $result['token'] ?? $locked->token;
+            // Kept under the provider key (and `vtpass` for older rows, whose
+            // clients read `provider_message` from that path).
+            $outcome = array_filter([
+                'code' => $result['code'] ?? null,
+                'message' => $result['message'] ?? null,
+                'last_checked_at' => now()->toISOString(),
+            ], static fn ($value): bool => $value !== null && $value !== '');
             $locked->meta = array_merge((array) $locked->meta, [
-                'vtpass' => array_filter([
-                    'code' => $result['code'] ?? null,
-                    'message' => $result['message'] ?? null,
-                    'last_checked_at' => now()->toISOString(),
-                ], static fn ($value): bool => $value !== null && $value !== ''),
+                'vtpass' => $outcome,
+                (string) $locked->provider => $outcome,
             ]);
 
             $status = VtuOrderStatus::from((string) $result['status']);

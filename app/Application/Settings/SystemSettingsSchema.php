@@ -2,6 +2,8 @@
 
 namespace App\Application\Settings;
 
+use App\Features\Vas\Application\VasProviderRegistry;
+
 /**
  * Human-friendly definition of every system setting the console edits.
  *
@@ -59,6 +61,10 @@ final class SystemSettingsSchema
      */
     public static function groups(): array
     {
+        // Only providers with credentials may be selected: a half-configured
+        // upstream must never take a customer's money.
+        $vasProviders = VasProviderRegistry::optionLabels();
+
         return [
             'general' => [
                 'label' => 'Brand & about page',
@@ -164,9 +170,21 @@ final class SystemSettingsSchema
             'vas' => [
                 'label' => 'VAS',
                 'icon' => '▤',
-                'description' => 'Value-added services (airtime, data, TV, electricity, education).',
+                'description' => 'Value-added services (airtime, data, TV, electricity, education) and the provider that fulfils them.',
                 'settings' => [
                     'vas.enabled' => ['label' => 'VAS store', 'section' => 'Availability', 'type' => 'toggle', 'help' => 'Show the VAS section in the app.'],
+                    'vas.provider' => [
+                        'label' => 'Active provider',
+                        'section' => 'Provider',
+                        'type' => 'select',
+                        'required' => $vasProviders !== [],
+                        'disabled' => $vasProviders === [],
+                        'options' => $vasProviders,
+                        'link_tab' => 'environment',
+                        'help' => $vasProviders === []
+                            ? 'No provider has credentials saved yet. Add VTpass or VTU.ng keys on the API keys & secrets tab first.'
+                            : 'Purchases are sent to this provider, and only the providers with saved credentials are offered here. Pending orders always finish through the provider they were sent to.',
+                    ],
                     'vas.services' => ['label' => 'Enabled services', 'section' => 'Availability', 'type' => 'toggle_map', 'options' => [
                         'airtime' => 'Airtime',
                         'data' => 'Data bundles',

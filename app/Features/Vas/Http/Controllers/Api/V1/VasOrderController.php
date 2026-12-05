@@ -61,7 +61,7 @@ final class VasOrderController
         return match ($status) {
             VtuOrderStatus::Delivered => 'Your purchase was completed.',
             VtuOrderStatus::Failed, VtuOrderStatus::Reversed => 'The purchase failed and the reserved funds have been returned.',
-            VtuOrderStatus::Pending => 'VTpass has not confirmed the purchase yet. Your order remains pending.',
+            VtuOrderStatus::Pending => 'The provider has not confirmed the purchase yet. Your order remains pending.',
         };
     }
 }

@@ -41,7 +41,7 @@ What is editable is curated in `App\Application\Settings\EnvironmentSettingsSche
 | Section | Editable |
 | --- | --- |
 | Payment gateways | Korapay, Paystack, Flutterwave, Bachs and Fincra secret/public keys, webhook secrets, API base URLs, Fincra fee bearer |
-| Value-added services | VTpass base URL, API/public/secret/webhook keys, request timeout |
+| Value-added services | VTpass and VTU.ng base URLs, API/secret/webhook keys, request timeouts and the VTU.ng plan field name |
 | Mail transport | SMTP host/port/encryption/username/password; Resend, Mailgun and Mailjet credentials |
 | Push notifications | `FCM_ENABLED`, `FCM_PROJECT_ID` |
 | AI listing generator | API key, base URL and model for OpenAI, Anthropic, Gemini, Groq, OpenRouter, DeepSeek and Mistral, plus the artwork requirement and agent timeout |
@@ -108,6 +108,7 @@ normalises to these shapes; keep them if you add a field.
 | `payment.active_payment_currency` | `{"gateway.NGN": "NGN"}` (display labels are preserved on save). Not editable on its own: the matrix derives it. |
 | `account_validation.provider` | `{"provider": "paystack"}` — read by `ResolvePayoutAccount`. |
 | `vas.services` | `{"airtime": true, "data": false, …}` |
+| `vas.provider` | `"vtpass"` or `"vtu_ng"` — read by `VasProviderRegistry`; the options are built from the providers whose credentials are saved, so see [vas-providers.md](vas-providers.md). |
 | `withdrawal.wallet.referral` / `.bonus` | `{"active": true}` |
 | `campaign.services` | `{"tiktok": {"followers": 300, "min": 100}, …}` — integer amounts stay integers. |
 | `about.features`, `about.what_we_do_bullets` | `["one", "two"]` |

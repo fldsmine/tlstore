@@ -60,13 +60,17 @@
 
         @case('select')
         @case('select_wrapped')
-            <select class="select" id="{{ $id }}" name="{{ $name }}" @required($field['required'])>
-                @unless($field['required'])
-                    <option value="">— not set —</option>
-                @endunless
-                @foreach($field['options'] as $optionValue => $optionLabel)
-                    <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
-                @endforeach
+            <select class="select" id="{{ $id }}" name="{{ $name }}" @required($field['required']) @disabled($field['disabled'])>
+                @if($field['options'] === [])
+                    <option value="">— nothing configured yet —</option>
+                @else
+                    @unless($field['required'])
+                        <option value="">— not set —</option>
+                    @endunless
+                    @foreach($field['options'] as $optionValue => $optionLabel)
+                        <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
+                    @endforeach
+                @endif
             </select>
             @break
 

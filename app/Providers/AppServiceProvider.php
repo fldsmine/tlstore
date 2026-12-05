@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Application\Settings\EnvironmentFile;
+use App\Features\Vas\Application\VasProviderRegistry;
+use App\Features\Vas\Infrastructure\Providers\VtpassProvider;
+use App\Features\Vas\Infrastructure\Providers\VtuNgProvider;
 use App\Models\LedgerEntry;
 use App\Models\Notification;
 use App\Observers\LedgerEntryObserver;
@@ -22,6 +25,13 @@ class AppServiceProvider extends ServiceProvider
     {
         // The console edits the deployment's .env file; tests bind a temp file.
         $this->app->bind(EnvironmentFile::class, static fn (): EnvironmentFile => new EnvironmentFile(base_path('.env')));
+
+        // VAS upstreams, in fallback order: when the admin's saved choice has no
+        // credentials the first configured provider receives the traffic.
+        $this->app->singleton(VasProviderRegistry::class, static fn ($app): VasProviderRegistry => new VasProviderRegistry([
+            $app->make(VtpassProvider::class),
+            $app->make(VtuNgProvider::class),
+        ]));
     }
 
     /**

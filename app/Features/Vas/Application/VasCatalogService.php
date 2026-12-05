@@ -2,7 +2,7 @@
 
 namespace App\Features\Vas\Application;
 
-use App\Features\Vas\Infrastructure\VtpassClient;
+use App\Features\Vas\Infrastructure\Providers\VasProvider;
 use App\Models\SystemSetting;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
@@ -55,7 +55,7 @@ final class VasCatalogService
         ],
     ];
 
-    public function __construct(private readonly VtpassClient $vtpass) {}
+    public function __construct(private readonly VasProviderRegistry $providers) {}
 
     public function enabled(): bool
     {
@@ -66,18 +66,28 @@ final class VasCatalogService
     public function catalog(): array
     {
         $flags = $this->serviceFlags();
+        $active = $this->providers->active();
         $services = [];
         foreach (self::CATALOG as $key => $definition) {
             if (($flags[$key] ?? false) !== true) {
                 continue;
             }
+
+            // Only offer the billers the active upstream can actually sell.
+            $definition['providers'] = $this->visibleProviders($key, $definition, $active);
+            if ($definition['providers'] === []) {
+                continue;
+            }
+
             $services[] = ['key' => $key, ...$definition];
         }
 
         return [
             'enabled' => $this->enabled(),
-            'provider' => 'vtpass',
-            'provider_ready' => $this->vtpass->configured(),
+            'provider' => $active?->key() ?? 'vtpass',
+            'provider_label' => $active?->label(),
+            'provider_ready' => $active?->configured() === true,
+            'available_providers' => $this->providers->configuredLabels(),
             'currency' => 'NGN',
             'services' => $this->enabled() ? $services : [],
         ];
@@ -132,15 +142,16 @@ final class VasCatalogService
         if (($definition['pricing'] ?? null) !== 'plan') {
             throw ValidationException::withMessages(['service_id' => 'This service uses an amount instead of a plan.']);
         }
-        $this->assertProviderBelongs($definition, $serviceId);
+        $this->assertProviderBelongs($definition, $service, $serviceId);
+        $provider = $this->providers->activeOrFail();
 
-        $cacheKey = 'vas:vtpass:variations:'.hash('sha256', $serviceId);
+        $cacheKey = 'vas:'.$provider->key().':variations:'.hash('sha256', $service.':'.$serviceId);
         $cached = Cache::get($cacheKey);
         if (is_array($cached) && $cached !== []) {
             return $cached;
         }
 
-        $result = $this->vtpass->variations($serviceId);
+        $result = $provider->plans($service, $serviceId);
         if (! $result['ok']) {
             throw ValidationException::withMessages(['service_id' => $result['message']]);
         }
@@ -155,7 +166,7 @@ final class VasCatalogService
     public function verify(string $service, string $serviceId, string $customerId, ?string $type = null): array
     {
         $definition = $this->service($service);
-        $provider = $this->assertProviderBelongs($definition, $serviceId);
+        $provider = $this->assertProviderBelongs($definition, $service, $serviceId);
         $requiresVerification = (bool) ($provider['requires_verification'] ?? $definition['requires_verification'] ?? false);
         if (! $requiresVerification) {
             throw ValidationException::withMessages(['service_id' => 'Recipient verification is not required for this service.']);
@@ -168,25 +179,53 @@ final class VasCatalogService
             throw ValidationException::withMessages(['type' => 'Select a JAMB item before verification.']);
         }
 
-        // VTpass uses meter type for electricity, variation/type for JAMB, and the smartcard alone for TV.
-        $vtpassType = match ($service) {
-            'electricity', 'education' => $type,
-            default => null,
-        };
-
-        return $this->vtpass->verify($serviceId, trim($customerId), $vtpassType);
+        // Each upstream decides how the extra type is used: VTpass sends it as
+        // the meter type / JAMB item, VTU.ng as `meter_type` / `profile_id`.
+        return $this->providers->activeOrFail()->verify($service, $serviceId, trim($customerId), $type);
     }
 
     /** @param array<string,mixed> $definition @return array<string,mixed> */
-    private function assertProviderBelongs(array $definition, string $serviceId): array
+    private function assertProviderBelongs(array $definition, string $service, string $serviceId): array
     {
         foreach ($definition['providers'] as $provider) {
             if (($provider['id'] ?? null) === $serviceId) {
+                if (! $this->supportsProvider($service, $serviceId)) {
+                    throw ValidationException::withMessages([
+                        'service_id' => 'That provider is not available right now. Choose another one.',
+                    ]);
+                }
+
                 return $provider;
             }
         }
 
         throw ValidationException::withMessages(['service_id' => 'Choose a valid provider for this service.']);
+    }
+
+    /** Does the active upstream sell this catalog provider? */
+    public function supportsProvider(string $service, string $serviceId): bool
+    {
+        $active = $this->providers->active();
+
+        return $active === null || $active->providerId($service, $serviceId) !== null;
+    }
+
+    /**
+     * @param  array<string,mixed>  $definition
+     * @return list<array<string,mixed>>
+     */
+    private function visibleProviders(string $service, array $definition, ?VasProvider $active): array
+    {
+        $providers = (array) ($definition['providers'] ?? []);
+        if ($active === null) {
+            return array_values($providers);
+        }
+
+        return array_values(array_filter(
+            $providers,
+            static fn ($provider): bool => is_array($provider)
+                && $active->providerId($service, (string) ($provider['id'] ?? '')) !== null,
+        ));
     }
 
     private function assertEnabled(): void
@@ -196,7 +235,7 @@ final class VasCatalogService
 
     private function assertConfigured(): void
     {
-        abort_unless($this->vtpass->configured(), 503, 'VTpass is not configured. Please contact support.');
+        $this->providers->activeOrFail();
     }
 
     /** @return array<string,bool> */

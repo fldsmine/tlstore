@@ -89,8 +89,8 @@ final class EnvironmentSettingsSchema
             ],
 
             'vas' => [
-                'label' => 'Value-added services (VTpass)',
-                'description' => 'Airtime, data, TV, electricity and education pins are delivered through VTpass.',
+                'label' => 'Value-added services',
+                'description' => 'Airtime, data, TV, electricity and education pins are delivered through VTpass or VTU.ng. Save keys for both to switch between them in Settings → VAS.',
                 'providers' => [
                     'vtpass' => [
                         'label' => 'VTpass',
@@ -103,6 +103,18 @@ final class EnvironmentSettingsSchema
                             'VTPASS_SECRET_KEY' => ['label' => 'Secret key', 'type' => 'secret'],
                             'VTPASS_WEBHOOK_SECRET' => ['label' => 'Webhook secret', 'type' => 'secret'],
                             'VTPASS_TIMEOUT' => ['label' => 'Request timeout', 'type' => 'integer', 'min' => 5, 'max' => 120, 'default' => '20', 'suffix' => 'seconds'],
+                        ],
+                    ],
+                    'vtu_ng' => [
+                        'label' => 'VTU.ng',
+                        'docs' => 'https://developer.vtu.ng/docs',
+                        'required' => ['VTU_NG_API_KEY'],
+                        'keys' => [
+                            'VTU_NG_BASE_URL' => ['label' => 'API base URL', 'type' => 'url', 'default' => 'https://sandbox.vtu.ng/v1', 'help' => 'Use https://api.vtu.ng/v1 for live traffic. The key prefix must match the host (vtu_sk_test_… → sandbox, vtu_sk_live_… → live).'],
+                            'VTU_NG_API_KEY' => ['label' => 'Secret key', 'type' => 'secret', 'help' => 'Developer settings → API keys. Needs the bills:read and bills:write scopes.'],
+                            'VTU_NG_WEBHOOK_SECRET' => ['label' => 'Webhook secret', 'type' => 'secret', 'help' => 'Signs each delivery in X-VTU-Signature-256. Point the webhook at /api/v1/webhooks/vtu-ng.'],
+                            'VTU_NG_TIMEOUT' => ['label' => 'Request timeout', 'type' => 'integer', 'min' => 5, 'max' => 120, 'default' => '20', 'suffix' => 'seconds'],
+                            'VTU_NG_PLAN_FIELD' => ['label' => 'Plan field name', 'type' => 'text', 'default' => 'variation_code', 'help' => 'Request field that carries the data/TV/education plan code. Leave as variation_code unless VTU.ng support tells you otherwise.'],
                         ],
                     ],
                 ],

@@ -9,7 +9,7 @@ use App\Enums\LedgerEntryStatus;
 use App\Enums\VtuOrderStatus;
 use App\Enums\WalletType;
 use App\Features\Vas\Application\VasCatalogService;
-use App\Features\Vas\Infrastructure\VtpassClient;
+use App\Features\Vas\Application\VasProviderRegistry;
 use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Models\VtuOrder;
@@ -22,7 +22,7 @@ final class PurchaseVasOrder
 {
     public function __construct(
         private readonly VasCatalogService $catalog,
-        private readonly VtpassClient $vtpass,
+        private readonly VasProviderRegistry $providers,
         private readonly CurrencyConverter $currencyConverter,
         private readonly SecurityPinHasher $pinHasher,
         private readonly SettleVasOrder $settleOrder,
@@ -35,8 +35,8 @@ final class PurchaseVasOrder
         $idempotencyKey = hash('sha256', $user->id.':'.$normalized['idempotency_key']);
         $payloadHash = hash('sha256', json_encode($normalized['payload'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
 
-        // A retry of a completed or pending request returns that order without calling VTpass or
-        // debiting again. The same key cannot be reused for a different purchase payload.
+        // A retry of a completed or pending request returns that order without calling the
+        // provider or debiting again. The same key cannot be reused for a different purchase payload.
         $existing = VtuOrder::query()->where('idempotency_key', $idempotencyKey)->first();
         if ($existing) {
             return ['order' => $this->assertSamePayload($existing, $payloadHash), 'created' => false];
@@ -47,7 +47,13 @@ final class PurchaseVasOrder
         }
 
         $serviceDefinition = $this->catalog->service($normalized['service']);
+        $upstream = $this->providers->activeOrFail();
         $provider = $this->provider($serviceDefinition, $normalized['service_id']);
+        if ($upstream->providerId($normalized['service'], $normalized['service_id']) === null) {
+            throw ValidationException::withMessages([
+                'service_id' => 'That provider is not available right now. Choose another one.',
+            ]);
+        }
         $customerId = $normalized['customer_id'];
         $phone = $normalized['phone'];
         $variationCode = $normalized['variation_code'];
@@ -80,10 +86,14 @@ final class PurchaseVasOrder
         }
 
         $requestId = now('Africa/Lagos')->format('YmdHi').Str::lower(Str::random(12));
+        // VTU.ng requires a UUID idempotency key on every write; VTpass ignores
+        // it and reconciles by request_id. Both are stored on the order so a
+        // reconciliation can never look the purchase up under another handle.
+        $providerRequestKey = (string) Str::uuid();
         $order = DB::transaction(function () use (
             $user, $normalized, $idempotencyKey, $payloadHash, $requestId,
             $serviceDefinition, $provider, $variationCode, $customerId, $phone,
-            $amountNgnMinor, $customerName,
+            $amountNgnMinor, $customerName, $upstream, $providerRequestKey,
         ): array {
             $walletCurrency = strtoupper((string) ($user->wallet_currency ?: $user->preferred_currency ?: 'USD'));
             $wallet = Wallet::query()
@@ -127,6 +137,9 @@ final class PurchaseVasOrder
                 'charged_amount_minor' => $chargeMinor,
                 'exchange_rate_ngn_to_wallet' => $quote['rate'],
                 'request_id' => $requestId,
+                'vas_provider' => $upstream->key(),
+                'vas_provider_label' => $upstream->label(),
+                'provider_request_key' => $providerRequestKey,
             ], static fn ($value): bool => $value !== null);
 
             $order = VtuOrder::query()->create([
@@ -134,7 +147,7 @@ final class PurchaseVasOrder
                 'wallet_id' => $wallet->id,
                 'service' => $normalized['service'],
                 'service_id' => $normalized['service_id'],
-                'provider' => 'vtpass',
+                'provider' => $upstream->key(),
                 'variation_code' => $variationCode,
                 'customer_id' => $customerId,
                 'customer_name' => $customerName,
@@ -184,11 +197,13 @@ final class PurchaseVasOrder
         }
 
         $freshOrder = $order['order']->refresh();
-        $providerResult = $this->vtpass->purchase($this->providerPayload(
-            $freshOrder,
-            $normalized,
-            $amountNgnMinor,
-        ));
+        $providerResult = $upstream->purchase($freshOrder, [
+            'variation_code' => $variationCode,
+            'meter_type' => $normalized['meter_type'],
+            'subscription_action' => $normalized['subscription_action'],
+            'amount_ngn_minor' => $amountNgnMinor,
+            'provider_request_key' => $providerRequestKey,
+        ]);
 
         return [
             'order' => $this->settleOrder->handle($freshOrder, $providerResult),
@@ -309,31 +324,4 @@ final class PurchaseVasOrder
     {
         return preg_match('/^(?:0[0-9]{10}|\+234[0-9]{10})$/', $phone) === 1;
     }
-
-    /** @param array<string,mixed> $normalized @return array<string,mixed> */
-    private function providerPayload(VtuOrder $order, array $normalized, int $amountNgnMinor): array
-    {
-        $payload = [
-            'request_id' => $order->request_id,
-            'serviceID' => $order->service_id,
-            'phone' => $order->phone,
-            'amount' => CurrencyMinorUnits::fromMinor($amountNgnMinor, 'NGN'),
-        ];
-
-        if (in_array($order->service, ['data', 'tv', 'education'], true) || $order->service === 'electricity') {
-            $payload['billersCode'] = $order->customer_id;
-        }
-        if ($normalized['variation_code'] !== null) {
-            $payload['variation_code'] = $normalized['variation_code'];
-        }
-        if ($order->service === 'electricity') {
-            $payload['variation_code'] = $normalized['meter_type'];
-        }
-        if ($order->service === 'tv') {
-            $payload['subscription_type'] = $normalized['subscription_action'];
-        }
-
-        return $payload;
-    }
-
 }

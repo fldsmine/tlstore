@@ -31,7 +31,7 @@ final class VasPurchaseController
         $message = match ($status) {
             'delivered' => 'Your purchase was completed.',
             'failed', 'reversed' => 'The purchase failed and the reserved funds have been returned.',
-            default => 'Your purchase is being confirmed by VTpass.',
+            default => 'Your purchase is being confirmed by the provider.',
         };
 
         return response()->json([

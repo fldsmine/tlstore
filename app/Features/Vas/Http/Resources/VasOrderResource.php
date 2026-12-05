@@ -33,7 +33,7 @@ final class VasOrderResource
             'status' => $order->status->value,
             'token' => $order->token,
             'refunded' => $order->refunded,
-            'provider_message' => data_get($meta, 'vtpass.message'),
+            'provider_message' => data_get($meta, $order->provider.'.message') ?? data_get($meta, 'vtpass.message'),
             'created_at' => $order->created_at,
             'settled_at' => $order->settled_at,
         ];
