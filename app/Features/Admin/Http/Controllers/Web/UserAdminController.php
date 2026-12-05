@@ -5,11 +5,11 @@ namespace App\Features\Admin\Http\Controllers\Web;
 use App\Application\Identity\AdminImpersonation;
 use App\Application\Money\CurrencyConverter;
 use App\Application\Money\CurrencyMinorUnits;
+use App\Enums\NotificationDeliveryStatus;
 use App\Enums\SubscriptionStatus;
 use App\Exceptions\ImpersonationUnavailable;
 use App\Enums\UserStatus;
 use App\Features\Admin\Support\AdminAuditLogger;
-use App\Features\Notifications\Services\FirebaseCloudMessaging;
 use App\Features\Admin\Support\AdminPermissions;
 use App\Models\AuditLog;
 use App\Models\Country;
@@ -25,12 +25,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Throwable;
 
 /**
  * Dedicated Users area of the admin console.
@@ -649,13 +647,25 @@ final class UserAdminController
                 'body' => $data['body'],
                 'data' => ['sent_by_admin_id' => $admin->id],
             ]);
-            $push = $this->pushAdminMessage($notification);
+            // Push and email delivery belong to NotificationObserver: it runs for
+            // every notification, so this action must not send a second copy.
             $this->audit->log('user.notified', $account, null, ['notification_id' => $notification->id, 'title' => $data['title']]);
+            $attempts = $notification->deliveries()->where('channel', 'push')->count();
+            $pushed = $notification->deliveries()
+                ->where('channel', 'push')
+                ->where('status', NotificationDeliveryStatus::Sent->value)
+                ->count();
 
             return $this->respond(
                 $request,
                 $account,
-                'In-app notification created.'.($push ? ' Push delivery attempted on the registered devices.' : ' Push is not configured, so no device notification was sent.'),
+                match (true) {
+                    $pushed > 0 => 'In-app notification created and pushed to '.$pushed.' device'.($pushed === 1 ? '' : 's').'.',
+                    $attempts > 0 => 'In-app notification created, but Firebase rejected the push. Email & notification templates → Push delivery lists the reason.',
+                    default => 'In-app notification created. '.(config('services.fcm.enabled')
+                        ? 'That account has no device registered for push, so nothing was sent to a phone.'
+                        : 'Push is switched off on the server, so nothing was sent to a phone.'),
+                },
                 'notifications',
             );
         }
@@ -1021,23 +1031,6 @@ final class UserAdminController
             })
             ->orderByDesc('created_at')
             ->orderByDesc('id');
-    }
-
-    private function pushAdminMessage(Notification $notification): bool
-    {
-        if (! config('services.fcm.enabled')) {
-            return false;
-        }
-
-        try {
-            app(FirebaseCloudMessaging::class)->send($notification);
-
-            return true;
-        } catch (Throwable $error) {
-            Log::warning('Admin message push failed', ['notification_id' => $notification->id, 'error' => $error->getMessage()]);
-
-            return false;
-        }
     }
 
     private function walletCurrency(User $account): string

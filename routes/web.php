@@ -137,6 +137,7 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($con
         Route::get('/notifications', [NotificationTemplateAdminController::class, 'index'])->middleware('admin.role:notifications')->name('notifications.index');
         Route::patch('/notifications/settings', [NotificationTemplateAdminController::class, 'updateSettings'])->middleware('admin.role:notifications')->name('notifications.settings');
         Route::post('/notifications/test', [NotificationTemplateAdminController::class, 'sendTest'])->middleware('throttle:3,1')->middleware('admin.role:notifications')->name('notifications.test');
+        Route::post('/notifications/push-test', [NotificationTemplateAdminController::class, 'sendTestPush'])->middleware('throttle:6,1')->middleware('admin.role:notifications')->name('notifications.push-test');
         Route::get('/notifications/templates/{template}/edit', [NotificationTemplateAdminController::class, 'edit'])->whereNumber('template')->middleware('admin.role:notifications')->name('notifications.templates.edit');
         Route::patch('/notifications/templates/{template}', [NotificationTemplateAdminController::class, 'update'])->whereNumber('template')->middleware('admin.role:notifications')->name('notifications.templates.update');
         // Telegram announcements, bot configuration and delivery history.
