@@ -180,6 +180,7 @@
         .mini-row .amt{margin-left:auto;font-family:var(--display);font-weight:800;font-size:9px}
         .mini-row .amt.up{color:#0f8a5f}
         .mini-row small{display:block;font-size:7px;color:#94a69c;font-weight:600}
+		.desktop-btn {border: none;cursor: pointer;}
 
         /* payout screen extras */
         .payout-amount{border-radius:16px;border:1px solid #dfece4;background:#fff;padding:14px;text-align:center;margin:6px 0 10px}
@@ -315,6 +316,7 @@
             .hero{padding-top:112px}
             .hero-cta .btn{flex:1 1 100%}
             .hero-proof{gap:8px 16px}
+			.desktop-btn {display: none;}
             .hero-art{transform:scale(.9);transform-origin:top center;min-height:530px;margin-bottom:-30px}
             .orbit,.orbit--inner{display:none}
             .device--back{display:none}
@@ -347,7 +349,7 @@
     <section class="hero" aria-labelledby="heroTitle">
         <div class="wrap hero-grid">
             <div class="hero-copy">
-                <span class="eyebrow eyebrow--on-dark"><i></i> Reviews · Campaigns · UTV</span>
+                <span class="eyebrow eyebrow--on-dark"><i></i> Reviews · Campaigns · VTU</span>
                 <h1 class="hero-title" id="heroTitle">One wallet. Every everyday <em>payment.</em></h1>
                 <p class="hero-sub">Review apps, collect rewards, then top up airtime, pay electricity and unlock more value added services, all from one place.</p>
                 <div class="hero-cta">

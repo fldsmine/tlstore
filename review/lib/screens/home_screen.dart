@@ -493,7 +493,9 @@ class _HomeScreenState extends State<HomeScreen>
               if (dismissible)
                 FilledButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Got it'),
+                  child: Text(announcement['action_label']?.toString().isNotEmpty == true
+                        ? announcement['action_label'].toString()
+                        : 'Got it'),
                 ),
             ],
           ),

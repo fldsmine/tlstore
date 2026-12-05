@@ -17,7 +17,7 @@
         </nav>
         <div class="hdr-actions">
             <a class="login" href="{{ $webAppUrl }}/login">Sign in</a>
-            <a class="btn btn--lime btn--sm" href="{{ $webAppUrl }}/register">Get started <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn--lime btn--sm desktop-btn" href="{{ $webAppUrl }}/register">Get started <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
             <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="mobileMenu" aria-label="Toggle menu">
                 <span></span><span></span><span></span>
             </button>

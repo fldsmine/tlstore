@@ -46,11 +46,11 @@ final class WithdrawalReceiptPdf
             : (string) ($walletType ?? 'wallet');
         $walletName = match ($walletType) {
             'share' => 'Share Wallet',
-            'review_group_b' => 'Play Store Review Wallet',
-            'review_group_c' => 'Apple Store Review Wallet',
+            'review_group_b' => 'Review Wallet',
+            'review_group_c' => 'Apple Store',
             'referral' => 'Referral Wallet',
             'bonus' => 'Bonus Wallet',
-            'topup_fund' => 'Top-up Fund Wallet',
+            'topup_fund' => 'Top-up Wallet',
             default => self::label($walletType).' Wallet',
         };
         $reference = $withdrawal->provider_reference;
@@ -60,14 +60,11 @@ final class WithdrawalReceiptPdf
 
         $currency = strtoupper((string) $withdrawal->currency);
         $precision = CurrencyMinorUnits::precision($currency);
-        $amount = self::money((int) $withdrawal->amount_minor, $currency, $precision);
-        $fee = self::money((int) $withdrawal->fee_minor, $currency, $precision);
-        $logoPath = public_path('images/logo-long.png');
+        $logoPath = public_path('images/receipt-logo.png');
         $googleBadgePath = public_path('images/pdf/google-play-badge.png');
         $appleBadgePath = public_path('images/pdf/app-store-badge.png');
         $status = is_object($withdrawal->status) ? $withdrawal->status->value : (string) $withdrawal->status;
         $rows[] = ['label' => 'Withdrawn From', 'value' => $walletName, 'tone' => null];
-        $rows[] = ['label' => 'Withdrawal Fee', 'value' => $fee, 'tone' => null];
         $rows[] = ['label' => 'Reference No.', 'value' => (string) $reference, 'tone' => null];
         $rows[] = [
             'label' => 'Date',
@@ -95,7 +92,7 @@ final class WithdrawalReceiptPdf
                 'apple_badge' => $appleBadgePath,
             ],
             'receipt' => [
-                'amount' => (int) $withdrawal->amount_minor / (10 ** $precision),
+				'amount' => (int) ($withdrawal->amount_minor - $withdrawal->fee_minor) / (10 ** $precision),
                 'amount_minor' => (int) $withdrawal->amount_minor,
                 'currency' => $currency,
                 'status' => $status,

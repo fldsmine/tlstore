@@ -223,19 +223,19 @@ class ProxyAddonsDialog extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: 76,
+                    height: 76,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: colors.primaryContainer,
+                      color: colors.error.withValues(alpha: .15),
                       borderRadius: BorderRadius.circular(15),
                     ),
                     child: Icon(
                       Icons.shield_outlined,
-                      color: colors.onPrimaryContainer,
+                      color: colors.error, size: 50,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 25),
                   Expanded(
                     child: Text(
                       plan.storeName,
@@ -263,7 +263,7 @@ class ProxyAddonsDialog extends StatelessWidget {
                     TextSpan(text: plan.titleLead),
                     TextSpan(
                       text: plan.titleHighlight,
-                      style: TextStyle(color: colors.primary),
+                      style: TextStyle(color: colors.error),
                     ),
                     TextSpan(text: plan.titleTail),
                   ],
@@ -273,7 +273,7 @@ class ProxyAddonsDialog extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: colors.primaryContainer.withValues(alpha: .48),
+                  color: colors.error.withValues(alpha: .1),
                   borderRadius: BorderRadius.circular(17),
                   border: Border.all(
                     color: colors.primary.withValues(alpha: .18),
@@ -309,7 +309,7 @@ class ProxyAddonsDialog extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colors.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: colors.outlineVariant),
+                  border: Border.all(color: colors.error.withValues(alpha: .28)),
                 ),
                 child: Column(
                   children: [
@@ -341,7 +341,7 @@ class ProxyAddonsDialog extends StatelessWidget {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: colors.secondaryContainer,
+                            color: colors.error.withValues(alpha: .25),
                             borderRadius: BorderRadius.circular(30),
                           ),
                           child: Text(

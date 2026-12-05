@@ -12,7 +12,7 @@
     | Optional: $brand = [
     |     'name' => 'TL Store',
     |     'domain' => 'tlstore.org',
-    |     'logo' => public_path('images/logo.png'),
+    |     'logo' => public_path('images/receipt-logo.png'),
     |     'google_badge' => public_path('images/pdf/google-play-badge.png'),
     |     'apple_badge' => public_path('images/pdf/app-store-badge.png'),
     |     'colors' => ['green' => '#0F6B4A', 'red' => '#E2432E', 'amber' => '#D9822B'],
@@ -42,7 +42,7 @@
         'domain' => parse_url((string) config('app.url'), PHP_URL_HOST)
             ?: (string) config('app.name', 'TL Store'),
         'legal' => null,
-        'logo' => public_path('images/logo.png'),
+        'logo' => public_path('images/receipt-logo.png'),
         'google_badge' => public_path('images/pdf/google-play-badge.png'),
         'apple_badge' => public_path('images/pdf/app-store-badge.png'),
     ], $brand ?? []);
@@ -71,14 +71,10 @@
     $precision = \App\Application\Money\CurrencyMinorUnits::precision($currency);
     $amount = $receipt['amount'] ?? null;
 
-    if ($amount === null && isset($receipt['net_minor'])) {
-        $amount = ((float) $receipt['net_minor']) / (10 ** $precision);
-    }
-
     $amount = (float) $amount;
     $amountText = $currency.' '.number_format($amount, 2);
 
-    $status = strtolower((string) ($receipt['status'] ?? 'pending'));
+    $status = strtolower((string) ($receipt['status'] ?? 'completed'));
 
     $tone = 'amber';
 
@@ -91,7 +87,7 @@
     $toneColor = $colors[$tone === 'green' ? 'green' : ($tone === 'red' ? 'red' : 'amber')];
 
     $statusLabels = [
-        'pending' => 'Pending',
+        'pending' => 'Completed',
         'processing' => 'Processing',
         'completed' => 'Completed',
         'paid' => 'Completed',
@@ -146,11 +142,11 @@
     $walletLabels = [
         'share' => 'Share Wallet',
         'review' => 'Review Wallet',
-        'review_group_b' => 'Play Store Review Wallet',
-        'review_group_c' => 'Apple Store Review Wallet',
+        'review_group_b' => 'Review Wallet',
+        'review_group_c' => 'Apple Store',
         'referral' => 'Referral Wallet',
         'bonus' => 'Bonus Wallet',
-        'topup_fund' => 'Top-up Fund Wallet',
+        'topup_fund' => 'Top-up Wallet',
     ];
     $withdrawnFrom = $receipt['withdrawn_from']
         ?? ($receipt['wallet_name'] ?? null)
@@ -218,8 +214,6 @@
         $rows[] = ['label' => 'Date', 'value' => $dateText, 'tone' => null];
         $rows[] = ['label' => 'Status', 'value' => $statusLabel, 'tone' => $tone];
     }
-
-    $processingWindow = (string) ($receipt['processing_window'] ?? '1-24hrs');
 
     $defaultNote = $tone === 'green'
         ? 'Your withdrawal has been completed. Thank you for using '.$brand['name'].'.'
@@ -729,13 +723,7 @@
             </tr>
         </table>
 
-        <div class="rule"></div>
-
         <p class="thanks">Thank you for using {{ $brand['name'] }}</p>
-        <p class="support">
-            Thank you for using TLstore, visit
-            <span class="link">{{ $brand['domain'] }}</span> for more info.
-        </p>
         <p class="fine">All rights reserved. This receipt confirms a withdrawal request submitted to TLstore.</p>
     </div>
 

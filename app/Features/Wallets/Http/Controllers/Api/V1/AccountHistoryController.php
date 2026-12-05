@@ -99,7 +99,7 @@ final class AccountHistoryController
         $successRows = (clone $userTransactions)
             ->whereIn('status', [...TransactionStatus::settledValues(), 'posted', 'success', 'successful'])
             ->where('direction', 'credit')
-            ->whereIn('type', ['app_review', 'ads_share', 'referral_bonus', 'rank_earning', 'social_follow_reward', 'subscription_bonus'])
+            ->whereIn('type', ['app_review', 'ads_share', 'referral_bonus', 'rank_earning', 'social_follow_reward', 'subscription_bonus', 'subscription_plan'])
             ->selectRaw("{$currencyExpression} as currency, SUM(amount) as total_amount")
             ->groupBy('currency')
             ->get();

@@ -46,7 +46,7 @@ class AnnouncementSeeder extends Seeder
             [
                 'title' => 'Welcome to TrustLens',
                 'body' => 'Explore available digital job opportunities, participate in app testing, complete assigned projects and engage in sponsored campaigns. Your earnings are recorded in your designated wallet and credited upon successful verification and approval of completed assignments',
-                'action_url' => null, 'action_label' => null, 'is_dismissible' => true,
+                'action_url' => null, 'action_label' => 'Explore Opportunities', 'is_dismissible' => true,
                 'type' => 'success', 'display_type' => 0, 'is_active' => true,
                 'starts_at' => null, 'ends_at' => null,
                 'created_at' => $now, 'updated_at' => $now,

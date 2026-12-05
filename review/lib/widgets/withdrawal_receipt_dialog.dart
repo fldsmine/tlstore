@@ -754,7 +754,7 @@ class _PdfReceiptImage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _processing(scale),
-                            const Spacer(),
+                            SizedBox(height: 5 * scale),
                             Container(height: scale, color: _hairline),
                             SizedBox(height: 8 * scale),
                             Text(
@@ -766,17 +766,6 @@ class _PdfReceiptImage extends StatelessWidget {
                                 fontSize: 10.5 * scale,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: .4 * scale,
-                              ),
-                            ),
-                            SizedBox(height: 3 * scale),
-                            Text(
-                              'Thank you for using TLstore',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: _muted,
-                                fontSize: 8.6 * scale,
-                                height: 1.35,
                               ),
                             ),
                             SizedBox(height: 5 * scale),
