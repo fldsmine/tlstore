@@ -13,6 +13,8 @@ use Throwable;
 
 final class NotificationTemplateService
 {
+    public function __construct(private readonly EmailLayout $layout) {}
+
     public function templateFor(string $act): ?NotificationTemplate
     {
         return NotificationTemplate::query()->where('act', $act)->first();
@@ -198,12 +200,9 @@ final class NotificationTemplateService
         $mailer = $this->mailerName();
         $fromAddress = (string) $this->setting('notifications.email.from_address', config('mail.from.address'));
         $fromName = (string) $this->setting('notifications.email.from_name', config('mail.from.name'));
-        $html = '<!doctype html><html><body style="margin:0;background:#f1f5f2;color:#132d23;font:15px/1.65 Arial,sans-serif;padding:28px 14px">'
-            .'<main style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce6df;border-radius:16px;padding:30px">'
-            .'<div style="font-weight:800;font-size:18px;color:#08734f;margin-bottom:20px">'.e(config('app.name', 'TLStore')).'</div>'
-            .'<div>'. $body .'</div>'
-            .'<div style="border-top:1px solid #e6ece8;margin-top:24px;padding-top:14px;color:#64756d;font-size:12px">'.e(config('app.name', 'TLStore')).' · Review · Share · Earn</div>'
-            .'</main></body></html>';
+        // The event template only supplies the body; header, platform prompt and
+        // footer come from the shared layout an administrator can edit.
+        $html = $this->layout->render($body, $subject);
 
         Mail::mailer($mailer)->html($html, static function ($message) use ($user, $subject, $fromAddress, $fromName): void {
             $message->to($user->email, $user->full_name ?: $user->username)

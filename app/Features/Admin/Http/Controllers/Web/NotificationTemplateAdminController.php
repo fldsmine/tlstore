@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\NotificationTemplate;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Features\Notifications\Services\EmailLayout;
 use App\Features\Notifications\Services\NotificationTemplateService;
 use App\Features\Notifications\Services\PushDeliveryDiagnostics;
 use Illuminate\Http\RedirectResponse;
@@ -47,6 +48,7 @@ final class NotificationTemplateAdminController
             'title' => 'Edit notification template',
             'template' => $template,
             'editorHtml' => $templates->sanitizeTemplateHtml((string) old('email_body', $template->email_body)),
+            'emailShell' => app(EmailLayout::class)->shell(),
         ]);
     }
 
@@ -111,8 +113,17 @@ final class NotificationTemplateAdminController
         abort_unless(in_array($mailer, self::MAILERS, true) && array_key_exists($mailer, config('mail.mailers', [])), 422, 'The selected mailer is not configured.');
         $fromAddress = (string) (SystemSetting::query()->where('setting_key', 'notifications.email.from_address')->first()?->value ?? config('mail.from.address'));
         $fromName = (string) (SystemSetting::query()->where('setting_key', 'notifications.email.from_name')->first()?->value ?? config('mail.from.name'));
+        // The test email is a real send: the recipient sees the same header,
+        // platform prompt and footer as every notification email.
+        $html = app(EmailLayout::class)->render(
+            '<h2 style="margin:0 0 12px;color:#0f3d2a;font-size:20px">Email delivery is working</h2>'
+            .'<p style="margin:0 0 14px">This message confirms that the selected mail provider can deliver '.e(config('app.name', 'TLStore')).' email.</p>'
+            .'<p style="margin:0">Nothing else is needed &mdash; notification emails will arrive in this layout.</p>',
+            'Email configuration test',
+        );
+
         try {
-            Mail::mailer($mailer)->html('<p>TLStore email delivery is configured and responding.</p>', static function ($message) use ($data, $fromAddress, $fromName): void {
+            Mail::mailer($mailer)->html($html, static function ($message) use ($data, $fromAddress, $fromName): void {
                 $message->to($data['email'])->from($fromAddress, $fromName)->subject('TLStore email configuration test');
             });
         } catch (\Throwable $error) {

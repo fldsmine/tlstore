@@ -131,7 +131,10 @@ Keys without a schema entry still appear on the **Advanced** tab as a JSON
 field — that is the escape hatch, not the default. Keys containing `secret`,
 `credential`, `token`, `private_key`, `password`, and everything under
 `telegram.`, are never rendered: they are listed by name only under "Protected
-values".
+values". Rows owned by a dedicated screen are listed in
+`SystemSettingsSchema::OWNED_ELSEWHERE` — for example `notifications.email.layout`,
+which is edited on Email & notification templates → Email layout — so they never
+show up on Advanced either.
 
 ## Verification
 
