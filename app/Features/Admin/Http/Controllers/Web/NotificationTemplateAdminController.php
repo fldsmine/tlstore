@@ -5,7 +5,9 @@ namespace App\Features\Admin\Http\Controllers\Web;
 use App\Models\AuditLog;
 use App\Models\NotificationTemplate;
 use App\Models\SystemSetting;
+use App\Models\User;
 use App\Features\Notifications\Services\NotificationTemplateService;
+use App\Features\Notifications\Services\PushDeliveryDiagnostics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Features\Admin\Support\AdminPermissions;
@@ -34,6 +36,7 @@ final class NotificationTemplateAdminController
             'settings' => $settings,
             'mailers' => self::MAILERS,
             'mailerStatus' => $this->mailerStatus(),
+            'pushHealth' => app(PushDeliveryDiagnostics::class)->health(),
         ]);
     }
 
@@ -120,6 +123,31 @@ final class NotificationTemplateAdminController
         return back()->with('success', 'Test email sent to '.$data['email'].'.');
     }
 
+    /**
+     * Send a real notification through the full pipeline to one account and
+     * report what Firebase answered for each of its devices.
+     */
+    public function sendTestPush(Request $request): RedirectResponse
+    {
+        $this->authorizeAccess();
+        $data = $request->validate(['user' => ['required', 'string', 'max:191']]);
+        $account = User::query()
+            ->where('email', $data['user'])
+            ->orWhere('username', $data['user'])
+            ->first();
+
+        if (! $account) {
+            return back()->withErrors(['push' => 'No account matches “'.$data['user'].'”. Use the email or username of a real user.']);
+        }
+
+        $result = app(PushDeliveryDiagnostics::class)->sendTest($account);
+        $this->audit('notification.push_test', $account, [], ['ok' => $result['ok'], 'detail' => $result['title']]);
+
+        return $result['ok']
+            ? back()->with('success', $result['title'].' '.$result['detail'])
+            : back()->withErrors(['push' => $result['title'].' '.$result['detail']]);
+    }
+
     private function authorizeAccess(): void
     {
         abort_unless(AdminPermissions::allows(Auth::guard('admin')->user()?->role, 'notifications'), 403);
@@ -141,7 +169,7 @@ final class NotificationTemplateAdminController
         return $status;
     }
 
-    private function audit(string $action, NotificationTemplate|SystemSetting $entity, array $before, array $after): void
+    private function audit(string $action, NotificationTemplate|SystemSetting|User $entity, array $before, array $after): void
     {
         AuditLog::query()->create([
             'audit_key' => (string) Str::uuid(),

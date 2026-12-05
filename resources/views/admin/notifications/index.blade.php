@@ -22,6 +22,19 @@
     <form method="POST" action="{{ route('admin.notifications.test') }}" style="display:flex;gap:8px;align-items:end;margin-top:18px;padding-top:15px;border-top:1px solid var(--line)">@csrf<div class="field" style="flex:1"><label>Send test email</label><input class="input" name="email" type="email" required placeholder="you@example.com"></div><button class="button secondary">Send test</button></form>
 </section>
 
+<section class="card" style="margin-bottom:16px">
+    <div class="section-head"><div><h2>Push delivery <span class="badge {{ $pushHealth['ready'] ? 'green' : 'red' }}">{{ $pushHealth['ready'] ? 'Ready' : 'Needs attention' }}</span></h2><p class="muted" style="margin:4px 0 0">Every check below must pass before Firebase accepts a message for a device. Delivery runs inside the request that creates the notification, so a failure never blocks the action — it is written to <span class="mono">notification_deliveries</span> and summarised here.</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
+    @foreach($pushHealth['checks'] as $check)
+        <tr><td>{{ $check['label'] }}<div class="muted">{{ $check['help'] }}</div></td><td><span class="badge {{ $check['status']==='ok' ? 'green' : ($check['status']==='warn' ? 'gold' : 'red') }}">{{ $check['value'] }}</span></td></tr>
+    @endforeach
+    </tbody></table></div>
+    <form method="POST" action="{{ route('admin.notifications.push-test') }}" style="display:flex;gap:8px;align-items:end;margin-top:18px;padding-top:15px;border-top:1px solid var(--line)">@csrf
+        <div class="field" style="flex:1"><label>Send test push</label><input class="input" name="user" required maxlength="191" placeholder="user@example.com or username"><span class="field-help">Creates a real notification for that account and reports what Firebase answered for each registered device. iOS builds also need the Push Notifications capability in Xcode.</span></div>
+        <button class="button secondary">Send test push</button>
+    </form>
+</section>
+
 <section class="card">
     <div class="section-head"><div><h2>Event templates</h2><p class="muted" style="margin:4px 0 0">SMS status is kept for later; it does not trigger SMS delivery.</p></div></div>
     <div class="table-wrap"><table><thead><tr><th>Event</th><th>Key</th><th>Email</th><th>Push</th><th>SMS</th><th></th></tr></thead><tbody>
