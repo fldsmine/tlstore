@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Database\Seeders\SubscriptionPlanSeeder;
 use App\Application\Actions\Marketplace\ListingEligibility;
+use App\Enums\SubscriptionPlanStatus;
 use App\Models\PaymentIntent;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
@@ -60,25 +61,25 @@ class SubscriptionPackageGroupsTest extends TestCase
         $this->assertSame(0, $plans['review-google-play-4m']->max_ad_shares);
     }
 
-    public function test_a_locked_package_is_still_listed_but_cannot_be_purchased(): void
+    public function test_a_sold_out_package_is_still_listed_but_cannot_be_purchased(): void
     {
         $this->seed(SubscriptionPlanSeeder::class);
 
         $plan = SubscriptionPlan::query()->where('plan_key', 'market-gold')->firstOrFail();
-        $plan->forceFill(['is_locked' => true])->save();
+        $plan->forceFill(['status' => SubscriptionPlanStatus::SoldOut])->save();
 
-        // The catalog keeps advertising the package — the app paints it as
-        // locked and tells the member to pick another one — so it must not
-        // disappear from the payload.
+        // The catalog keeps advertising the package — the app paints the
+        // sold-out tag and tells the member to pick another one — so it must
+        // not disappear from the payload.
         $listed = collect($this->getJson('/api/v1/subscription-plans')->assertOk()->json('data'))
             ->firstWhere('id', $plan->id);
         $this->assertNotNull($listed);
-        $this->assertTrue((bool) $listed['is_locked']);
+        $this->assertSame('sold_out', $listed['status']);
 
         $user = User::query()->create([
-            'full_name' => 'Locked Package User',
-            'username' => 'locked-package-user',
-            'email' => 'locked-package@example.test',
+            'full_name' => 'Sold Out Package User',
+            'username' => 'sold-out-package-user',
+            'email' => 'sold-out-package@example.test',
             'country_code' => null,
             'preferred_currency' => 'NGN',
             'wallet_currency' => 'NGN',
@@ -97,11 +98,11 @@ class SubscriptionPackageGroupsTest extends TestCase
 
         // Paying from top-up funds is refused before anything is debited.
         try {
-            app(PurchaseSubscription::class)->handle($user, $plan, 'locked-wallet-purchase');
-            $this->fail('A locked package must not be purchasable with wallet funds.');
+            app(PurchaseSubscription::class)->handle($user, $plan, 'sold-out-wallet-purchase');
+            $this->fail('A sold-out package must not be purchasable with wallet funds.');
         } catch (ValidationException $error) {
             $this->assertSame(
-                'This package is currently locked and cannot be purchased. Please choose another package.',
+                'This package is sold out and cannot be purchased. Please choose another package.',
                 $error->errors()['subscription_plan_id'][0] ?? null,
             );
         }
@@ -112,22 +113,27 @@ class SubscriptionPackageGroupsTest extends TestCase
                 'subscription_plan_id' => $plan->id,
                 'gateway' => 'paystack',
                 'currency' => 'NGN',
-                'idempotency_key' => 'locked-gateway-checkout',
+                'idempotency_key' => 'sold-out-gateway-checkout',
             ])
             ->assertStatus(422)
-            ->assertJsonPath('code', 'subscription_plan_locked')
-            ->assertJsonPath('message', 'This package is currently locked and cannot be purchased. Please choose another package.');
+            ->assertJsonPath('code', 'subscription_plan_sold_out')
+            ->assertJsonPath('message', 'This package is sold out and cannot be purchased. Please choose another package.');
 
         $this->assertSame(0, UserSubscription::query()->where('user_id', $user->id)->count());
         $this->assertSame(0, PaymentIntent::query()->count());
         $this->assertSame(20000000, (int) DB::table('wallets')->where('user_id', $user->id)->value('balance_minor'));
 
-        // Unlocking puts it back on sale.
-        $plan->forceFill(['is_locked' => false])->save();
+        // A limited package only warns the buyer: it still sells.
+        $plan->forceFill(['status' => SubscriptionPlanStatus::Limited])->save();
 
-        $subscription = app(PurchaseSubscription::class)->handle($user, $plan, 'unlocked-wallet-purchase');
+        $subscription = app(PurchaseSubscription::class)->handle($user, $plan, 'limited-wallet-purchase');
         $this->assertSame('active', $subscription->status->value);
         $this->assertSame($plan->id, $subscription->subscription_plan_id);
+        $this->assertDatabaseHas('user_subscriptions', [
+            'user_id' => $user->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active',
+        ]);
     }
 
     public function test_user_can_keep_packages_active_across_groups_and_switch_within_a_group(): void

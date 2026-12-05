@@ -336,6 +336,10 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($con
             ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.update');
         Route::post('/console/{resource}/{record}/toggle', [ModuleConsoleController::class, 'toggle'])->whereNumber('record')
             ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.toggle');
+        // Multi-value listing actions (a package's availability), applied from a
+        // dialog on the card rather than the two-state quick switches.
+        Route::post('/console/{resource}/{record}/action', [ModuleConsoleController::class, 'action'])->whereNumber('record')
+            ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.action');
         Route::delete('/console/{resource}/{record}', [ModuleConsoleController::class, 'destroy'])->whereNumber('record')
             ->whereIn('resource', $consoleResources)->middleware('admin.role:content')->name('console.destroy');
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SubscriptionPlanStatus;
 use App\Models\Ad;
 use App\Models\Admin;
 use App\Models\App as StoreApp;
@@ -768,55 +769,97 @@ class AdminModuleConsoleTest extends TestCase
         $this->assertSame(0, AppVersion::query()->count());
     }
 
-    public function test_a_plan_can_be_locked_straight_from_the_console_listing(): void
+    public function test_a_plan_availability_is_chosen_from_the_console_listing(): void
     {
         $admin = $this->admin('content_admin');
         $plan = $this->plan();
 
-        // The quick switch lives on the card, so parking a package never needs
-        // the editor: the toggle endpoint accepts the new attribute.
-        $this->actingAs($admin, 'admin')
-            ->postJson(route('admin.console.toggle', ['subscription-plans', $plan->id]), [
-                'attribute' => 'is_locked',
-                'value' => true,
-            ])
-            ->assertOk()
-            ->assertJsonPath('row.badge.label', 'Locked')
-            ->assertJsonPath('row.badge.tone', 'red')
-            ->assertJsonPath('message', 'Package locked: it stays visible in the app, but members cannot buy it.');
-
-        $this->assertTrue((bool) $plan->refresh()->is_locked);
-        $this->assertSame(1, AuditLog::query()->where('action', 'console.subscription-plans.toggled')->count());
-
+        // A new plan opens on the everyday state, and the card offers the dialog
+        // (three options) instead of a two-state switch.
         $row = $this->actingAs($admin, 'admin')
-            ->getJson(route('admin.console.data', 'subscription-plans').'?locked=1')
+            ->getJson(route('admin.console.data', 'subscription-plans'))
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
             ->json('items.0');
 
-        $this->assertSame('Locked', $row['badge']['label']);
-        $this->assertContains(
-            ['key' => 'is_locked', 'label' => 'Locked', 'on' => true],
-            $row['toggles'],
+        $this->assertSame('Restocked', $row['status']['value_label']);
+        $this->assertSame('green', $row['status']['tone']);
+        $this->assertSame(
+            ['restocked', 'limited', 'sold_out'],
+            array_column($row['status']['options'], 'value'),
         );
-        $this->assertTrue($row['values']['is_locked']);
+        $this->assertSame(['is_active', 'is_special'], array_column($row['toggles'], 'key'));
 
-        // Unlocking puts the plan back on sale and re-opens the editor field.
+        // Sold out: the badge turns red and the toast spells out the consequence.
         $this->actingAs($admin, 'admin')
-            ->postJson(route('admin.console.toggle', ['subscription-plans', $plan->id]), [
-                'attribute' => 'is_locked',
-                'value' => false,
+            ->postJson(route('admin.console.action', ['subscription-plans', $plan->id]), [
+                'action' => 'status',
+                'value' => 'sold_out',
+            ])
+            ->assertOk()
+            ->assertJsonPath('row.badge.label', 'Sold out')
+            ->assertJsonPath('row.badge.tone', 'red')
+            ->assertJsonPath('row.status.value_label', 'Sold out')
+            ->assertJsonPath('row.status.tone', 'red')
+            ->assertJsonPath('message', 'Plan marked sold out: members see the tag and cannot subscribe.');
+
+        $this->assertSame(SubscriptionPlanStatus::SoldOut, $plan->refresh()->status);
+        $this->assertSame(1, AuditLog::query()->where('action', 'console.subscription-plans.status')->count());
+
+        // Limited: still on sale, flagged in gold.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.action', ['subscription-plans', $plan->id]), [
+                'action' => 'status',
+                'value' => 'limited',
+            ])
+            ->assertOk()
+            ->assertJsonPath('row.badge.label', 'Limited')
+            ->assertJsonPath('row.badge.tone', 'gold')
+            ->assertJsonPath('message', 'Plan marked limited: the app flags it, but members can still subscribe.');
+
+        $this->assertSame(SubscriptionPlanStatus::Limited, $plan->refresh()->status);
+
+        // The filter chips read the same column.
+        $this->actingAs($admin, 'admin')
+            ->getJson(route('admin.console.data', 'subscription-plans').'?status=limited')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('filters.status', 'limited');
+
+        $this->actingAs($admin, 'admin')
+            ->getJson(route('admin.console.data', 'subscription-plans').'?status=sold_out')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+
+        // Back to the normal sale.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.action', ['subscription-plans', $plan->id]), [
+                'action' => 'status',
+                'value' => 'restocked',
             ])
             ->assertOk()
             ->assertJsonPath('row.badge.label', 'Active')
-            ->assertJsonPath('message', 'Package unlocked: members can join it again.');
+            ->assertJsonPath('message', 'Plan restocked: the app shows it normally again.');
 
-        $this->assertFalse((bool) $plan->refresh()->is_locked);
+        $this->assertSame(SubscriptionPlanStatus::Restocked, $plan->refresh()->status);
+
+        // Only the three documented values (and the declared action) are accepted.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.action', ['subscription-plans', $plan->id]), [
+                'action' => 'status',
+                'value' => 'paused',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('value');
 
         $this->actingAs($admin, 'admin')
-            ->getJson(route('admin.console.data', 'subscription-plans').'?locked=0')
-            ->assertOk()
-            ->assertJsonPath('meta.total', 1);
+            ->postJson(route('admin.console.action', ['subscription-plans', $plan->id]), [
+                'action' => 'archive',
+                'value' => 'sold_out',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('action');
+
+        $this->assertSame(SubscriptionPlanStatus::Restocked, $plan->refresh()->status);
     }
 
     public function test_the_new_question_dialog_is_told_to_generate_a_fresh_key(): void

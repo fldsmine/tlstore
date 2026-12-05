@@ -157,18 +157,26 @@ definition (`roles`) and defaults to `ModuleConsoles::ROLES`.
   * A brand-new plan always gets both schedules, like the API does; an edit only
     rewrites the schedules the form posted.
   * `features` is edited as a JSON object.
-  * Every plan card carries three quick switches — *Available*, *Locked* and
-    *Featured* — so none of them needs the editor. **Locked** (`is_locked`)
-    parks a package without retiring it: the badge reads `Locked`, the *Lock*
-    filter chips (`Locked only` / `Open only`) and the *Locked* counter find
-    those plans, and the same switch also sits under *Visibility* in the editor.
-    The app keeps showing a locked card (greyed, "Not available") and answers a
-    tap with *“…is currently locked and not available for purchase. Please try
-    another package.”*; `POST /api/v1/subscriptions` and
-    `POST /api/v1/subscriptions/checkout` refuse it with `422` and
-    `code: subscription_plan_locked` before any wallet debit or payment intent.
-    Existing members keep their subscription, and a payment intent created
-    before the lock still activates (the webhook does not re-check the switch).
+  * **Availability** (`status`) is a choice of three, so it gets its own control
+    rather than a quick switch: every card shows an `Availability · <state>` pill
+    (`Restocked`, `Limited` or `Sold out`) that opens a dialog with the three
+    options, their explanations and the current one preselected. Saving posts
+    `{action: "status", value: "<state>"}` to
+    `POST /admin/console/subscription-plans/{id}/action`, which validates the
+    value against the definition, audits it as
+    `console.subscription-plans.status` and returns the refreshed card.
+    *Restocked* is the everyday state and shows nothing extra in the app;
+    *Limited* keeps the package on sale and adds a warning sign at the top-right
+    of its card; *Sold out* is the only state that blocks a purchase — the card
+    stays in the catalog with a danger icon and a `SOLD OUT` tag, and
+    `POST /api/v1/subscriptions` and `/subscriptions/checkout` answer `422` with
+    `code: subscription_plan_sold_out` before any wallet debit or payment intent.
+    The badge reads `Sold out` (red), `Limited` (gold) or `Active` (green), the
+    *Status* filter chips and the *On sale* / *Limited* / *Sold out* counters
+    follow the same column, and the same three values are editable as a
+    select under *Visibility* in the drawer. Existing members keep their
+    subscription, and a payment intent created before the plan sold out still
+    activates (the webhook does not re-check the state).
 * **App versions** derive their status instead of storing it — `draft`
   (`published_at` empty), `scheduled` (future date), `live` (active and already
   published) and `inactive` (switched off). The filter chips and the card badge

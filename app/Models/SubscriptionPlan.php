@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BillingInterval;
+use App\Enums\SubscriptionPlanStatus;
 use App\Enums\SubscriptionProductType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,7 +20,7 @@ class SubscriptionPlan extends Model
         'subscription_referral_tiers', 'task_referral_tiers', 'max_review_tasks',
         'max_ad_shares', 'subscription_group_id', 'eligible_app_store',
         'eligible_app_category', 'minimum_withdrawal_minor', 'withdrawal_days', 'daily_revenue_minor',
-        'task_reward_minor', 'daily_task_limit', 'features', 'is_active', 'is_locked',
+        'task_reward_minor', 'daily_task_limit', 'features', 'is_active', 'status',
     ];
     protected $casts = [
         'product_type' => SubscriptionProductType::class,
@@ -44,7 +45,7 @@ class SubscriptionPlan extends Model
         'daily_task_limit' => 'integer',
         'features' => 'array',
         'is_active' => 'boolean',
-        'is_locked' => 'boolean',
+        'status' => SubscriptionPlanStatus::class,
     ];
 
     public function features(): HasMany

@@ -11,7 +11,7 @@ All API routes use `/api/v1`. JSON validation errors use Laravel's standard `422
 | `GET` | `/countries` | Available registration countries |
 | `GET` | `/regions` | Available admin-defined regions and included active countries |
 | `GET` | `/faqs` | Active FAQ and help-center entries ordered for display |
-| `GET` | `/subscription-plans?product_type=` | Active marketplace or location plans. A plan locked by an admin is still listed with `is_locked: true` |
+| `GET` | `/subscription-plans?product_type=` | Active marketplace or location plans. `status` is `restocked`, `limited` or `sold_out`; a sold-out plan stays listed with `status: "sold_out"` |
 | `GET` | `/payment-gateways` | Currently exposed active gateways |
 | `GET` | `/exchange-rates?base=&quote=` | Dated FX snapshots for display |
 | `GET` | `/currencies` | Currency codes and minor-unit precision |
@@ -79,7 +79,7 @@ second one.
 | `POST` | `/ads/{ad}/claim` | Reserve an ad-share slot; send an idempotency key |
 | `POST` | `/ad-share-tasks/{task}/submit` | Submit public-post URL and optional screenshot |
 | `GET` | `/me/ad-share-tasks`, `/me/ad-share-events` | View share claims and manual verification status |
-| `POST`, `GET` | `/subscriptions`, `/me/subscriptions` | Purchase a configured plan from top-up funds and view subscriptions/entitlements. `POST /subscriptions` and `/subscriptions/checkout` refuse a locked plan with `422` and `code: subscription_plan_locked` |
+| `POST`, `GET` | `/subscriptions`, `/me/subscriptions` | Purchase a configured plan from top-up funds and view subscriptions/entitlements. `POST /subscriptions` and `/subscriptions/checkout` refuse a sold-out plan with `422` and `code: subscription_plan_sold_out` (a `limited` plan still sells) |
 | `POST`, `GET` | `/topups/manual-deposits`, `/me/manual-deposits` | Upload bank-deposit proof and view status |
 | `GET` | `/wallets`, `/wallets/{wallet}/ledger` | View derived balances and ledger entries |
 | `GET` | `/me/account-history?per_page=20&page=1` | Unified account transactions; `per_page` 1–50, default 20 |

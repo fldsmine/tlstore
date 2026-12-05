@@ -81,7 +81,7 @@ final class SubscriptionPlanController
             'daily_task_limit' => ['nullable', 'integer', 'min:0'],
             'features' => ['sometimes', 'array'],
             'is_active' => ['sometimes', 'boolean'],
-            'is_locked' => ['sometimes', 'boolean'],
+            'status' => ['sometimes', 'string', 'in:restocked,limited,sold_out'],
             'is_special' => ['sometimes', 'boolean'],
         ]);
         $group = SubscriptionGroup::query()->findOrFail($data['subscription_group_id']);
@@ -161,7 +161,7 @@ final class SubscriptionPlanController
             'daily_task_limit' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'features' => ['sometimes', 'array'],
             'is_active' => ['sometimes', 'boolean'],
-            'is_locked' => ['sometimes', 'boolean'],
+            'status' => ['sometimes', 'string', 'in:restocked,limited,sold_out'],
             'is_special' => ['sometimes', 'boolean'],
         ]);
         if ($plan->product_type->value !== 'marketplace_access') {

@@ -8,6 +8,7 @@ use App\Application\Support\Uploads;
 use App\Enums\BillingInterval;
 use App\Enums\CampaignStatus;
 use App\Enums\ReviewQuestionType;
+use App\Enums\SubscriptionPlanStatus;
 use App\Models\Ad;
 use App\Models\App as StoreApp;
 use App\Models\AppVersion;
@@ -20,7 +21,6 @@ use App\Models\SubscriptionGroup;
 use App\Models\SubscriptionPlan;
 use App\Models\UserPackageAddon;
 use App\Models\UserRankLevel;
-use App\Models\UserSubscription;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -308,14 +308,14 @@ final class ModuleConsoles
                 ['key' => 'group', 'label' => 'Group', 'options' => SubscriptionGroup::query()->orderBy('sort_order')->orderBy('name')->pluck('name', 'id')->all()],
                 ['key' => 'interval', 'label' => 'Billing', 'options' => $intervals],
                 ['key' => 'active', 'label' => 'Availability', 'options' => ['1' => 'Active only', '0' => 'Inactive only']],
-                ['key' => 'locked', 'label' => 'Lock', 'options' => ['1' => 'Locked only', '0' => 'Open only']],
+                ['key' => 'status', 'label' => 'Status', 'options' => self::planStatusChoicesLabels()],
             ],
             'query' => static fn (): Builder => SubscriptionPlan::query()->with('group:id,name')->withCount('subscriptions'),
             'apply' => static function (Builder $query, array $f): void {
                 $query->when(($f['group'] ?? '') !== '', fn (Builder $q) => $q->where('subscription_group_id', (int) $f['group']))
                     ->when(($f['interval'] ?? '') !== '', fn (Builder $q) => $q->where('billing_interval', $f['interval']))
                     ->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'))
-                    ->when(($f['locked'] ?? '') !== '', fn (Builder $q) => $q->where('is_locked', $f['locked'] === '1'));
+                    ->when(($f['status'] ?? '') !== '', fn (Builder $q) => $q->where('status', $f['status']));
 
                 match ($f['sort'] ?? 'price') {
                     'price_desc' => $query->orderByDesc('price_minor'),
@@ -334,11 +334,13 @@ final class ModuleConsoles
                     'subtitle' => trim(($plan->plan_key ?: 'no-key').' · '.($plan->group?->name ?: Str::headline($productType)), ' ·'),
                     'media' => null,
                     'initials' => Str::upper(Str::substr((string) $plan->tier_key ?: (string) $plan->name, 0, 2)),
-                    // A locked plan is still published, so it keeps its Active
-                    // badge only while buyers can actually join it.
+                    // The badge answers "can a buyer join this right now?" — an
+                    // inactive plan is hidden from the app, a sold-out one is
+                    // still shown but refuses the purchase.
                     'badge' => match (true) {
                         ! $plan->is_active => ['label' => 'Inactive', 'tone' => 'muted'],
-                        (bool) $plan->is_locked => ['label' => 'Locked', 'tone' => 'red'],
+                        $plan->status === SubscriptionPlanStatus::SoldOut => ['label' => 'Sold out', 'tone' => 'red'],
+                        $plan->status === SubscriptionPlanStatus::Limited => ['label' => 'Limited', 'tone' => 'gold'],
                         default => ['label' => 'Active', 'tone' => 'green'],
                     },
                     'facts' => [
@@ -351,21 +353,20 @@ final class ModuleConsoles
                             .' / '.self::describeReferralRate($plan, 'task_referral_tiers', 'task_referral_percent')],
                     ],
                     'progress' => null,
-                    // The lock switch lives on the card so a plan can be parked
-                    // (or reopened) from the listing without opening the editor.
+                    // Availability is a choice of three states, so it opens a
+                    // dialog from the card instead of flipping like a switch.
+                    'status' => self::planStatusCard($plan),
                     'toggles' => [
                         ['key' => 'is_active', 'label' => 'Available', 'on' => (bool) $plan->is_active],
-                        ['key' => 'is_locked', 'label' => 'Locked', 'on' => (bool) $plan->is_locked],
                         ['key' => 'is_special', 'label' => 'Featured', 'on' => (bool) $plan->is_special],
                     ],
                 ];
             },
             'stats' => static fn (): array => [
                 ['label' => 'Plans', 'value' => number_format(SubscriptionPlan::query()->count()), 'icon' => '◫', 'hint' => 'Across every group'],
-                ['label' => 'Active', 'value' => number_format(SubscriptionPlan::query()->where('is_active', true)->where('is_locked', false)->count()), 'icon' => '✓', 'hint' => 'Purchasable right now'],
-                ['label' => 'Locked', 'value' => number_format(SubscriptionPlan::query()->where('is_locked', true)->count()), 'icon' => '⊘', 'hint' => 'Shown but not for sale'],
-                ['label' => 'Subscribers', 'value' => number_format(UserSubscription::query()->count()), 'icon' => '♙', 'hint' => 'Subscription records'],
-                ['label' => 'Featured', 'value' => number_format(SubscriptionPlan::query()->where('is_special', true)->count()), 'icon' => '★', 'hint' => 'Highlighted tier'],
+                ['label' => 'On sale', 'value' => number_format(SubscriptionPlan::query()->where('is_active', true)->where('status', '!=', SubscriptionPlanStatus::SoldOut->value)->count()), 'icon' => '✓', 'hint' => 'Purchasable right now'],
+                ['label' => 'Limited', 'value' => number_format(SubscriptionPlan::query()->where('status', SubscriptionPlanStatus::Limited->value)->count()), 'icon' => '△', 'hint' => 'Flagged in the app, still on sale'],
+                ['label' => 'Sold out', 'value' => number_format(SubscriptionPlan::query()->where('status', SubscriptionPlanStatus::SoldOut->value)->count()), 'icon' => '⊘', 'hint' => 'Shown but not for sale'],
             ],
             'fields' => [
                 self::field('name', 'Plan name', 'Identity', 'text', ['required', 'string', 'max:180']),
@@ -415,13 +416,101 @@ final class ModuleConsoles
                 ]),
 
                 self::field('is_active', 'Available for purchase', 'Visibility', 'toggle', ['boolean']),
-                self::field('is_locked', 'Locked for purchase', 'Visibility', 'toggle', ['boolean'], [
-                    'help' => 'A locked plan stays visible in the app, but members are told it is not available and asked to choose another package.',
+                self::field('status', 'Availability', 'Visibility', 'select', ['required', 'in:restocked,limited,sold_out'], [
+                    'options' => self::planStatusChoicesLabels(),
+                    'default' => SubscriptionPlanStatus::Restocked->value,
+                    'help' => 'Restocked is the normal sale. Limited flags the package in the app but keeps it purchasable; sold out refuses the purchase and tells members to choose another package.',
                 ]),
                 self::field('is_special', 'Featured plan', 'Visibility', 'toggle', ['boolean']),
                 self::field('addons', 'Requires add-on', 'Visibility', 'toggle', ['boolean'], ['help' => 'Plan only unlocks package add-ons when switched on.']),
             ],
+            // Listing-page actions that pick one of several values (the status
+            // toggle would only express two). consoles.js renders the control
+            // from the card's `status` block and posts here.
+            'actions' => [
+                'status' => [
+                    'label' => 'Availability',
+                    'column' => 'status',
+                    'options' => array_keys(self::planStatusChoices()),
+                    'messages' => [
+                        SubscriptionPlanStatus::Restocked->value => 'Plan restocked: the app shows it normally again.',
+                        SubscriptionPlanStatus::Limited->value => 'Plan marked limited: the app flags it, but members can still subscribe.',
+                        SubscriptionPlanStatus::SoldOut->value => 'Plan marked sold out: members see the tag and cannot subscribe.',
+                    ],
+                ],
+            ],
             'prepare' => static fn (array $data, ?SubscriptionPlan $existing = null): array => self::prepareSubscriptionPlan($data, $existing),
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Subscription plan availability
+    // -----------------------------------------------------------------------
+
+    /**
+     * The three availability states, in the order the console lists them.
+     *
+     * @return array<string, array{label: string, tone: string, hint: string}>
+     */
+    private static function planStatusChoices(): array
+    {
+        return [
+            SubscriptionPlanStatus::Restocked->value => [
+                'label' => 'Restocked',
+                'tone' => 'green',
+                'hint' => 'Normal sale. The app shows the plan with no availability notice.',
+            ],
+            SubscriptionPlanStatus::Limited->value => [
+                'label' => 'Limited',
+                'tone' => 'gold',
+                'hint' => 'The app shows a warning sign in the corner of the card; members can still subscribe.',
+            ],
+            SubscriptionPlanStatus::SoldOut->value => [
+                'label' => 'Sold out',
+                'tone' => 'red',
+                'hint' => 'The app shows a sold-out tag and refuses the purchase; current members keep their package.',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function planStatusChoicesLabels(): array
+    {
+        return array_map(static fn (array $choice): string => $choice['label'], self::planStatusChoices());
+    }
+
+    /**
+     * The card's availability control: the current state plus the three
+     * options the dialog offers.
+     *
+     * @return array<string, mixed>
+     */
+    private static function planStatusCard(SubscriptionPlan $plan): array
+    {
+        $choices = self::planStatusChoices();
+        $current = $plan->status instanceof SubscriptionPlanStatus
+            ? $plan->status->value
+            : (string) $plan->status;
+        $current = isset($choices[$current]) ? $current : SubscriptionPlanStatus::Restocked->value;
+
+        return [
+            'key' => 'status',
+            'label' => 'Availability',
+            'value' => $current,
+            'value_label' => $choices[$current]['label'],
+            'tone' => $choices[$current]['tone'],
+            'options' => array_map(
+                static fn (string $value, array $choice): array => [
+                    'value' => $value,
+                    'label' => $choice['label'],
+                    'tone' => $choice['tone'],
+                    'hint' => $choice['hint'],
+                ],
+                array_keys($choices),
+                array_values($choices),
+            ),
         ];
     }
 
@@ -1574,6 +1663,7 @@ final class ModuleConsoles
                 'store' => route('admin.console.store', $resource),
                 'update' => route('admin.console.update', [$resource, '__id__']),
                 'toggle' => route('admin.console.toggle', [$resource, '__id__']),
+                'action' => route('admin.console.action', [$resource, '__id__']),
                 'destroy' => route('admin.console.destroy', [$resource, '__id__']),
                 'advanced' => route('admin.modules.edit', [$resource, '__id__']),
             ],

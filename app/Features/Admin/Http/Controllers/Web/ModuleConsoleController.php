@@ -186,14 +186,59 @@ final class ModuleConsoleController
         $on = (bool) $model->getAttribute($attribute);
         $message = match ($attribute) {
             'featured' => $on ? 'Now featured.' : 'Removed from featured.',
-            'is_locked' => $on
-                ? 'Package locked: it stays visible in the app, but members cannot buy it.'
-                : 'Package unlocked: members can join it again.',
             default => $on ? 'Switched on.' : 'Switched off.',
         };
 
         return response()->json([
             'message' => $message,
+            'row' => $this->row($definition, $model->refresh()),
+            'stats' => ($definition['stats'])(),
+        ]);
+    }
+
+    /**
+     * Listing-page actions that set one of several values — a package's
+     * availability, for instance. The definition names the column, the allowed
+     * values and the toast each value deserves; consoles.js renders the control
+     * from the card and posts here.
+     */
+    public function action(Request $request, string $resource, int $record): JsonResponse
+    {
+        $definition = $this->definition($resource);
+        $this->authorizeAccess($definition);
+
+        $actions = (array) ($definition['actions'] ?? []);
+        abort_if($actions === [], 403, 'This console has no quick actions.');
+
+        $payload = $request->validate([
+            'action' => ['required', 'string', 'in:'.implode(',', array_keys($actions))],
+            'value' => ['required', 'string'],
+        ]);
+
+        /** @var array<string, mixed> $action */
+        $action = (array) $actions[$payload['action']];
+        $options = array_map(static fn ($value): string => (string) $value, (array) ($action['options'] ?? []));
+
+        if (! in_array($payload['value'], $options, true)) {
+            throw ValidationException::withMessages([
+                'value' => 'That is not one of the options this action offers.',
+            ]);
+        }
+
+        $column = (string) $action['column'];
+        $model = $this->find($definition, $record);
+
+        $blocker = isset($definition['update_blocker']) ? ($definition['update_blocker'])($model) : null;
+        if (is_string($blocker) && $blocker !== '') {
+            return response()->json(['message' => $blocker], 409);
+        }
+
+        $before = $model->only([$column]);
+        $model->setAttribute($column, $payload['value'])->save();
+        $this->audit->log('console.'.$resource.'.'.$payload['action'], $model, $before, $model->only([$column]));
+
+        return response()->json([
+            'message' => (string) (($action['messages'] ?? [])[$payload['value']] ?? 'Updated.'),
             'row' => $this->row($definition, $model->refresh()),
             'stats' => ($definition['stats'])(),
         ]);

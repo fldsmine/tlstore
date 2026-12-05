@@ -201,6 +201,17 @@
                 + '<i></i>' + esc(toggle.label) + '</button>';
         }).join('');
 
+        // A status is a choice of three, not a switch: the card shows the
+        // current label and opens a dialog with the options.
+        var status = item.status
+            ? '<div class="console-status-row">'
+                + '<span class="console-status-label">' + esc(item.status.label || 'Availability') + '</span>'
+                + '<button type="button" class="console-status is-' + esc(item.status.tone || 'muted') + '"'
+                + ' data-console-status aria-haspopup="dialog" title="Change availability">'
+                + '<i></i>' + esc(item.status.value_label || '') + '<span aria-hidden="true">▾</span></button>'
+                + '</div>'
+            : '';
+
         var links = (item.links || []).map(function (link) {
             return '<a class="button secondary small" href="' + esc(link.href) + '"'
                 + (link.external ? ' target="_blank" rel="noopener"' : '') + '>'
@@ -216,6 +227,7 @@
             + '<span class="' + badgeClass + '">' + esc(item.badge ? item.badge.label : '') + '</span></div>'
             + '<div class="console-facts">' + facts + '</div>'
             + progress
+            + status
             + '<div class="console-card-foot"><div class="console-toggle-group">' + toggles + '</div>'
             + '<div class="row-actions">' + links + '<button type="button" class="button secondary small" data-console-edit>Edit</button>'
             + remove + '</div></div>'
@@ -1071,6 +1083,104 @@
                 $card.removeClass('is-busy');
                 toast(firstError(xhr) || 'Could not update that switch.', true);
             });
+    });
+
+    /**
+     * Availability dialog: one row per state, the current one preselected, and
+     * the choice is posted to the console's action endpoint. Only the states
+     * the definition offers are drawn, so the dialog cannot invent a value.
+     */
+    function openStatusDialog(id, status) {
+        if (!status || !status.options || !status.options.length) {
+            return;
+        }
+
+        var item = itemsById[id] || {};
+        var chosen = status.value;
+        var wrapper = document.createElement('div');
+        wrapper.className = 'console-status-options';
+        wrapper.setAttribute('role', 'radiogroup');
+        wrapper.setAttribute('aria-label', status.label || 'Availability');
+
+        status.options.forEach(function (option) {
+            var label = document.createElement('label');
+            label.className = 'console-status-option' + (option.value === chosen ? ' is-selected' : '');
+            label.setAttribute('data-value', option.value);
+
+            var input = document.createElement('input');
+            input.type = 'radio';
+            input.name = 'console-status-choice';
+            input.value = option.value;
+            input.checked = option.value === chosen;
+
+            var body = document.createElement('span');
+            var title = document.createElement('strong');
+            title.textContent = option.label;
+            var hint = document.createElement('small');
+            hint.textContent = option.hint || '';
+            body.appendChild(title);
+            body.appendChild(hint);
+
+            label.appendChild(input);
+            label.appendChild(body);
+            wrapper.appendChild(label);
+        });
+
+        wrapper.addEventListener('change', function (event) {
+            if (!event.target || event.target.type !== 'radio') {
+                return;
+            }
+            chosen = event.target.value;
+            $(wrapper).find('.console-status-option').removeClass('is-selected')
+                .filter(function () {
+                    return this.getAttribute('data-value') === chosen;
+                }).addClass('is-selected');
+        });
+
+        TLDialog.open({
+            title: 'Package availability',
+            message: 'What should “' + (item.title || 'this package') + '” say to buyers?',
+            detail: 'Restocked sells normally, limited warns buyers but keeps selling, sold out refuses the purchase.',
+            content: wrapper,
+            confirmLabel: 'Save availability',
+            cancelLabel: 'Keep as is'
+        }).then(function (confirmed) {
+            if (!confirmed || chosen === status.value) {
+                return;
+            }
+
+            var $card = $grid.find('.console-card[data-id="' + Number(id) + '"]');
+            $card.addClass('is-busy');
+
+            ajax({
+                url: cfg.endpoints.action.replace('__id__', id),
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ action: status.key || 'status', value: chosen })
+            })
+                .done(function (response) {
+                    if (response.row) {
+                        replaceCard(response.row);
+                    }
+                    if (response.stats) {
+                        renderStats(response.stats);
+                    }
+                    toast(response.message || 'Availability updated.');
+                })
+                .fail(function (xhr) {
+                    $card.removeClass('is-busy');
+                    toast(firstError(xhr) || 'Could not change that availability.', true);
+                });
+        });
+    }
+
+    $grid.on('click', '[data-console-status]', function () {
+        var id = Number($(this).closest('.console-card').data('id'));
+        var item = itemsById[id];
+
+        if (item && item.status) {
+            openStatusDialog(id, item.status);
+        }
     });
 
     $grid.on('click', '[data-console-delete]', function () {
