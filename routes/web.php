@@ -22,6 +22,7 @@ use App\Features\Admin\Http\Controllers\Web\UserAdminController;
 use App\Features\Admin\Http\Controllers\Web\GatewayPaymentAdminController;
 use App\Features\Admin\Http\Controllers\Web\AdminSupportTicketController;
 use App\Features\Admin\Http\Controllers\Web\NotificationTemplateAdminController;
+use App\Features\Admin\Http\Controllers\Web\EmailTemplateAdminController;
 use App\Features\Admin\Http\Controllers\Web\TelegramAdminController;
 use App\Features\Admin\Http\Controllers\Web\SystemSettingsController;
 use App\Features\Admin\Http\Controllers\Web\EnvironmentSettingsController;
@@ -138,6 +139,12 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($con
         Route::patch('/notifications/settings', [NotificationTemplateAdminController::class, 'updateSettings'])->middleware('admin.role:notifications')->name('notifications.settings');
         Route::post('/notifications/test', [NotificationTemplateAdminController::class, 'sendTest'])->middleware('throttle:3,1')->middleware('admin.role:notifications')->name('notifications.test');
         Route::post('/notifications/push-test', [NotificationTemplateAdminController::class, 'sendTestPush'])->middleware('throttle:6,1')->middleware('admin.role:notifications')->name('notifications.push-test');
+        // The shared header, prompt and footer wrapped around every template body.
+        Route::get('/notifications/email-template', [EmailTemplateAdminController::class, 'index'])->middleware('admin.role:notifications')->name('notifications.email-template');
+        Route::patch('/notifications/email-template', [EmailTemplateAdminController::class, 'update'])->middleware('throttle:30,1')->middleware('admin.role:notifications')->name('notifications.email-template.update');
+        Route::get('/notifications/email-template/preview', [EmailTemplateAdminController::class, 'preview'])->middleware('admin.role:notifications')->name('notifications.email-template.preview');
+        // The layout form spoofs PATCH, so the unsaved preview accepts both verbs.
+        Route::match(['post', 'patch'], '/notifications/email-template/preview', [EmailTemplateAdminController::class, 'previewChanges'])->middleware('throttle:20,1')->middleware('admin.role:notifications')->name('notifications.email-template.preview-changes');
         Route::get('/notifications/templates/{template}/edit', [NotificationTemplateAdminController::class, 'edit'])->whereNumber('template')->middleware('admin.role:notifications')->name('notifications.templates.edit');
         Route::patch('/notifications/templates/{template}', [NotificationTemplateAdminController::class, 'update'])->whereNumber('template')->middleware('admin.role:notifications')->name('notifications.templates.update');
         // Telegram announcements, bot configuration and delivery history.

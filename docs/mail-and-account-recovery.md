@@ -13,11 +13,29 @@ Set `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, and `SUPPORT_EMAIL` for outgoing acco
 
 ## Notification templates and delivery
 
-The admin console at `/admin/notifications` manages the global email and push switches, sender identity, selected mailer, and event templates. Mailer credentials remain in the server environment; the system setting selects which configured Laravel mailer is used. Delivery can also be checked from this page with a test email.
+The admin console at `/admin/notifications` manages the global email and push switches, sender identity, selected mailer, and event templates. Mailer credentials remain in the server environment; the system setting selects which configured Laravel mailer is used. Delivery can also be checked from this page with a test email, which is sent in the same global layout so the recipient sees exactly what a notification email looks like.
 
 `notification_templates` is seeded with current app event templates. Each template has independent email, push, and SMS fields. Email or push is delivered only when the global channel and matching template are enabled. Optional email category preferences are respected for event notifications; password recovery uses the global email switch and its own template. SMS fields and switches are stored for later but are not connected to an SMS provider or delivery path.
 
-Templates support `{{shortcode}}` replacements shown on their edit page. Email bodies are plain text wrapped in the TLStore layout; push bodies are sent through Firebase. The current event templates cover submitted and moderated app reviews, submitted and moderated ad shares, subscription activation, withdrawal requests and decisions, manual top-up submission and decisions, successful gateway top-ups, support replies, and password reset codes. Email delivery results for notification events are recorded in `notification_deliveries`.
+Templates support `{{shortcode}}` replacements shown on their edit page. Only the template body is authored per event: every email is wrapped in the shared layout described below, and push bodies are sent through Firebase. The current event templates cover submitted and moderated app reviews, submitted and moderated ad shares, subscription activation, withdrawal requests and decisions, manual top-up submission and decisions, successful gateway top-ups, support replies, and password reset codes. Email delivery results for notification events are recorded in `notification_deliveries`.
+
+## Global email layout
+
+Every email built from `notification_templates.email_body` — event notifications and password reset — is wrapped in one shared layout made of four sections:
+
+1. **Header**: the platform logo (or the brand name when no logo URL is set), the brand name and a tagline on the header colour, finished with an accent rule.
+2. **Body**: the event template's `email_body`, unchanged.
+3. **Platform prompt**: a standing invitation to review apps, share ads and earn, with a call-to-action button.
+4. **Footer**: the active social handles from **Social platforms**, the reason the email was sent, a support address, privacy and terms links, and a copyright line.
+
+The layout is stored in the `notifications.email.layout` system setting and edited at `{admin_path}/notifications/email-template`, linked from the top of `{admin_path}/notifications`. The page previews the saved layout next to the form, can preview any event template's body inside it, and has a **Preview changes** button that renders unsaved values in a new tab without saving. Saving is audited as `email_layout.updated`.
+
+Notes:
+
+- The logo must be an absolute `https` URL, because email clients cannot resolve relative paths; the default is the site logo at `{APP_URL}/images/logo.png`. A deployment that has never opened the page still sends the default layout from `App\Features\Notifications\Services\EmailLayout`.
+- Colours are validated as six-digit hex, and links are restricted to `http(s)`/`mailto` when the layout is rendered, so a bad value can never break a send.
+- The layout supports the tokens `{{year}}`, `{{brand_name}}`, `{{support_email}}` and `{{site_url}}` in every text field.
+- The markup is table-based with inline styles (no flexbox, no external CSS) for Outlook and mobile clients, and the template editor's preview uses the same header and footer.
 
 ## Password recovery
 

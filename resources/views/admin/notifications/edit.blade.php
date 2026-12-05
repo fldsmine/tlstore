@@ -47,12 +47,15 @@
     const source = editor.querySelector('[data-editor-source]');
     const value = editor.querySelector('[data-editor-value]');
     const preview = editor.querySelector('[data-editor-preview]');
+    // The shared layout an administrator manages on Email layout; the body is this template.
+    const shellOpen = @json($emailShell['open']);
+    const shellClose = @json($emailShell['close']);
     const sample = (html) => html.replace(/\{\{\s*fullname\s*\}\}/g, 'Taylor Reviewer').replace(/\{\{\s*username\s*\}\}/g, 'taylor').replace(/\{\{\s*email\s*\}\}/g, 'taylor@example.com').replace(/\{\{\s*site_name\s*\}\}/g, 'TLStore').replace(/\{\{\s*site_url\s*\}\}/g, 'https://tlstore.org').replace(/\{\{\s*title\s*\}\}/g, 'A message from TLStore').replace(/\{\{\s*message\s*\}\}/g, 'Your notification message will appear here.');
     const currentHtml = () => editor.classList.contains('source-mode') ? source.value : canvas.innerHTML;
     const sync = () => { value.value = currentHtml(); };
     const refreshPreview = () => {
         const body = sample(currentHtml());
-        preview.srcdoc = '<!doctype html><html><body style="margin:0;background:#f1f5f2;color:#132d23;font:15px/1.65 Arial,sans-serif;padding:28px 14px"><main style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce6df;border-radius:16px;padding:30px"><div style="font-weight:800;font-size:18px;color:#08734f;margin-bottom:20px">TLStore</div>'+body+'<div style="border-top:1px solid #e6ece8;margin-top:24px;padding-top:14px;color:#64756d;font-size:12px">TLStore · Review · Share · Earn</div></main></body></html>';
+        preview.srcdoc = shellOpen + '<tr><td class="tl-pad tl-body" style="padding:30px 28px 6px;color:#132d23;font:15px/1.65 Arial,sans-serif">' + body + '</td></tr>' + shellClose;
     };
     editor.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => {
         if (editor.classList.contains('source-mode')) return;

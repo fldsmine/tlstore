@@ -1,7 +1,7 @@
 @extends('admin.layout')
 @section('content')
 <div class="eyebrow">Platform messages</div>
-<div class="section-head"><div><h2 class="page-title">Email & notification templates</h2><p class="page-subtitle">Control global delivery and edit the messages used for key account and earning events.</p></div></div>
+<div class="section-head"><div><h2 class="page-title">Email & notification templates</h2><p class="page-subtitle">Control global delivery and edit the messages used for key account and earning events.</p></div><div class="row-actions"><a class="button secondary" href="{{ route('admin.notifications.email-template') }}">Email layout</a></div></div>
 
 @php
     $setting = fn($key,$fallback=null) => data_get($settings->get($key)?->value, 'enabled', $settings->get($key)?->value ?? $fallback);

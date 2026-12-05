@@ -53,6 +53,14 @@ final class SystemSettingsSchema
      */
     public const DERIVED = ['payment.active_payment_currency'];
 
+    /**
+     * Rows that belong to a dedicated console screen, so the generic "Advanced"
+     * JSON editor must not offer them as well.
+     *
+     * @var list<string>
+     */
+    public const OWNED_ELSEWHERE = ['notifications.email.layout'];
+
     /** @var list<string> */
     public const SENSITIVE_PARTS = ['secret', 'credential', 'token', 'private_key', 'password'];
 
@@ -257,6 +265,7 @@ final class SystemSettingsSchema
     public static function isManagedElsewhere(string $key): bool
     {
         return in_array($key, self::DERIVED, true)
+            || in_array($key, self::OWNED_ELSEWHERE, true)
             || str_starts_with($key, 'telegram.')
             || self::setting($key) !== null;
     }
