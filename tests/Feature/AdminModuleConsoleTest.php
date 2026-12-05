@@ -768,6 +768,57 @@ class AdminModuleConsoleTest extends TestCase
         $this->assertSame(0, AppVersion::query()->count());
     }
 
+    public function test_a_plan_can_be_locked_straight_from_the_console_listing(): void
+    {
+        $admin = $this->admin('content_admin');
+        $plan = $this->plan();
+
+        // The quick switch lives on the card, so parking a package never needs
+        // the editor: the toggle endpoint accepts the new attribute.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.toggle', ['subscription-plans', $plan->id]), [
+                'attribute' => 'is_locked',
+                'value' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('row.badge.label', 'Locked')
+            ->assertJsonPath('row.badge.tone', 'red')
+            ->assertJsonPath('message', 'Package locked: it stays visible in the app, but members cannot buy it.');
+
+        $this->assertTrue((bool) $plan->refresh()->is_locked);
+        $this->assertSame(1, AuditLog::query()->where('action', 'console.subscription-plans.toggled')->count());
+
+        $row = $this->actingAs($admin, 'admin')
+            ->getJson(route('admin.console.data', 'subscription-plans').'?locked=1')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->json('items.0');
+
+        $this->assertSame('Locked', $row['badge']['label']);
+        $this->assertContains(
+            ['key' => 'is_locked', 'label' => 'Locked', 'on' => true],
+            $row['toggles'],
+        );
+        $this->assertTrue($row['values']['is_locked']);
+
+        // Unlocking puts the plan back on sale and re-opens the editor field.
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.console.toggle', ['subscription-plans', $plan->id]), [
+                'attribute' => 'is_locked',
+                'value' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('row.badge.label', 'Active')
+            ->assertJsonPath('message', 'Package unlocked: members can join it again.');
+
+        $this->assertFalse((bool) $plan->refresh()->is_locked);
+
+        $this->actingAs($admin, 'admin')
+            ->getJson(route('admin.console.data', 'subscription-plans').'?locked=0')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+    }
+
     public function test_the_new_question_dialog_is_told_to_generate_a_fresh_key(): void
     {
         $admin = $this->admin('content_admin');

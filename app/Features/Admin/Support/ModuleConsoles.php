@@ -308,12 +308,14 @@ final class ModuleConsoles
                 ['key' => 'group', 'label' => 'Group', 'options' => SubscriptionGroup::query()->orderBy('sort_order')->orderBy('name')->pluck('name', 'id')->all()],
                 ['key' => 'interval', 'label' => 'Billing', 'options' => $intervals],
                 ['key' => 'active', 'label' => 'Availability', 'options' => ['1' => 'Active only', '0' => 'Inactive only']],
+                ['key' => 'locked', 'label' => 'Lock', 'options' => ['1' => 'Locked only', '0' => 'Open only']],
             ],
             'query' => static fn (): Builder => SubscriptionPlan::query()->with('group:id,name')->withCount('subscriptions'),
             'apply' => static function (Builder $query, array $f): void {
                 $query->when(($f['group'] ?? '') !== '', fn (Builder $q) => $q->where('subscription_group_id', (int) $f['group']))
                     ->when(($f['interval'] ?? '') !== '', fn (Builder $q) => $q->where('billing_interval', $f['interval']))
-                    ->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'));
+                    ->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'))
+                    ->when(($f['locked'] ?? '') !== '', fn (Builder $q) => $q->where('is_locked', $f['locked'] === '1'));
 
                 match ($f['sort'] ?? 'price') {
                     'price_desc' => $query->orderByDesc('price_minor'),
@@ -332,10 +334,13 @@ final class ModuleConsoles
                     'subtitle' => trim(($plan->plan_key ?: 'no-key').' · '.($plan->group?->name ?: Str::headline($productType)), ' ·'),
                     'media' => null,
                     'initials' => Str::upper(Str::substr((string) $plan->tier_key ?: (string) $plan->name, 0, 2)),
-                    'badge' => [
-                        'label' => $plan->is_active ? 'Active' : 'Inactive',
-                        'tone' => $plan->is_active ? 'green' : 'muted',
-                    ],
+                    // A locked plan is still published, so it keeps its Active
+                    // badge only while buyers can actually join it.
+                    'badge' => match (true) {
+                        ! $plan->is_active => ['label' => 'Inactive', 'tone' => 'muted'],
+                        (bool) $plan->is_locked => ['label' => 'Locked', 'tone' => 'red'],
+                        default => ['label' => 'Active', 'tone' => 'green'],
+                    },
                     'facts' => [
                         ['label' => 'Price / term', 'value' => self::money((int) $plan->price_minor, $currency).' '.$currency],
                         ['label' => 'Billing', 'value' => Str::headline($interval ?: 'monthly').' ×'.max(1, (int) $plan->duration_count)],
@@ -346,15 +351,19 @@ final class ModuleConsoles
                             .' / '.self::describeReferralRate($plan, 'task_referral_tiers', 'task_referral_percent')],
                     ],
                     'progress' => null,
+                    // The lock switch lives on the card so a plan can be parked
+                    // (or reopened) from the listing without opening the editor.
                     'toggles' => [
                         ['key' => 'is_active', 'label' => 'Available', 'on' => (bool) $plan->is_active],
+                        ['key' => 'is_locked', 'label' => 'Locked', 'on' => (bool) $plan->is_locked],
                         ['key' => 'is_special', 'label' => 'Featured', 'on' => (bool) $plan->is_special],
                     ],
                 ];
             },
             'stats' => static fn (): array => [
                 ['label' => 'Plans', 'value' => number_format(SubscriptionPlan::query()->count()), 'icon' => '◫', 'hint' => 'Across every group'],
-                ['label' => 'Active', 'value' => number_format(SubscriptionPlan::query()->where('is_active', true)->count()), 'icon' => '✓', 'hint' => 'Purchasable right now'],
+                ['label' => 'Active', 'value' => number_format(SubscriptionPlan::query()->where('is_active', true)->where('is_locked', false)->count()), 'icon' => '✓', 'hint' => 'Purchasable right now'],
+                ['label' => 'Locked', 'value' => number_format(SubscriptionPlan::query()->where('is_locked', true)->count()), 'icon' => '⊘', 'hint' => 'Shown but not for sale'],
                 ['label' => 'Subscribers', 'value' => number_format(UserSubscription::query()->count()), 'icon' => '♙', 'hint' => 'Subscription records'],
                 ['label' => 'Featured', 'value' => number_format(SubscriptionPlan::query()->where('is_special', true)->count()), 'icon' => '★', 'hint' => 'Highlighted tier'],
             ],
@@ -406,6 +415,9 @@ final class ModuleConsoles
                 ]),
 
                 self::field('is_active', 'Available for purchase', 'Visibility', 'toggle', ['boolean']),
+                self::field('is_locked', 'Locked for purchase', 'Visibility', 'toggle', ['boolean'], [
+                    'help' => 'A locked plan stays visible in the app, but members are told it is not available and asked to choose another package.',
+                ]),
                 self::field('is_special', 'Featured plan', 'Visibility', 'toggle', ['boolean']),
                 self::field('addons', 'Requires add-on', 'Visibility', 'toggle', ['boolean'], ['help' => 'Plan only unlocks package add-ons when switched on.']),
             ],

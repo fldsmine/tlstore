@@ -22,9 +22,24 @@ final class SubscriptionController
             'idempotency_key' => ['required', 'string', 'max:80'],
         ]);
         $plan = SubscriptionPlan::query()->with('group')->where('is_active', true)->findOrFail($data['subscription_plan_id']);
+        if ($plan->is_locked) {
+            return $this->lockedResponse();
+        }
         $subscription = $purchase->handle($request->user(), $plan, $data['idempotency_key']);
 
         return response()->json(['data' => $subscription, 'message' => 'Package activated using top-up funds.'], 201);
+    }
+
+    /**
+     * A locked plan is still listed by the catalog (the card stays visible so
+     * members can compare tiers), but every purchase path refuses it.
+     */
+    private function lockedResponse(): JsonResponse
+    {
+        return response()->json([
+            'message' => 'This package is currently locked and cannot be purchased. Please choose another package.',
+            'code' => 'subscription_plan_locked',
+        ], 422);
     }
 
     public function submitQuestionnaire(Request $request): JsonResponse
@@ -81,6 +96,9 @@ final class SubscriptionController
             'customer_email' => ['nullable', 'string', 'max:191', 'email:rfc'],
         ]);
         $plan = SubscriptionPlan::query()->where('is_active', true)->findOrFail($data['subscription_plan_id']);
+        if ($plan->is_locked) {
+            return $this->lockedResponse();
+        }
         if ($plan->product_type->value !== 'marketplace_access') {
             return response()->json(['message' => 'Location coverage packages are no longer available.'], 422);
         }

@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use Database\Seeders\SubscriptionPlanSeeder;
 use App\Application\Actions\Marketplace\ListingEligibility;
+use App\Models\PaymentIntent;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\UserSubscription;
 use App\Application\Actions\Subscriptions\PurchaseSubscription;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class SubscriptionPackageGroupsTest extends TestCase
@@ -56,6 +58,76 @@ class SubscriptionPackageGroupsTest extends TestCase
         $this->assertSame('Apple App Store', $plans['review-apple-store-4m']->eligible_app_store);
         $this->assertNull($plans['review-apple-store-4m']->eligible_app_category);
         $this->assertSame(0, $plans['review-google-play-4m']->max_ad_shares);
+    }
+
+    public function test_a_locked_package_is_still_listed_but_cannot_be_purchased(): void
+    {
+        $this->seed(SubscriptionPlanSeeder::class);
+
+        $plan = SubscriptionPlan::query()->where('plan_key', 'market-gold')->firstOrFail();
+        $plan->forceFill(['is_locked' => true])->save();
+
+        // The catalog keeps advertising the package — the app paints it as
+        // locked and tells the member to pick another one — so it must not
+        // disappear from the payload.
+        $listed = collect($this->getJson('/api/v1/subscription-plans')->assertOk()->json('data'))
+            ->firstWhere('id', $plan->id);
+        $this->assertNotNull($listed);
+        $this->assertTrue((bool) $listed['is_locked']);
+
+        $user = User::query()->create([
+            'full_name' => 'Locked Package User',
+            'username' => 'locked-package-user',
+            'email' => 'locked-package@example.test',
+            'country_code' => null,
+            'preferred_currency' => 'NGN',
+            'wallet_currency' => 'NGN',
+            'role' => 'reviewer',
+            'status' => 'active',
+        ]);
+        DB::table('wallets')->insert([
+            'user_id' => $user->id,
+            'wallet_type' => 'topup_fund',
+            'currency' => 'NGN',
+            'balance_minor' => 20000000,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Paying from top-up funds is refused before anything is debited.
+        try {
+            app(PurchaseSubscription::class)->handle($user, $plan, 'locked-wallet-purchase');
+            $this->fail('A locked package must not be purchasable with wallet funds.');
+        } catch (ValidationException $error) {
+            $this->assertSame(
+                'This package is currently locked and cannot be purchased. Please choose another package.',
+                $error->errors()['subscription_plan_id'][0] ?? null,
+            );
+        }
+
+        // The card checkout refuses it too, before a payment intent exists.
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/subscriptions/checkout', [
+                'subscription_plan_id' => $plan->id,
+                'gateway' => 'paystack',
+                'currency' => 'NGN',
+                'idempotency_key' => 'locked-gateway-checkout',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'subscription_plan_locked')
+            ->assertJsonPath('message', 'This package is currently locked and cannot be purchased. Please choose another package.');
+
+        $this->assertSame(0, UserSubscription::query()->where('user_id', $user->id)->count());
+        $this->assertSame(0, PaymentIntent::query()->count());
+        $this->assertSame(20000000, (int) DB::table('wallets')->where('user_id', $user->id)->value('balance_minor'));
+
+        // Unlocking puts it back on sale.
+        $plan->forceFill(['is_locked' => false])->save();
+
+        $subscription = app(PurchaseSubscription::class)->handle($user, $plan, 'unlocked-wallet-purchase');
+        $this->assertSame('active', $subscription->status->value);
+        $this->assertSame($plan->id, $subscription->subscription_plan_id);
     }
 
     public function test_user_can_keep_packages_active_across_groups_and_switch_within_a_group(): void

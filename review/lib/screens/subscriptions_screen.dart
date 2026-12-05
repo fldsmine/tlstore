@@ -252,6 +252,33 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     }
   }
 
+  /// A locked package is still readable, so the message explains the state and
+  /// points the member at the packages that are open.
+  Future<void> _showLockedPlanDialog(Map<String, dynamic> plan) {
+    final name = plan['name']?.toString().trim();
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          icon: Icon(Icons.lock_outline_rounded, color: colors.error),
+          title: const Text('Package not available'),
+          content: Text(
+            '${name == null || name.isEmpty ? 'This package' : name} is currently '
+            'locked and not available for purchase. Please try another package — '
+            'the other packages below are open right now.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Try another package'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _openPurchase(Map<String, dynamic> plan) async {
     if (_isActivePlan(plan)) {
       final activeSubscription = _subscriptionForPlan(plan)!;
@@ -261,6 +288,12 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       } else {
         _showActiveDetails(activeSubscription);
       }
+      return;
+    }
+
+    // Locked by an administrator: keep the card, refuse the sale.
+    if (_isPlanLocked(plan)) {
+      await _showLockedPlanDialog(plan);
       return;
     }
 
@@ -825,6 +858,9 @@ class _PlanCard extends StatelessWidget {
     final payable = (original * (100 - discount) / 100).round();
     final bonus = _asDouble(plan['bonus']);
     final special = _asInt(plan['is_special']) == 1;
+    // An active package keeps its "current package" treatment even when the
+    // admin locks it: the member is already on it and can still open details.
+    final locked = _isPlanLocked(plan) && !active;
     final features = _planFeatures(plan, api);
     final dailyAdEarnings = _dailyAdEarningsLabel(plan, api, preferredCurrency);
     final name = plan['name']?.toString() ?? 'Plan';
@@ -838,11 +874,15 @@ class _PlanCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: active
             ? colors.secondaryContainer.withValues(alpha: .48)
+            : locked
+            ? colors.surfaceContainerHighest.withValues(alpha: .55)
             : colors.surface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: active
               ? colors.secondary
+              : locked
+              ? colors.outline
               : special
               ? colors.tertiary
               : colors.outlineVariant,
@@ -887,6 +927,33 @@ class _PlanCard extends StatelessWidget {
                         color: active
                             ? accentForeground
                             : colors.onTertiaryContainer,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (locked)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                color: colors.surfaceContainerHighest,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 15,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'LOCKED · NOT AVAILABLE FOR PURCHASE',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.1,
                       ),
@@ -1093,6 +1160,8 @@ class _PlanCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: active
                                   ? const Color(0xFFE8B449)
+                                  : locked
+                                  ? colors.outlineVariant
                                   : const Color(0xFFB00035),
                               borderRadius: BorderRadius.circular(23),
                             ),
@@ -1110,8 +1179,12 @@ class _PlanCard extends StatelessWidget {
                             style: FilledButton.styleFrom(
                               backgroundColor: active
                                   ? const Color(0xFFF8C764)
+                                  : locked
+                                  ? colors.surfaceContainerHighest
                                   : const Color(0xFFF50046),
-                              foregroundColor: Colors.white,
+                              foregroundColor: locked
+                                  ? colors.onSurfaceVariant
+                                  : Colors.white,
                               disabledBackgroundColor: active
                                   ? const Color(0xFFF8C764)
                                   : const Color(0xFFF50046),
@@ -1135,7 +1208,9 @@ class _PlanCard extends StatelessWidget {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Text(
-                                        active
+                                        locked
+                                            ? 'Not available'
+                                            : active
                                             ? 'View current package'
                                             : 'Join package',
                                         style: const TextStyle(
@@ -1144,8 +1219,10 @@ class _PlanCard extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      const Icon(
-                                        Icons.arrow_forward_rounded,
+                                      Icon(
+                                        locked
+                                            ? Icons.lock_outline_rounded
+                                            : Icons.arrow_forward_rounded,
                                         size: 20,
                                       ),
                                     ],
@@ -2019,4 +2096,18 @@ int _asInt(Object? value, {int fallback = 0}) {
 double _asDouble(Object? value, {double fallback = 0}) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '') ?? fallback;
+}
+
+/// `subscription_plans.is_locked`, switched on from the admin console listing.
+///
+/// A locked plan stays in the catalog so members can still compare tiers, but
+/// it cannot be joined: [SubscriptionsScreen] answers with a "choose another
+/// package" message instead of opening the purchase sheet, and the API refuses
+/// the purchase as well.
+bool _isPlanLocked(Map<String, dynamic> plan) {
+  final value = plan['is_locked'];
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  final text = value?.toString().toLowerCase();
+  return text == 'true' || text == '1';
 }

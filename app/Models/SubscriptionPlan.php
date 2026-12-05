@@ -19,7 +19,7 @@ class SubscriptionPlan extends Model
         'subscription_referral_tiers', 'task_referral_tiers', 'max_review_tasks',
         'max_ad_shares', 'subscription_group_id', 'eligible_app_store',
         'eligible_app_category', 'minimum_withdrawal_minor', 'withdrawal_days', 'daily_revenue_minor',
-        'task_reward_minor', 'daily_task_limit', 'features', 'is_active',
+        'task_reward_minor', 'daily_task_limit', 'features', 'is_active', 'is_locked',
     ];
     protected $casts = [
         'product_type' => SubscriptionProductType::class,
@@ -44,6 +44,7 @@ class SubscriptionPlan extends Model
         'daily_task_limit' => 'integer',
         'features' => 'array',
         'is_active' => 'boolean',
+        'is_locked' => 'boolean',
     ];
 
     public function features(): HasMany

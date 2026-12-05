@@ -26,6 +26,11 @@ final class PurchaseSubscription
             if ($plan->product_type->value !== 'marketplace_access') {
                 throw ValidationException::withMessages(['subscription_plan_id' => 'Location coverage packages are no longer available.']);
             }
+            // An administrator parks a package with `is_locked`; the app keeps
+            // listing it but nobody can join it until the switch goes off.
+            if ((bool) $plan->is_locked) {
+                throw ValidationException::withMessages(['subscription_plan_id' => 'This package is currently locked and cannot be purchased. Please choose another package.']);
+            }
             $existingKey = 'subscription:'.$user->id.':'.hash('sha256', $idempotencyKey);
             $existingIntent = PaymentIntent::query()->where('idempotency_key', $existingKey)->first();
             if ($existingIntent) {

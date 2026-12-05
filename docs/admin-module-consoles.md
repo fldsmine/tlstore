@@ -157,6 +157,18 @@ definition (`roles`) and defaults to `ModuleConsoles::ROLES`.
   * A brand-new plan always gets both schedules, like the API does; an edit only
     rewrites the schedules the form posted.
   * `features` is edited as a JSON object.
+  * Every plan card carries three quick switches — *Available*, *Locked* and
+    *Featured* — so none of them needs the editor. **Locked** (`is_locked`)
+    parks a package without retiring it: the badge reads `Locked`, the *Lock*
+    filter chips (`Locked only` / `Open only`) and the *Locked* counter find
+    those plans, and the same switch also sits under *Visibility* in the editor.
+    The app keeps showing a locked card (greyed, "Not available") and answers a
+    tap with *“…is currently locked and not available for purchase. Please try
+    another package.”*; `POST /api/v1/subscriptions` and
+    `POST /api/v1/subscriptions/checkout` refuse it with `422` and
+    `code: subscription_plan_locked` before any wallet debit or payment intent.
+    Existing members keep their subscription, and a payment intent created
+    before the lock still activates (the webhook does not re-check the switch).
 * **App versions** derive their status instead of storing it — `draft`
   (`published_at` empty), `scheduled` (future date), `live` (active and already
   published) and `inactive` (switched off). The filter chips and the card badge

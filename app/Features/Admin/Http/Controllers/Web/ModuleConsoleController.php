@@ -181,10 +181,19 @@ final class ModuleConsoleController
         $model->setAttribute($attribute, (bool) $payload['value'])->save();
         $this->audit->log('console.'.$resource.'.toggled', $model, $before, $model->only([$attribute]));
 
+        // Switches whose state is worth spelling out get their own sentence;
+        // the rest fall back to a plain on/off toast.
+        $on = (bool) $model->getAttribute($attribute);
+        $message = match ($attribute) {
+            'featured' => $on ? 'Now featured.' : 'Removed from featured.',
+            'is_locked' => $on
+                ? 'Package locked: it stays visible in the app, but members cannot buy it.'
+                : 'Package unlocked: members can join it again.',
+            default => $on ? 'Switched on.' : 'Switched off.',
+        };
+
         return response()->json([
-            'message' => $attribute === 'featured'
-                ? ($model->getAttribute($attribute) ? 'Now featured.' : 'Removed from featured.')
-                : ($model->getAttribute($attribute) ? 'Switched on.' : 'Switched off.'),
+            'message' => $message,
             'row' => $this->row($definition, $model->refresh()),
             'stats' => ($definition['stats'])(),
         ]);
