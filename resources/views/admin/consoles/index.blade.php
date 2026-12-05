@@ -41,6 +41,27 @@
     .console-toggle.is-on{background:#e9f7ef;border-color:#bfe3cd;color:#08683f}
     .console-toggle.is-on i{background:#12a266;box-shadow:0 0 0 3px rgba(18,162,102,.15)}
     .console-toggle:hover{border-color:#8dc2a5}
+    /* Availability state (restocked / limited / sold out): a labelled pill that
+       opens a dialog, since it has three values rather than two. */
+    .console-status-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .console-status-label{font-size:9px;letter-spacing:.8px;text-transform:uppercase;font-weight:900;color:#84968c}
+    .console-status .console-status-caret,.console-status span[aria-hidden]{font-size:9px;opacity:.6}
+    .console-status{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:5px 11px;font-size:10px;font-weight:900;cursor:pointer;transition:.15s}
+    .console-status i{width:7px;height:7px;border-radius:50%;background:#c3d0c8;display:inline-block}
+    .console-status:hover{border-color:#8dc2a5;transform:translateY(-1px)}
+    .console-status.is-green{background:#e9f7ef;border-color:#bfe3cd;color:#08683f}
+    .console-status.is-green i{background:#12a266;box-shadow:0 0 0 3px rgba(18,162,102,.15)}
+    .console-status.is-gold{background:#fff6e0;border-color:#eed9a6;color:#7a5800}
+    .console-status.is-gold i{background:#d79a10;box-shadow:0 0 0 3px rgba(215,154,16,.16)}
+    .console-status.is-red{background:#ffefed;border-color:#f2cbc8;color:#ae2c25}
+    .console-status.is-red i{background:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.14)}
+    .console-status-options{display:grid;gap:9px}
+    .console-status-option{display:flex;align-items:flex-start;gap:11px;border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;cursor:pointer;transition:.15s}
+    .console-status-option:hover{border-color:#8dc2a5}
+    .console-status-option input{margin:3px 0 0;accent-color:var(--green)}
+    .console-status-option strong{display:block;font-size:13px;color:var(--ink)}
+    .console-status-option small{display:block;margin-top:2px;font-size:11px;line-height:1.45;color:var(--muted)}
+    .console-status-option.is-selected{border-color:#2c9b70;background:#f4faf6;box-shadow:0 0 0 2px rgba(44,155,112,.1)}
     .console-empty{text-align:center;padding:52px 18px;border:1px dashed #cbdcd2;border-radius:16px;background:#fff;color:var(--muted)}
     .console-empty-icon{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:16px;background:#eef6f1;color:var(--green);font-size:22px;margin-bottom:10px}
     .console-empty h3{margin:0;color:var(--ink);font-size:15px}

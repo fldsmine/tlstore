@@ -252,6 +252,33 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     }
   }
 
+  /// A sold-out package is still readable, so the message explains the state
+  /// and points the member at the packages that are open.
+  Future<void> _showSoldOutPlanDialog(Map<String, dynamic> plan) {
+    final name = plan['name']?.toString().trim();
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          icon: Icon(Icons.error_outline_rounded, color: colors.error),
+          title: const Text('Package sold out'),
+          content: Text(
+            '${name == null || name.isEmpty ? 'This package' : name} is sold out '
+            'right now and cannot be purchased. Please try another package — the '
+            'other packages below are open.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Try another package'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _openPurchase(Map<String, dynamic> plan) async {
     if (_isActivePlan(plan)) {
       final activeSubscription = _subscriptionForPlan(plan)!;
@@ -261,6 +288,13 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       } else {
         _showActiveDetails(activeSubscription);
       }
+      return;
+    }
+
+    // Only a sold-out package is refused: a `limited` one still sells, it is
+    // just flagged on the card.
+    if (_planStatus(plan) == _PlanStatus.soldOut) {
+      await _showSoldOutPlanDialog(plan);
       return;
     }
 
@@ -825,6 +859,12 @@ class _PlanCard extends StatelessWidget {
     final payable = (original * (100 - discount) / 100).round();
     final bonus = _asDouble(plan['bonus']);
     final special = _asInt(plan['is_special']) == 1;
+    final status = _planStatus(plan);
+    // An active package keeps its "current package" treatment even when the
+    // admin marks it sold out: the member is already on it, and can still open
+    // the details. `limited` never blocks anything.
+    final soldOut = status == _PlanStatus.soldOut && !active;
+    final limited = status == _PlanStatus.limited;
     final features = _planFeatures(plan, api);
     final dailyAdEarnings = _dailyAdEarningsLabel(plan, api, preferredCurrency);
     final name = plan['name']?.toString() ?? 'Plan';
@@ -838,11 +878,15 @@ class _PlanCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: active
             ? colors.secondaryContainer.withValues(alpha: .48)
+            : soldOut
+            ? colors.surfaceContainerHighest.withValues(alpha: .55)
             : colors.surface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: active
               ? colors.secondary
+              : soldOut
+              ? colors.outline
               : special
               ? colors.tertiary
               : colors.outlineVariant,
@@ -894,6 +938,56 @@ class _PlanCard extends StatelessWidget {
                   ],
                 ),
               ),
+            if (soldOut)
+              // Danger icon plus the label tag, so the state reads at a glance
+              // even before the "Sold out" button below.
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                color: colors.errorContainer,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 15,
+                      color: colors.onErrorContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.error,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'SOLD OUT',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onError,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Not available for purchase',
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onErrorContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(19, 18, 19, 18),
               child: Column(
@@ -923,6 +1017,13 @@ class _PlanCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                      // Warning sign pinned to the top-right of the card: the
+                      // package is running short but still sells.
+                      if (limited)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 8),
+                          child: _LimitedBadge(),
+                        ),
                       if (discount > 0)
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -1093,6 +1194,8 @@ class _PlanCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: active
                                   ? const Color(0xFFE8B449)
+                                  : soldOut
+                                  ? colors.outlineVariant
                                   : const Color(0xFFB00035),
                               borderRadius: BorderRadius.circular(23),
                             ),
@@ -1110,8 +1213,12 @@ class _PlanCard extends StatelessWidget {
                             style: FilledButton.styleFrom(
                               backgroundColor: active
                                   ? const Color(0xFFF8C764)
+                                  : soldOut
+                                  ? colors.surfaceContainerHighest
                                   : const Color(0xFFF50046),
-                              foregroundColor: Colors.white,
+                              foregroundColor: soldOut
+                                  ? colors.onSurfaceVariant
+                                  : Colors.white,
                               disabledBackgroundColor: active
                                   ? const Color(0xFFF8C764)
                                   : const Color(0xFFF50046),
@@ -1135,7 +1242,9 @@ class _PlanCard extends StatelessWidget {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Text(
-                                        active
+                                        soldOut
+                                            ? 'Sold out'
+                                            : active
                                             ? 'View current package'
                                             : 'Join package',
                                         style: const TextStyle(
@@ -1144,8 +1253,10 @@ class _PlanCard extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      const Icon(
-                                        Icons.arrow_forward_rounded,
+                                      Icon(
+                                        soldOut
+                                            ? Icons.error_outline_rounded
+                                            : Icons.arrow_forward_rounded,
                                         size: 20,
                                       ),
                                     ],
@@ -1159,6 +1270,59 @@ class _PlanCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Warning sign shown at the top-right of a limited package card.
+///
+/// `limited` keeps the package on sale, so this only announces the state: the
+/// buy button stays untouched.
+class _LimitedBadge extends StatelessWidget {
+  const _LimitedBadge();
+
+  static const Color _amber = Color(0xFFB27400);
+  static const Color _wash = Color(0xFFFFF4E0);
+  static const Color _line = Color(0xFFE9C176);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Limited package',
+      child: Tooltip(
+        message: 'Limited availability — this package may run out soon',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: _wash,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: _line),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .06),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Icon(Icons.warning_amber_rounded, size: 14, color: _amber),
+              SizedBox(width: 5),
+              Text(
+                'Limited',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .8,
+                  color: _amber,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2019,4 +2183,23 @@ int _asInt(Object? value, {int fallback = 0}) {
 double _asDouble(Object? value, {double fallback = 0}) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '') ?? fallback;
+}
+
+/// Availability state set from the admin console (`subscription_plans.status`).
+///
+/// `restocked` is the everyday state and shows nothing extra, `limited` adds a
+/// warning sign in the corner of the card while keeping the package on sale,
+/// and `sold_out` shows a sold-out tag and refuses the purchase — the card
+/// stays in the catalog so members can still compare tiers.
+enum _PlanStatus { restocked, limited, soldOut }
+
+_PlanStatus _planStatus(Map<String, dynamic> plan) {
+  switch (plan['status']?.toString().toLowerCase()) {
+    case 'limited':
+      return _PlanStatus.limited;
+    case 'sold_out':
+      return _PlanStatus.soldOut;
+    default:
+      return _PlanStatus.restocked;
+  }
 }

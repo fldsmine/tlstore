@@ -67,6 +67,21 @@ class _LandingScreenState extends State<LandingScreen> {
     super.dispose();
   }
 
+  /// The banner's brand row doubles as a home button. The dashboard is the
+  /// first route (HomeScreen pushes this page on top of it), so unwinding to
+  /// the first route lands the member back on HomeScreen whichever page they
+  /// hopped through on the way here.
+  void _backToHome() {
+    final navigator = Navigator.of(context);
+    if (!navigator.canPop()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You are already home.')),
+      );
+      return;
+    }
+    navigator.popUntil((route) => route.isFirst);
+  }
+
   void _openAuth({required bool register}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -358,6 +373,7 @@ class _LandingScreenState extends State<LandingScreen> {
                         user: widget.isUser,
                         onPrimaryAction: _primaryCta,
                         onSecondaryAction: _secondaryCta,
+                        onTopBarTap: _backToHome,
                       ),
                       _gap,
                       FeaturedApp(

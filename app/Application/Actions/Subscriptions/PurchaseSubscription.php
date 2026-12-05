@@ -26,6 +26,11 @@ final class PurchaseSubscription
             if ($plan->product_type->value !== 'marketplace_access') {
                 throw ValidationException::withMessages(['subscription_plan_id' => 'Location coverage packages are no longer available.']);
             }
+            // Only a sold-out package is refused: `limited` still sells (the app
+            // just flags it) and `restocked` is the everyday state.
+            if (! $plan->status->isPurchasable()) {
+                throw ValidationException::withMessages(['subscription_plan_id' => 'This package is sold out and cannot be purchased. Please choose another package.']);
+            }
             $existingKey = 'subscription:'.$user->id.':'.hash('sha256', $idempotencyKey);
             $existingIntent = PaymentIntent::query()->where('idempotency_key', $existingKey)->first();
             if ($existingIntent) {

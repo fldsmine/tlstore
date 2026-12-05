@@ -12,6 +12,10 @@ class BannerSection extends StatelessWidget {
   final Map<String, dynamic> user;
   final VoidCallback onPrimaryAction;
   final VoidCallback onSecondaryAction;
+
+  /// Fired when the logo row is tapped. The landing page uses it as a home
+  /// button: members land back on their dashboard instead of scrolling up.
+  final VoidCallback? onTopBarTap;
   /// Short phrases (e.g. the platform features) that rotate under the subtitle.
   final List<String> highlights;
 
@@ -21,6 +25,7 @@ class BannerSection extends StatelessWidget {
     required this.user,
     required this.onPrimaryAction,
     required this.onSecondaryAction,
+    this.onTopBarTap,
     this.highlights = const [],
   });
 
@@ -107,31 +112,46 @@ class BannerSection extends StatelessWidget {
     );
   }
 
-  Widget _topBar() => Row(
-    children: [
-      Image.asset(
-        'assets/others/logo.png',
-        fit: BoxFit.cover,
-        height: 64,
-        errorBuilder: (context, error, stack) => const Text(
-          'TLStore',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-          ),
+  /// Logo row of the banner. The whole row is tappable so the brand mark works
+  /// as a home button ([onTopBarTap]); the search button keeps its own tap.
+  Widget _topBar() => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: onTopBarTap,
+      borderRadius: BorderRadius.circular(18),
+      splashColor: Colors.white.withValues(alpha: .12),
+      highlightColor: Colors.white.withValues(alpha: .06),
+      child: Semantics(
+        button: onTopBarTap != null,
+        label: 'Back to home',
+        child: Row(
+          children: [
+            Image.asset(
+              'assets/others/logo.png',
+              fit: BoxFit.cover,
+              height: 64,
+              errorBuilder: (context, error, stack) => const Text(
+                'TLStore',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const Spacer(),
+            IconButton.filledTonal(
+              tooltip: 'search user',
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black38.withValues(alpha: .3),
+              ),
+              icon: const Icon(Icons.search_rounded, color: Colors.white),
+              onPressed: () {},
+            ),
+          ],
         ),
       ),
-      const Spacer(),
-      IconButton.filledTonal(
-        tooltip: 'search user',
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.black38.withValues(alpha: .3),
-        ),
-        icon: const Icon(Icons.search_rounded, color: Colors.white),
-        onPressed: () {},
-      ),
-    ],
+    ),
   );
 
   Widget _text(
