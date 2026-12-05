@@ -768,6 +768,33 @@ class AdminModuleConsoleTest extends TestCase
         $this->assertSame(0, AppVersion::query()->count());
     }
 
+    public function test_the_new_question_dialog_is_told_to_generate_a_fresh_key(): void
+    {
+        $admin = $this->admin('content_admin');
+
+        // consoles.js reads `generate` off the field definition and fills the
+        // input on every "New question" click, so the key is optional to type.
+        $definition = $this->actingAs($admin, 'admin')
+            ->get(route('admin.console.index', 'review-questions'))
+            ->assertOk()
+            ->viewData('definition');
+
+        $fields = collect($definition['fields'])->keyBy('name');
+
+        $this->assertSame('question-key', $fields['question_key']['generate']);
+        $this->assertTrue($fields['question_key']['createOnly']);
+        $this->assertTrue($fields['question_key']['required']);
+        $this->assertArrayNotHasKey('generate', $fields['prompt']);
+
+        // Only the question bank generates an identity; other keys stay typed.
+        $templates = collect($this->actingAs($admin, 'admin')
+            ->get(route('admin.console.index', 'review-templates'))
+            ->assertOk()
+            ->viewData('definition')['fields'])->keyBy('name');
+
+        $this->assertArrayNotHasKey('generate', $templates['template_key']);
+    }
+
     public function test_the_question_editor_payload_round_trips_through_the_console(): void
     {
         $admin = $this->admin('content_admin');

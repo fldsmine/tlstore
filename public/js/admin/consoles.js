@@ -68,6 +68,53 @@
         return value === true || value === 1 || value === '1' || value === 'true' || value === 'on';
     }
 
+    /**
+     * Random field values for create-only identity fields (a question key).
+     *
+     * The alphabet leaves out look-alike characters (i/l/1, o/0) so a key read
+     * off the screen cannot be mistyped, and crypto.getRandomValues() is used
+     * when the browser offers it.
+     */
+    var KEY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+    function randomKey(prefix) {
+        var length = 8;
+        var bytes = new Uint8Array(length);
+
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            window.crypto.getRandomValues(bytes);
+        } else {
+            for (var index = 0; index < length; index++) {
+                bytes[index] = Math.floor(Math.random() * 256);
+            }
+        }
+
+        var suffix = '';
+        for (var position = 0; position < length; position++) {
+            suffix += KEY_ALPHABET.charAt(bytes[position] % KEY_ALPHABET.length);
+        }
+
+        return prefix + '-' + suffix;
+    }
+
+    // `generate` on a field definition names one of these. They run every time
+    // the New dialog opens, so each new record starts from a fresh value.
+    var generators = {
+        'question-key': function () { return randomKey('q'); }
+    };
+
+    function initialValue(field, row) {
+        if (!row && field.generate && generators[field.generate]) {
+            return generators[field.generate]();
+        }
+
+        if (row && row.values) {
+            return row.values[field.name];
+        }
+
+        return field.type === 'toggle' ? false : field.default;
+    }
+
     function toast(message, isError) {
         window.clearTimeout(toastTimer);
         $toast.text(message).toggleClass('is-error', !!isError).prop('hidden', false);
@@ -716,9 +763,11 @@
     function openEditor(row) {
         editingId = row ? row.id : null;
 
+        // Every open regenerates the fields marked with `generate` (a fresh
+        // question key), so two New clicks never share an identity.
         var values = {};
         cfg.fields.forEach(function (field) {
-            values[field.name] = row && row.values ? row.values[field.name] : (field.type === 'toggle' ? false : field.default);
+            values[field.name] = initialValue(field, row);
         });
 
         $('#consoleDrawerTitle').text(row ? 'Edit ' + cfg.noun : 'New ' + cfg.noun);
@@ -743,8 +792,17 @@
         $drawer.prop('hidden', false);
         $('body').css('overflow', 'hidden');
 
+        // Focus the first field the admin still has to fill in: a generated key
+        // is already complete, so landing in it would only invite a typo.
         window.setTimeout(function () {
-            $fields.find('input, select, textarea').not('[type="checkbox"]').first().trigger('focus');
+            var $editable = $fields.find('input, select, textarea')
+                .not('[type="checkbox"], [type="file"], [type="hidden"]')
+                .filter(':visible');
+            var $empty = $editable.filter(function () {
+                return this.tagName !== 'SELECT' && String($(this).val() || '') === '';
+            });
+
+            ($empty.length ? $empty : $editable).first().trigger('focus');
         }, 80);
     }
 

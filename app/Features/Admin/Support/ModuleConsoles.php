@@ -695,7 +695,14 @@ final class ModuleConsoles
                 // Same shape as the Flutter editor: the key is fixed once the
                 // question exists, the type drives the answer controls, and the
                 // 1–5 scale of a rating question is never typed by hand.
-                self::field('question_key', 'Question key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_questions,question_key,{ignore}'], ['help' => 'Lowercase letters, numbers and dashes. Cannot change later.', 'createOnly' => true]),
+                // `generate` makes consoles.js prefill the field with a fresh
+                // random key every time the New question dialog opens; the value
+                // stays editable because it ends up in API payloads.
+                self::field('question_key', 'Question key', 'Identity', 'text', ['required', 'string', 'max:64', 'unique:review_questions,question_key,{ignore}'], [
+                    'help' => 'Auto-filled with a new random key each time you create a question. Lowercase letters, numbers and dashes; cannot change later.',
+                    'createOnly' => true,
+                    'generate' => 'question-key',
+                ]),
                 self::field('step_name', 'Step / section', 'Identity', 'text', ['required', 'string', 'max:120'], ['default' => 'App experience']),
                 self::field('step_order', 'Step number', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),
                 self::field('question_order', 'Order in step', 'Identity', 'number', ['required', 'integer', 'min:0', 'max:65535'], ['default' => 1]),

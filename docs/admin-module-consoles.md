@@ -119,7 +119,12 @@ definition (`roles`) and defaults to `ModuleConsoles::ROLES`.
   number, yes/no, or a phrase the answer must contain. A *Preview* section shows
   the question the way reviewers will meet it (prompt, hint, answer control) and
   updates as you type.
-  `question_key` is create-only (the field disappears when editing), the 1–5
+  `question_key` is create-only (the field disappears when editing) and is
+  pre-filled with a fresh random key (`q-` + 8 characters that avoid `i/l/1`
+  and `o/0`) every time the **New question** button opens the dialog — the field
+  is declared with `'generate' => 'question-key'`, which `consoles.js` resolves
+  through its `generators` map, and the value stays editable because it is what
+  the app receives. The 1–5
   `settings` scale of a rating question is derived instead of typed (other
   settings keys, such as `risk_option_indexes`, are preserved), and the
   attention answer is stored in the shape of its type: a label, a list of labels,
@@ -222,7 +227,10 @@ console ships its styles and scripts without touching the shared layout CSS.
 Edit the resource definition in `ModuleConsoles`:
 
 1. add a `field(...)` entry (group, type, rules, `help`, `default`); use
-   `unique:table,column,{ignore}` for unique columns so edits ignore themselves;
+   `unique:table,column,{ignore}` for unique columns so edits ignore themselves.
+   A create-only identity can add `'generate' => '<name>'` and a matching entry
+   in the `generators` map of `public/js/admin/consoles.js` to be pre-filled on
+   every New click (`question_key` does exactly that);
 2. include the column in the model's `$fillable`;
 3. if it should appear on the card, extend that resource's `card` closure.
 
