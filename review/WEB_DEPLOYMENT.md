@@ -60,7 +60,8 @@ ends with the tab or after `ADMIN_IMPERSONATION_SESSION_MINUTES`.
 ## URLs, refresh and returning from external flows
 
 The app runs on a router (`lib/core/navigation/app_router.dart`) with the **path** URL strategy,
-so the address bar always names the screen. Laravel serves the Flutter entry page for every path
+so the address bar always names the screen; the paths and the sign-in guard live next to it in
+`lib/core/navigation/app_routes.dart`, and the sign-out flow in `session_actions.dart`. Laravel serves the Flutter entry page for every path
 on the web host (`routes/web.php`, `webapp.spa`), which is what makes these URLs work without a
 `try_files` rule of their own.
 
@@ -71,6 +72,11 @@ on the web host (`routes/web.php`, `webapp.spa`), which is what makes these URLs
 | `/dashboard` | The signed-in app |
 | `/auth/telegram` | Telegram sign-in hand-off; `?screen=register` picks the registration form |
 | `/ref/CODE` | Share link: rewrites to `/register?ref=CODE` |
+| `/apps`, `/ads` | App-review and ad-share listings |
+| `/tasks`, `/vas`, `/subscriptions`, `/topup`, `/transfer`, `/campaigns` | Task list, value-added services, plans, funding, transfer, campaign creation |
+| `/referrals`, `/rankings`, `/notifications`, `/history`, `/payout` | Referral team, leaderboard, inbox, transactions, withdrawals |
+| `/profile`, `/settings`, `/support`, `/faq`, `/about` | Account and help |
+| `/legal/privacy`, `/legal/terms` | Legal documents (`/privacy` and `/terms` stay Laravel-rendered pages for the public site) |
 
 What this buys, and what must not regress:
 
@@ -90,10 +96,15 @@ What this buys, and what must not regress:
 - **Deep links reuse the same paths.** `app_links` hands mobile deep links to the same route table
   (share links go to `/register?ref=…`).
 
-Feature screens opened from the dashboard (wallet history, settings, a review task) are still
-pushed with `Navigator.push`, so while one is open the bar stays on `/dashboard`; a reload returns
-to the dashboard rather than to that screen. Phase 2 promotes the drawer destinations and those
-screens to routes.
+The dashboard's drawer, its category tabs and the shortcut cards all push these paths, so a
+visitor who refreshes `/topup`, bookmarks `/history`, or comes back from a gateway tab lands on the
+same screen. A route pops back to the dashboard with `Back`, and the dashboard refreshes the
+account and balances when the screen returns — the behaviour the old `Navigator.push` had.
+
+A few screens stay imperative because they belong to a flow rather than a place: a single VAS
+purchase, the add-on purchase sheet, wallet detail, payment-details setup and the public landing
+page. While one of those is open the bar keeps the parent path, and `goAndClearStack` pops it before
+sign-out or a deep link moves the app.
 
 The app now expects to own the host root (`WEB_APP_URL`), because its routes are absolute. The
 Laravel `/web-app/…` preview path still loads the app, but its first navigation points at `/login`

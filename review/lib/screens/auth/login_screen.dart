@@ -9,7 +9,7 @@ import 'package:review/config/api_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/remembered_login_store.dart';
-import '../../core/navigation/app_router.dart';
+import '../../core/navigation/app_routes.dart';
 import '../../core/navigation/auth_session.dart';
 import '../../services/auth_api.dart';
 import '../../services/social_auth_client.dart';

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/links/referral_link.dart';
 import 'core/navigation/app_router.dart';
+import 'core/navigation/app_routes.dart';
 import 'core/navigation/auth_session.dart';
 import 'core/navigation/url_strategy.dart';
 import 'core/theme/app_theme.dart';

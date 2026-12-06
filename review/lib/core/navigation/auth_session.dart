@@ -33,6 +33,20 @@ class AuthSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replace the account snapshot (a dashboard refresh, a saved withdrawal
+  /// PIN, a changed email). Routed screens build from this, so it must not go
+  /// stale behind the shell's own copy.
+  void updateUser(Map<String, dynamic> user) {
+    final current = _result;
+    if (current == null) return;
+    _result = AuthResult(
+      token: current.token,
+      user: user,
+      challengeToken: current.challengeToken,
+    );
+    notifyListeners();
+  }
+
   /// Drop the account. The guard sends the next build to `/login`.
   void signOut() {
     if (_result == null) return;

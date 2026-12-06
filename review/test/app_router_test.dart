@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:review/core/navigation/app_router.dart';
+import 'package:review/core/navigation/app_routes.dart';
 
 // The rules that used to live inside the boot widget are pure functions, so the
 // guard can be checked without pumping the app or a browser.
@@ -88,6 +88,34 @@ void main() {
 
     test('the dashboard is left alone', () {
       expect(resolveRedirect(Uri.parse('/dashboard'), isAuthenticated: true), isNull);
+    });
+  });
+
+  group('destinations', () {
+    test('every path is absolute and unique', () {
+      for (final path in AppRoutePaths.all) {
+        expect(path.startsWith('/'), isTrue, reason: path);
+      }
+      expect(AppRoutePaths.all.toSet().length, AppRoutePaths.all.length);
+    });
+
+    test('a destination is protected while signed out', () {
+      for (final path in <String>[
+        AppRoutePaths.history,
+        AppRoutePaths.vas,
+        AppRoutePaths.settings,
+      ]) {
+        expect(
+          resolveRedirect(Uri.parse(path), isAuthenticated: false),
+          '/login?next=${Uri.encodeComponent(path)}',
+          reason: path,
+        );
+      }
+    });
+
+    test('legal pages live under /legal, not on the website paths', () {
+      expect(AppRoutePaths.privacy, startsWith('/legal/'));
+      expect(AppRoutePaths.terms, startsWith('/legal/'));
     });
   });
 

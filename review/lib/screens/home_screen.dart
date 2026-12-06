@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:go_router/go_router.dart';
 import 'package:review/screens/addons_screen.dart';
 import 'package:review/features/vas/presentation/screens/vas_screens.dart';
 import 'package:review/screens/referral_team_screen.dart';
@@ -14,39 +15,22 @@ import 'package:review/widgets/quick_slideshow.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/links/referral_link.dart';
-import '../core/navigation/app_router.dart';
+import '../core/navigation/app_routes.dart';
 import '../core/navigation/auth_session.dart';
+import '../core/navigation/session_actions.dart';
 import '../core/theme/app_colors.dart';
 import '../core/currency/money.dart';
 import '../core/utils/helper.dart';
 import '../features/history/presentation/widgets/activity_transaction_tile.dart';
-import '../features/marketplace/presentation/listing_kind.dart';
 import '../features/social_follow/presentation/social_handles_dialog.dart';
 import '../features/wallets/presentation/wallet_detail_screens.dart';
 import '../services/auth_api.dart';
+import '../services/push_notification_service.dart';
 import '../widgets/auth_components.dart';
 import '../widgets/advanced_app_drawer.dart';
 import '../widgets/withdrawal_pin_sheet.dart';
 import 'frontend/landing_sreen.dart';
-import 'history_screen.dart';
-import 'daily_tasks_screen.dart';
-import 'faq_screen.dart';
-import 'listings_screen.dart';
-import 'payout_screen.dart';
-import 'profile_screen.dart';
-import 'notifications_screen.dart';
-import 'settings_screen.dart';
-import 'referrals_screen.dart';
-import 'legal_document_screen.dart';
-import 'subscriptions_screen.dart';
-import 'support_ticket_screen.dart';
-import 'about_screen.dart';
-import 'topup_screen.dart';
-import 'wallet_transfer_screen.dart';
-import 'user_ranking_screen.dart';
 import 'payment_details_setup_screen.dart';
-import 'campaign_creation_screen.dart';
-import '../services/push_notification_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.result, required this.api});
@@ -228,10 +212,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _openNotificationsAndRefreshCount() async {
-    await _pushPage(
-      NotificationsScreen(api: widget.api, token: widget.result.token),
-      0,
-    );
+    await _open(AppRoutePaths.notifications);
     await _loadUnreadNotificationCount();
   }
 
@@ -331,6 +312,7 @@ class _HomeScreenState extends State<HomeScreen>
 
       if (data is Map) {
         _sessionUser.addAll(Map<String, dynamic>.from(data));
+        AuthSession.instance.updateUser(_sessionUser);
       }
 
       widget.api.setPreferredCurrency(selected);
@@ -384,7 +366,7 @@ class _HomeScreenState extends State<HomeScreen>
       if (error.unauthorized) {
         await widget.api.clearSession();
         if (!mounted) return;
-        _redirectToSignIn();
+        leaveSession(context);
         return;
       }
       if (mounted) {
@@ -418,7 +400,7 @@ class _HomeScreenState extends State<HomeScreen>
     } on AuthException catch (error) {
       if (error.unauthorized) {
         await widget.api.clearSession();
-        if (mounted) _redirectToSignIn();
+        if (mounted) leaveSession(context);
       }
     }
   }
@@ -687,68 +669,44 @@ class _HomeScreenState extends State<HomeScreen>
     ]);
   }
 
-  Future<void> _logout() async {
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text('Are you sure you want to sign out of TrustLens?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
-    );
-    if (shouldLogout != true || !mounted) return;
+  Future<void> _logout() => signOutFromApp(
+    context,
+    api: widget.api,
+    token: widget.result.token,
+  );
 
-    await PushNotificationService.instance.disconnect(
-      widget.api,
-      widget.result.token,
-    );
-    try {
-      await widget.api.logout(widget.result.token);
-    } on AuthException catch (error) {
-      if (mounted) showAuthMessage(context, error.message);
-    }
-    if (!mounted) return;
-    _redirectToSignIn();
-  }
-
-  void _accountDeleted() => _redirectToSignIn();
-
-  /// Sign out and let the router move to `/login`, which rewrites the browser
-  /// URL instead of stacking another screen on top of the dashboard.
-  void _redirectToSignIn() {
-    AuthSession.instance.signOut();
-    if (!mounted) return;
-    goAndClearStack(context, AppRoutePaths.login);
-  }
+  void _accountDeleted() => leaveSession(context);
 
   void _notReady(String section) {
-    if (section == 'Withdrawals' || section == 'Payout') {
-      _pushPage(PayoutScreen(api: widget.api, token: widget.result.token), 3);
-    } else if (section == 'Transaction history' || section == 'History') {
-      _pushPage(HistoryScreen(api: widget.api, token: widget.result.token), 1);
-    } else if (section == 'Profile') {
-      _pushPage(
-        ProfileScreen(
-          api: widget.api,
-          token: widget.result.token,
-          user: _sessionUser,
-          onLogout: _logout,
-          onDeleted: _accountDeleted,
-        ),
-        2,
-      );
-    } else {
-      showAuthMessage(context, '$section is not available yet.');
+    switch (section) {
+      case 'Withdrawals' || 'Payout':
+        unawaited(_open(AppRoutePaths.payout, navIndex: 3));
+      case 'Transaction history' || 'History':
+        unawaited(_open(AppRoutePaths.history, navIndex: 1));
+      case 'Profile':
+        unawaited(_open(AppRoutePaths.profile, navIndex: 2));
+      default:
+        showAuthMessage(context, '$section is not available yet.');
     }
+  }
+
+  /// The URL-aware twin of [_pushPage]: open one of the app's routes above the
+  /// shell, then refresh the dashboard with whatever the screen changed.
+  Future<void> _open(String location, {int navIndex = 0}) async {
+    setState(() => _selectedNav = navIndex);
+    await context.push<Object?>(location);
+    if (!mounted) return;
+    setState(() => _selectedNav = 0);
+    try {
+      final updated = await widget.api.refreshUser(widget.result.token);
+      if (mounted) {
+        setState(() => _sessionUser = updated);
+        AuthSession.instance.updateUser(updated);
+      }
+    } on AuthException {
+      // Keep the cached account snapshot available while the server is offline.
+    }
+    await Future.wait([_loadDashboard()]);
   }
 
   Future<void> _pushPage(Widget page, int navIndex) async {
@@ -759,7 +717,10 @@ class _HomeScreenState extends State<HomeScreen>
       setState(() => _selectedNav = 0);
       try {
         final updated = await widget.api.refreshUser(widget.result.token);
-        if (mounted) setState(() => _sessionUser = updated);
+        if (mounted) {
+          setState(() => _sessionUser = updated);
+          AuthSession.instance.updateUser(updated);
+        }
       } on AuthException {
         // Keep the cached account snapshot available while the server is offline.
       }
@@ -931,7 +892,7 @@ class _HomeScreenState extends State<HomeScreen>
     final restored = await widget.api.exitImpersonation();
     if (!mounted) return;
     if (restored == null) {
-      _redirectToSignIn();
+      leaveSession(context);
       return;
     }
     // Back to the administrator's own account: adopting the session rebuilds
@@ -1026,34 +987,13 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _openQuickAccessSlide(int index, QuickySlide slide) async {
     switch (slide.actionKey) {
       case 'referrals':
-        _pushPage(
-          ReferralsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.referrals));
         return;
       case 'subscriptions':
-        _pushPage(
-          SubscriptionsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.subscriptions));
         return;
       case 'tasks':
-        _pushPage(
-          DailyTasksScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.tasks));
         return;
       case 'vas:data':
       case 'vas:airtime':
@@ -1209,142 +1149,49 @@ class _HomeScreenState extends State<HomeScreen>
   ) async {
     await _drawerController.reverse();
     if (!mounted) return;
+    // Every destination is a route, so the browser keeps a URL for it: a
+    // reload, a bookmark or a return from another tab lands back here.
     switch (destination) {
-      case AppDrawerDestination.home:
+      case AppDrawerDestination.home || AppDrawerDestination.wallets:
         setState(() => _selectedTab = 1);
       case AppDrawerDestination.apps:
-        _pushPage(
-          ListingsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-            kind: ListingKind.appReview,
-            preferredCurrency: _currency,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.apps));
       case AppDrawerDestination.ads:
-        _pushPage(
-          ListingsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-            kind: ListingKind.adShare,
-            preferredCurrency: _currency,
-          ),
-          0,
-        );
-      case AppDrawerDestination.wallets:
-        setState(() => _selectedTab = 3);
+        unawaited(_open(AppRoutePaths.ads));
       case AppDrawerDestination.subscriptions:
-        _pushPage(
-          SubscriptionsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.subscriptions));
       case AppDrawerDestination.valueAddedServices:
-        _pushPage(
-          VasHomeScreen(
-            api: widget.api,
-            token: widget.result.token,
-            currency: _currency,
-            securityPinSet:
-                _sessionUser['security_pin_set'] == true ||
-                _sessionUser['security_pin_set'] == 1 ||
-                _sessionUser['security_pin_set'] == '1' ||
-                _sessionUser['has_security_pin'] == true ||
-                _sessionUser['has_security_pin'] == 1 ||
-                _sessionUser['has_security_pin'] == '1',
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.vas));
       case AppDrawerDestination.topUp:
-        _pushPage(TopUpScreen(api: widget.api, token: widget.result.token), 0);
+        unawaited(_open(AppRoutePaths.topUp));
       case AppDrawerDestination.campaigns:
-        _pushPage(
-          CampaignCreationScreen(api: widget.api, token: widget.result.token),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.campaigns));
       case AppDrawerDestination.transfer:
-        _pushPage(
-          WalletTransferScreen(api: widget.api, token: widget.result.token),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.transfer));
       case AppDrawerDestination.referrals:
-        _pushPage(
-          ReferralsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: widget.result.user,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.referrals));
       case AppDrawerDestination.rankings:
-        _pushPage(
-          UserRankingScreen(api: widget.api, token: widget.result.token),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.rankings));
       case AppDrawerDestination.notifications:
-        _pushPage(
-          NotificationsScreen(api: widget.api, token: widget.result.token),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.notifications));
       case AppDrawerDestination.history:
-        _pushPage(
-          HistoryScreen(api: widget.api, token: widget.result.token),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.history));
       case AppDrawerDestination.tasks:
-        _pushPage(
-          DailyTasksScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.tasks));
       case AppDrawerDestination.help:
-        _pushPage(FaqScreen(api: widget.api), 0);
+        unawaited(_open(AppRoutePaths.faq));
       case AppDrawerDestination.profile:
-        _pushPage(
-          ProfileScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-            onLogout: _logout,
-            onDeleted: _accountDeleted,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.profile));
       case AppDrawerDestination.settings:
-        _pushPage(
-          SettingsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-            onLogout: _logout,
-            onDeleted: _accountDeleted,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.settings));
       case AppDrawerDestination.privacy:
-        _pushPage(LegalDocumentScreen(api: widget.api, slug: 'privacy'), 0);
+        unawaited(_open(AppRoutePaths.privacy));
       case AppDrawerDestination.terms:
-        _pushPage(LegalDocumentScreen(api: widget.api, slug: 'terms'), 0);
+        unawaited(_open(AppRoutePaths.terms));
       case AppDrawerDestination.about:
-        _pushPage(AboutScreen(api: widget.api), 0);
+        unawaited(_open(AppRoutePaths.about));
       case AppDrawerDestination.support:
-        _pushPage(
-          SupportTicketsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.support));
       case AppDrawerDestination.signOut:
         _logout();
     }
@@ -1528,16 +1375,7 @@ class _HomeScreenState extends State<HomeScreen>
             padding: const EdgeInsets.only(left: 1, right: 15),
             child: GestureDetector(
               onTap: () {
-                _pushPage(
-                  ProfileScreen(
-                    api: widget.api,
-                    token: widget.result.token,
-                    user: _sessionUser,
-                    onLogout: _logout,
-                    onDeleted: _accountDeleted,
-                  ),
-                  0,
-                );
+                unawaited(_open(AppRoutePaths.profile));
               },
               child: Container(
                 width: 54,
@@ -1632,10 +1470,7 @@ class _HomeScreenState extends State<HomeScreen>
               elevation: 1,
               child: InkWell(
                 onTap: () {
-                  _pushPage(
-                    TopUpScreen(api: widget.api, token: widget.result.token),
-                    0,
-                  );
+                  unawaited(_open(AppRoutePaths.topUp));
                 },
                 customBorder: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(19),
@@ -1653,18 +1488,7 @@ class _HomeScreenState extends State<HomeScreen>
           // Messages button
           _earningsCircleButton(
             icon: Icons.receipt_long_rounded,
-            onPressed: () {
-              _pushPage(
-                ListingsScreen(
-                  api: widget.api,
-                  token: widget.result.token,
-                  user: _sessionUser,
-                  kind: ListingKind.adShare,
-                  preferredCurrency: _currency,
-                ),
-                0,
-              );
-            },
+            onPressed: () => unawaited(_open(AppRoutePaths.ads)),
           ),
           const SizedBox(width: 6),
 
@@ -1673,18 +1497,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: SizedBox(
               height: 34,
               child: OutlinedButton.icon(
-                onPressed: () {
-                  _pushPage(
-                    ListingsScreen(
-                      api: widget.api,
-                      token: widget.result.token,
-                      user: _sessionUser,
-                      kind: ListingKind.appReview,
-                      preferredCurrency: _currency,
-                    ),
-                    0,
-                  );
-                },
+                onPressed: () => unawaited(_open(AppRoutePaths.apps)),
                 icon: const Icon(Icons.apple, size: 15),
                 label: const Text('Apps'),
                 style: OutlinedButton.styleFrom(
@@ -1708,16 +1521,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: SizedBox(
               height: 34,
               child: ElevatedButton.icon(
-                onPressed: () {
-                  _pushPage(
-                    DailyTasksScreen(
-                      api: widget.api,
-                      token: widget.result.token,
-                      user: _sessionUser,
-                    ),
-                    0,
-                  );
-                },
+                onPressed: () => unawaited(_open(AppRoutePaths.tasks)),
                 icon: const Icon(Icons.campaign_rounded, size: 15),
                 label: const Text('Ads'),
                 style: ElevatedButton.styleFrom(
@@ -1954,14 +1758,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     void continueSetup() {
       if (!hasPlan) {
-        _pushPage(
-          SubscriptionsScreen(
-            api: widget.api,
-            token: widget.result.token,
-            user: _sessionUser,
-          ),
-          0,
-        );
+        unawaited(_open(AppRoutePaths.subscriptions));
       } else if (!hasPin) {
         unawaited(_openWithdrawalPinSetup());
       } else {
@@ -2153,7 +1950,10 @@ class _HomeScreenState extends State<HomeScreen>
         onSuccess: (response) {
           final data = response['data'];
           if (!mounted || data is! Map) return;
-          setState(() => _sessionUser.addAll(Map<String, dynamic>.from(data)));
+          setState(() {
+            _sessionUser.addAll(Map<String, dynamic>.from(data));
+            AuthSession.instance.updateUser(_sessionUser);
+          });
         },
       );
       if (saved && mounted) showAuthMessage(context, 'Withdrawal PIN saved.');
@@ -2208,36 +2008,11 @@ class _HomeScreenState extends State<HomeScreen>
     child: GestureDetector(
       onTap: () {
         if (index == 0) {
-          _pushPage(
-            ListingsScreen(
-              api: widget.api,
-              token: widget.result.token,
-              user: _sessionUser,
-              kind: ListingKind.appReview,
-              preferredCurrency: _currency,
-            ),
-            0,
-          );
+          unawaited(_open(AppRoutePaths.apps));
         } else if (index == 2) {
-          _pushPage(
-            ListingsScreen(
-              api: widget.api,
-              token: widget.result.token,
-              user: _sessionUser,
-              kind: ListingKind.adShare,
-              preferredCurrency: _currency,
-            ),
-            0,
-          );
+          unawaited(_open(AppRoutePaths.ads));
         } else if (index == 3) {
-          _pushPage(
-            DailyTasksScreen(
-              api: widget.api,
-              token: widget.result.token,
-              user: _sessionUser,
-            ),
-            0,
-          );
+          unawaited(_open(AppRoutePaths.tasks));
         } else {
           setState(() => _selectedTab = index);
         }
