@@ -355,15 +355,34 @@ class _WithdrawalReceiptDialogState extends State<WithdrawalReceiptDialog> {
     FocusScope.of(context).unfocus();
     setState(() {
       _downloadingImage = true;
-      _capturePdfDesign = true;
       _error = null;
     });
 
     try {
+      // toImage() captures the current rasterized frame. Image.asset widgets
+      // can still be waiting on the bundle/decode during the first frame of
+      // the temporary receipt design, so warm each image before mounting it.
+      await Future.wait(<Future<void>>[
+        precacheImage(AssetImage(widget.logoAsset), context),
+        precacheImage(
+          const AssetImage('assets/others/withdrawal-google-play-badge.png'),
+          context,
+        ),
+        precacheImage(
+          const AssetImage('assets/others/withdrawal-app-store-badge.png'),
+          context,
+        ),
+      ]);
+      if (!mounted) return;
+
+      setState(() => _capturePdfDesign = true);
       await WidgetsBinding.instance.endOfFrame;
       final renderObject = _receiptImageKey.currentContext?.findRenderObject();
       if (renderObject is! RenderRepaintBoundary) {
         throw StateError('Receipt image is not ready.');
+      }
+      if (renderObject.debugNeedsPaint) {
+        await WidgetsBinding.instance.endOfFrame;
       }
       final ui.Image image = await renderObject.toImage(pixelRatio: 2.5);
       final ByteData? data;
@@ -463,6 +482,7 @@ class _WithdrawalReceiptDialogState extends State<WithdrawalReceiptDialog> {
                           ? _PdfReceiptImage(
                               receipt: _receipt,
                               brandName: widget.appName ?? 'TL Store',
+                              logoAsset: widget.logoAsset,
                             )
                           : ColoredBox(
                               color: colors.surface,
@@ -627,10 +647,15 @@ class _WithdrawalReceiptDialogState extends State<WithdrawalReceiptDialog> {
 /// It is mounted only while the image download is captured, so the PNG shares
 /// the PDF's A4 layout, brand assets, receipt rows, and status colors.
 class _PdfReceiptImage extends StatelessWidget {
-  const _PdfReceiptImage({required this.receipt, required this.brandName});
+  const _PdfReceiptImage({
+    required this.receipt,
+    required this.brandName,
+    required this.logoAsset,
+  });
 
   final WithdrawalReceipt receipt;
   final String brandName;
+  final String logoAsset;
 
   static const _green = Color(0xFF0F6B4A);
   static const _greenDark = Color(0xFF0A4B34);
@@ -811,11 +836,22 @@ class _PdfReceiptImage extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           child: Image.asset(
-            'assets/others/logo.png',
+            logoAsset,
             width: 180 * scale,
             height: 42 * scale,
             fit: BoxFit.contain,
             alignment: Alignment.centerLeft,
+            errorBuilder: (context, error, stackTrace) => Text(
+              brandName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _greenDark,
+                fontSize: 16 * scale,
+                fontWeight: FontWeight.w900,
+                letterSpacing: .5 * scale,
+              ),
+            ),
           ),
         ),
       ),
@@ -1022,18 +1058,20 @@ class _PdfReceiptImage extends StatelessWidget {
               SizedBox(height: 3 * scale),
               Row(
                 children: [
-                  Image.asset(
-                    'assets/others/withdrawal-google-play-badge.png',
+                  _storeBadge(
+                    asset: 'assets/others/withdrawal-google-play-badge.png',
+                    label: 'Google Play',
+                    caption: 'GET IT ON',
                     width: 99 * scale,
                     height: 27 * scale,
-                    fit: BoxFit.contain,
                   ),
                   SizedBox(width: 6 * scale),
-                  Image.asset(
-                    'assets/others/withdrawal-app-store-badge.png',
+                  _storeBadge(
+                    asset: 'assets/others/withdrawal-app-store-badge.png',
+                    label: 'App Store',
+                    caption: 'Download on the',
                     width: 91 * scale,
                     height: 27 * scale,
-                    fit: BoxFit.contain,
                   ),
                 ],
               ),
@@ -1042,6 +1080,54 @@ class _PdfReceiptImage extends StatelessWidget {
         ),
       ),
     ],
+  );
+
+  Widget _storeBadge({
+    required String asset,
+    required String label,
+    required String caption,
+    required double width,
+    required double height,
+  }) => Image.asset(
+    asset,
+    width: width,
+    height: height,
+    fit: BoxFit.contain,
+    errorBuilder: (context, error, stackTrace) => Container(
+      width: width,
+      height: height,
+      padding: EdgeInsets.symmetric(horizontal: 5 * (width / 99)),
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(4 * (width / 99)),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              caption,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 4.5 * (width / 99),
+                height: 1,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 9 * (width / 99),
+                fontWeight: FontWeight.w800,
+                height: 1.05,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
