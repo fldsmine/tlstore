@@ -49,9 +49,58 @@ hand-off relies on three things that are easy to break in a deployment:
    query strings, the code never reaches the app.
 2. **HTTPS (or localhost).** `flutter_secure_storage` needs a secure context on the web, so the
    redeemed session cannot be stored over plain HTTP.
-3. **No aggressive caching of `/`.** The entry page already sends `no-store` via Laravel; keep
-   the equivalent rule on static hosts, otherwise a cached page keeps replaying an old code
-   (which is single use and fails on the second attempt).
+3. **No aggressive caching of `/`.** The entry page sends `no-cache, must-revalidate` via Laravel
+   (it must revalidate, but it may stay in the back/forward cache — see *URLs* below); keep the
+   equivalent rule on static hosts, otherwise a cached page keeps replaying an old code (which is
+   single use and fails on the second attempt).
 
 The code is removed from the address bar as soon as it is redeemed, and the impersonated session
 ends with the tab or after `ADMIN_IMPERSONATION_SESSION_MINUTES`.
+
+## URLs, refresh and returning from external flows
+
+The app runs on a router (`lib/core/navigation/app_router.dart`) with the **path** URL strategy,
+so the address bar always names the screen. Laravel serves the Flutter entry page for every path
+on the web host (`routes/web.php`, `webapp.spa`), which is what makes these URLs work without a
+`try_files` rule of their own.
+
+| Path | Screen |
+| --- | --- |
+| `/` | Intro tour on a first visit, otherwise sign-in (or the dashboard when signed in) |
+| `/login`, `/register` | Sign-in / registration; `?ref=CODE` prefills a referral code |
+| `/dashboard` | The signed-in app |
+| `/auth/telegram` | Telegram sign-in hand-off; `?screen=register` picks the registration form |
+| `/ref/CODE` | Share link: rewrites to `/register?ref=CODE` |
+
+What this buys, and what must not regress:
+
+- **Signing in changes the URL.** The auth screens adopt the session and `context.go` to
+  `/dashboard`; the router used to be a `MaterialApp(home:)` stack, so the bar stayed on
+  `/register` and a reload replayed registration.
+- **A reload, bookmark or shared link lands on the same screen.** The guard sends a signed-out
+  visitor to `/login?next=<page>`; only same-app absolute paths are accepted, so `?next=` cannot
+  be used as an open redirect.
+- **Returning from an external tab keeps the page.** Two halves: external links open another tab,
+  and the entry document is served `no-cache, must-revalidate` instead of `no-store`. `no-store`
+  removes the document from the browser's back/forward cache, so returning *reloaded* the app and
+  rebuilt the stack from the URL.
+- **Telegram keeps a path.** The old link was `{WEB_APP_URL}?telegram_callback=1&…` (a query on the
+  root). Those links are rewritten to `/auth/telegram?…`, so a reload repeats the exchange rather
+  than replaying whichever screen the browser was on.
+- **Deep links reuse the same paths.** `app_links` hands mobile deep links to the same route table
+  (share links go to `/register?ref=…`).
+
+Feature screens opened from the dashboard (wallet history, settings, a review task) are still
+pushed with `Navigator.push`, so while one is open the bar stays on `/dashboard`; a reload returns
+to the dashboard rather than to that screen. Phase 2 promotes the drawer destinations and those
+screens to routes.
+
+The app now expects to own the host root (`WEB_APP_URL`), because its routes are absolute. The
+Laravel `/web-app/…` preview path still loads the app, but its first navigation points at `/login`
+and friends rather than `/web-app/login`; serve the app from the root in any environment whose URLs
+matter.
+
+If the site is ever served by a static host instead of Laravel, it must rewrite unknown paths to
+`/index.html` (for Nginx, `try_files $uri /index.html;`) or these URLs 404. If `flutter pub get`
+rejects `go_router: ^18.0.0`, the build machine's Flutter is older than 3.44 and `^17.0.0` is the
+floor that supports the same API.

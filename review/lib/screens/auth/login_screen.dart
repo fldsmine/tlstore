@@ -9,6 +9,8 @@ import 'package:review/config/api_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/remembered_login_store.dart';
+import '../../core/navigation/app_router.dart';
+import '../../core/navigation/auth_session.dart';
 import '../../services/auth_api.dart';
 import '../../services/social_auth_client.dart';
 import '../../widgets/auth_components.dart';
@@ -16,18 +18,21 @@ import '../../widgets/auth_provider_buttons.dart';
 import '../../widgets/auth_spotlight_panel.dart';
 import '../../widgets/google_web_sign_in_button.dart';
 import '../frontend/landing_sreen.dart';
-import '../home_screen.dart';
 import 'account_access_screen.dart';
 import 'password_recovery_screen.dart';
 import 'register_screen.dart';
 import 'two_factor_challenge_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.notice});
+  const LoginScreen({super.key, this.notice, this.next});
 
   /// Optional explanation shown above the form (for example a failed
   /// administrator impersonation hand-off).
   final String? notice;
+
+  /// Where to go after signing in. The router fills this from `?next=` when a
+  /// visitor was sent here from a page that needs a session.
+  final String? next;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -302,7 +307,7 @@ class _LoginScreenState extends State<LoginScreen> {
         credentials: credentials,
         countryCode: countryCode,
       );
-      await _completeSignIn(result, clearBackStack: true);
+      await _completeSignIn(result);
     } on AuthException catch (error) {
       if (!mounted) return;
       if (provider == 'telegram') {
@@ -341,10 +346,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _completeSignIn(
-    AuthResult result, {
-    bool clearBackStack = false,
-  }) async {
+  Future<void> _completeSignIn(AuthResult result) async {
     var completed = result;
     if (result.requiresTwoFactor) {
       final verified = await Navigator.of(context).push<AuthResult>(
@@ -359,14 +361,10 @@ class _LoginScreenState extends State<LoginScreen> {
       completed = verified;
     }
     if (!mounted) return;
-    final route = MaterialPageRoute<void>(
-      builder: (_) => HomeScreen(result: completed, api: _api),
-    );
-    if (clearBackStack) {
-      Navigator.of(context).pushAndRemoveUntil(route, (_) => false);
-    } else {
-      Navigator.of(context).pushReplacement(route);
-    }
+    // The session notifies the router, which swaps the auth screens for the
+    // dashboard and rewrites the browser URL to match.
+    AuthSession.instance.signIn(completed);
+    goAndClearStack(context, widget.next ?? AppRoutePaths.dashboard);
   }
 
   Future<String?> _chooseCountry() async {

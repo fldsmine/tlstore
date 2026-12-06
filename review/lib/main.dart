@@ -3,27 +3,38 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:go_router/go_router.dart';
 
 import 'core/links/referral_link.dart';
-import 'screens/frontend/landing_sreen.dart';
-import 'screens/home_screen.dart';
-import 'screens/intro_screen.dart';
-import 'screens/auth/login_screen.dart';
-import 'screens/auth/register_screen.dart';
-import 'screens/splash_screen.dart';
-import 'services/auth_api.dart';
-import 'services/push_notification_service.dart';
+import 'core/navigation/app_router.dart';
+import 'core/navigation/auth_session.dart';
+import 'core/navigation/url_strategy.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_theme_controller.dart';
 import 'core/update/update_gate.dart';
 import 'core/update/update_service.dart';
+import 'screens/splash_screen.dart';
+import 'services/auth_api.dart';
+import 'services/push_notification_service.dart';
 import 'utils/impersonation_handoff.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Install clean web paths before the first route is read, so the browser
+  // address matches the screen from the very first frame.
+  configureUrlStrategy();
   runApp(const TrustLensApp());
+}
+
+/// What the first screen needs, resolved once before the router is created.
+class _Boot {
+  const _Boot({required this.introSeen, this.notice});
+
+  final bool introSeen;
+
+  /// Why an administrator impersonation hand-off failed, if it did.
+  final String? notice;
 }
 
 class TrustLensApp extends StatefulWidget {
@@ -34,37 +45,38 @@ class TrustLensApp extends StatefulWidget {
 }
 
 class _TrustLensAppState extends State<TrustLensApp> {
+  static const _storage = FlutterSecureStorage();
+
   final _updates = UpdateController.instance;
   final _appLinks = AppLinks();
-  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _session = AuthSession.instance;
+  late final Future<_Boot> _boot = _loadBoot();
+
   StreamSubscription<Uri>? _appLinkSubscription;
-  Uri? _pendingReferralLink;
-  String? _lastHandledReferralLink;
+  GoRouter? _router;
+  Uri? _pendingLink;
+  String? _lastHandledLink;
 
   @override
   void initState() {
     super.initState();
     _appLinkSubscription = _appLinks.uriLinkStream.listen(
-      _handleIncomingLink,
+      _queueLink,
       onError: (Object _) {},
     );
     if (kIsWeb) {
       final uri = Uri.base;
-      if (ReferralLink.isRegistrationLink(uri) ||
-          uri.queryParameters['telegram_callback'] == '1') {
-        _handleIncomingLink(uri);
-      }
+      if (_isRoutableLink(uri)) _queueLink(uri);
     }
     unawaited(
       _appLinks
           .getInitialLink()
           .then((uri) {
-            if (uri != null) _handleIncomingLink(uri);
+            if (uri != null) _queueLink(uri);
           })
           .catchError((Object _) {}),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _openPendingReferralLink();
       unawaited(AppThemeController.instance.initialize());
       unawaited(PushNotificationService.instance.initialize());
       unawaited(_updates.check(force: false));
@@ -77,53 +89,80 @@ class _TrustLensAppState extends State<TrustLensApp> {
     super.dispose();
   }
 
-  void _handleIncomingLink(Uri uri) {
-    if (kIsWeb &&
-        !ReferralLink.isRegistrationLink(uri) &&
-        uri.queryParameters['telegram_callback'] != '1') {
-      return;
+  Future<_Boot> _loadBoot() async {
+    final notice = await _redeemImpersonationIfPresent();
+    final values = await Future.wait<Object?>([
+      _session.api.restoreSession(),
+      _storage.read(key: 'trustlens.intro_seen'),
+    ]);
+    final restored = values[0] as AuthResult?;
+    if (restored != null) _session.signIn(restored);
+
+    return _Boot(introSeen: values[1] == 'true', notice: notice);
+  }
+
+  /// An administrator can open the web app with `?impersonation=<code>`; the
+  /// code is redeemed exactly once and removed from the address bar.
+  Future<String?> _redeemImpersonationIfPresent() async {
+    final code = impersonationCodeFromUrl();
+    if (code == null) return null;
+
+    String? notice;
+    try {
+      await _session.api.redeemImpersonation(code);
+    } on AuthException catch (error) {
+      notice = error.message;
+    } catch (_) {
+      notice =
+          'The impersonation link could not be redeemed. Ask the administrator for a new one.';
+    } finally {
+      clearImpersonationCode();
     }
-    if (!ReferralLink.isHandledLink(uri)) return;
-    if (_lastHandledReferralLink == uri.toString()) return;
-    _lastHandledReferralLink = uri.toString();
-    _pendingReferralLink = uri;
+
+    return notice;
+  }
+
+  /// Links that belong to a screen: Telegram hand-offs and referral shares.
+  bool _isRoutableLink(Uri uri) =>
+      uri.queryParameters['telegram_callback'] == '1' ||
+      ReferralLink.isRegistrationLink(uri);
+
+  void _queueLink(Uri uri) {
+    if (_lastHandledLink == uri.toString()) return;
+    _lastHandledLink = uri.toString();
+    _pendingLink = uri;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _openPendingReferralLink();
+      if (mounted) _flushLink();
     });
   }
 
-  void _openPendingReferralLink() {
-    final uri = _pendingReferralLink;
-    final navigator = _navigatorKey.currentState;
-    if (uri == null || navigator == null) return;
-    _pendingReferralLink = null;
+  /// Applying a link needs the router, which does not exist until the session
+  /// has been restored, so links wait for the first frame that has one.
+  void _flushLink() {
+    final router = _router;
+    final uri = _pendingLink;
+    if (router == null || uri == null) return;
+    _pendingLink = null;
+
+    if (uri.queryParameters['telegram_callback'] == '1') {
+      router.go(
+        Uri(
+          path: AppRoutePaths.telegram,
+          queryParameters: uri.queryParameters,
+        ).toString(),
+      );
+      return;
+    }
+
     if (ReferralLink.isRegistrationLink(uri)) {
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              RegisterScreen(initialReferralCode: ReferralLink.codeFrom(uri)),
-        ),
-        (_) => false,
-      );
-    } else if (kIsWeb &&
-        uri.queryParameters['telegram_callback'] == '1' &&
-        uri.queryParameters['screen'] == 'register') {
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          builder: (_) => const RegisterScreen(),
-        ),
-        (_) => false,
-      );
-    } else if (kIsWeb &&
-        uri.queryParameters['telegram_callback'] == '1') {
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
-    } else {
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const _SessionGate()),
-        (_) => false,
+      final code = ReferralLink.codeFrom(uri);
+      router.go(
+        Uri(
+          path: AppRoutePaths.register,
+          queryParameters: code == null
+              ? null
+              : <String, String>{'ref': code},
+        ).toString(),
       );
     }
   }
@@ -132,99 +171,54 @@ class _TrustLensAppState extends State<TrustLensApp> {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: AppThemeController.instance,
-      builder: (context, _) => MaterialApp(
-        navigatorKey: _navigatorKey,
-        title: 'TLstore',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: AppThemeController.instance.mode,
-        home: UpdateGate(controller: _updates, child: const _SessionGate()),
+      builder: (context, _) => FutureBuilder<_Boot>(
+        future: _boot,
+        builder: (context, snapshot) {
+          // A failed restore must not strand the splash screen: fall back to a
+          // signed-out boot, which the router sends to the intro or sign-in.
+          final boot =
+              snapshot.data ??
+              (snapshot.hasError ? const _Boot(introSeen: true) : null);
+          final theme = AppTheme.light();
+          final darkTheme = AppTheme.dark();
+          final mode = AppThemeController.instance.mode;
+
+          if (boot == null) {
+            return MaterialApp(
+              title: 'TLstore',
+              debugShowCheckedModeBanner: false,
+              theme: theme,
+              darkTheme: darkTheme,
+              themeMode: mode,
+              home: const SplashScreen(),
+            );
+          }
+
+          final router = _router ??= buildAppRouter(
+            session: _session,
+            introSeen: boot.introSeen,
+            notice: boot.notice,
+          );
+          if (_pendingLink != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _flushLink();
+            });
+          }
+
+          return MaterialApp.router(
+            title: 'TLstore',
+            debugShowCheckedModeBanner: false,
+            theme: theme,
+            darkTheme: darkTheme,
+            themeMode: mode,
+            routerConfig: router,
+            builder: (context, child) => UpdateGate(
+              controller: _updates,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          );
+        },
       ),
     );
   }
-}
-
-class _SessionGate extends StatefulWidget {
-  const _SessionGate();
-
-  @override
-  State<_SessionGate> createState() => _SessionGateState();
-}
-
-class _SessionGateState extends State<_SessionGate> {
-  final _api = AuthApi();
-  static const _storage = FlutterSecureStorage();
-  late final Future<(AuthResult?, bool)> _initial = _restore();
-
-  String? _impersonationNotice;
-
-  Future<(AuthResult?, bool)> _restore() async {
-    await _redeemImpersonationIfPresent();
-    final values = await Future.wait<Object?>([
-      _api.restoreSession(),
-      _storage.read(key: 'trustlens.intro_seen'),
-    ]);
-    final session = values[0] as AuthResult?;
-    final seen = values[1] == 'true';
-    return (session, seen);
-  }
-
-  /// An administrator can open the web app with `?impersonation=<code>`; the
-  /// code is redeemed exactly once and removed from the address bar.
-  Future<void> _redeemImpersonationIfPresent() async {
-    final code = impersonationCodeFromUrl();
-    if (code == null) return;
-    try {
-      await _api.redeemImpersonation(code);
-    } on AuthException catch (error) {
-      _impersonationNotice = error.message;
-    } catch (_) {
-      _impersonationNotice =
-          'The impersonation link could not be redeemed. Ask the administrator for a new one.';
-    } finally {
-      clearImpersonationCode();
-    }
-  }
-
-  Future<void> _openAuth({required bool register}) async {
-    await _storage.write(key: 'trustlens.intro_seen', value: 'true');
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => register ? const RegisterScreen() : const LoginScreen(),
-      ),
-    );
-  }
-
-  /// Guest tour: open the public landing page over the intro, with no session.
-  /// Back returns to the intro; registering/logging in from the page replaces
-  /// the whole stack with the authenticated home screen.
-  Future<void> _openExplore() async {
-    await _storage.write(key: 'trustlens.intro_seen', value: 'true');
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => LandingScreen(api: _api)),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<(AuthResult?, bool)>(
-    future: _initial,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const SplashScreen();
-      }
-      final (result, introSeen) = snapshot.data!;
-      return result == null
-          ? introSeen
-                ? LoginScreen(notice: _impersonationNotice)
-                : IntroScreen(
-                    onLogin: () => _openAuth(register: false),
-                    onRegister: () => _openAuth(register: true),
-                    onExplore: _openExplore,
-                  )
-          : HomeScreen(result: result, api: _api);
-    },
-  );
 }

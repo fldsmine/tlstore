@@ -14,6 +14,8 @@ import 'package:review/widgets/quick_slideshow.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/links/referral_link.dart';
+import '../core/navigation/app_router.dart';
+import '../core/navigation/auth_session.dart';
 import '../core/theme/app_colors.dart';
 import '../core/currency/money.dart';
 import '../core/utils/helper.dart';
@@ -29,7 +31,6 @@ import 'frontend/landing_sreen.dart';
 import 'history_screen.dart';
 import 'daily_tasks_screen.dart';
 import 'faq_screen.dart';
-import 'auth/login_screen.dart';
 import 'listings_screen.dart';
 import 'payout_screen.dart';
 import 'profile_screen.dart';
@@ -383,10 +384,7 @@ class _HomeScreenState extends State<HomeScreen>
       if (error.unauthorized) {
         await widget.api.clearSession();
         if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-          (_) => false,
-        );
+        _redirectToSignIn();
         return;
       }
       if (mounted) {
@@ -420,6 +418,7 @@ class _HomeScreenState extends State<HomeScreen>
     } on AuthException catch (error) {
       if (error.unauthorized) {
         await widget.api.clearSession();
+        if (mounted) _redirectToSignIn();
       }
     }
   }
@@ -718,17 +717,17 @@ class _HomeScreenState extends State<HomeScreen>
       if (mounted) showAuthMessage(context, error.message);
     }
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      (_) => false,
-    );
+    _redirectToSignIn();
   }
 
-  void _accountDeleted() {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      (_) => false,
-    );
+  void _accountDeleted() => _redirectToSignIn();
+
+  /// Sign out and let the router move to `/login`, which rewrites the browser
+  /// URL instead of stacking another screen on top of the dashboard.
+  void _redirectToSignIn() {
+    AuthSession.instance.signOut();
+    if (!mounted) return;
+    goAndClearStack(context, AppRoutePaths.login);
   }
 
   void _notReady(String section) {
@@ -931,20 +930,14 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _exitImpersonation() async {
     final restored = await widget.api.exitImpersonation();
     if (!mounted) return;
-    final navigator = Navigator.of(context);
     if (restored == null) {
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
-    } else {
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          builder: (_) => HomeScreen(result: restored, api: AuthApi()),
-        ),
-        (_) => false,
-      );
+      _redirectToSignIn();
+      return;
     }
+    // Back to the administrator's own account: adopting the session rebuilds
+    // the dashboard for the new token.
+    AuthSession.instance.signIn(restored);
+    goAndClearStack(context, AppRoutePaths.dashboard);
   }
 
   Widget _buildQuickAccess() {

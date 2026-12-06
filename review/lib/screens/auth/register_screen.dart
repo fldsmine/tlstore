@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/api_config.dart';
+import '../../core/navigation/app_router.dart';
+import '../../core/navigation/auth_session.dart';
 import '../../services/auth_api.dart';
 import '../../services/social_auth_client.dart';
 import '../../widgets/auth_components.dart';
@@ -16,15 +18,17 @@ import '../../widgets/google_web_sign_in_button.dart';
 import '../../widgets/auth_spotlight_panel.dart';
 import '../../widgets/country_picker.dart';
 import '../legal_document_screen.dart';
-import '../home_screen.dart';
 import 'account_access_screen.dart';
-import 'login_screen.dart';
 import 'two_factor_challenge_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key, this.initialReferralCode});
+  const RegisterScreen({super.key, this.initialReferralCode, this.next});
 
   final String? initialReferralCode;
+
+  /// Where to go after registering. The router fills this from `?next=` when a
+  /// visitor was sent here from a page that needs a session.
+  final String? next;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -136,12 +140,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         referralCode: _referral.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          builder: (_) => HomeScreen(result: result, api: _api),
-        ),
-        (_) => false,
-      );
+      // The router owns the stack: adopting the session swaps the auth screens
+      // for the dashboard and the browser URL follows.
+      AuthSession.instance.signIn(result);
+      goAndClearStack(context, widget.next ?? AppRoutePaths.dashboard);
     } on AuthException catch (error) {
       if (mounted) showAuthMessage(context, error.message);
     } finally {
@@ -276,12 +278,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         if (verified == null || !mounted) return;
         completed = verified;
       }
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          builder: (_) => HomeScreen(result: completed, api: _api),
-        ),
-        (_) => false,
-      );
+      AuthSession.instance.signIn(completed);
+      goAndClearStack(context, widget.next ?? AppRoutePaths.dashboard);
     } on AuthException catch (error) {
       if (!mounted) return;
       if (error.accountState != null) {
@@ -308,18 +306,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   /// Registration can be the only route on the stack — a referral deep link or
-  /// the intro gate opens it with `pushAndRemoveUntil` / `pushReplacement`, so
-  /// there is nothing underneath to pop back to. Popping in that case left an
-  /// empty navigator (a blank page); open sign-in instead.
+  /// the router's `/register` route opens it with nothing underneath to pop
+  /// back to. Popping in that case left an empty navigator (a blank page), so
+  /// send the browser to sign-in instead.
   void _closeRegister() {
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
       navigator.pop();
       return;
     }
-    navigator.pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-    );
+    goAndClearStack(context, AppRoutePaths.login);
   }
 
   void _policy(String label) {
