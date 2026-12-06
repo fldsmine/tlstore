@@ -475,17 +475,17 @@
                                 <span class="amt">+&#x24;900</span>
                             </div>
                             <div class="task">
-                                <i style="background:#f8f654">&#9745;</i>
+                                <i style="background:#f8f654">&#128179;</i>
                                 <span><b>Purchase of Airtime</b><small>MTN · 4 min</small></span>
                                 <span class="amt">+&#x24;400</span>
                             </div>
                             <div class="task">
-                                <i style="background:#e17f30">&#9745;</i>
+                                <i style="background:#e17f30">&#9889;</i>
                                 <span><b>Paid electricity bill</b><small>AEDC · 8 min</small></span>
                                 <span class="amt">+&#x24;250</span>
                             </div>
                             <div class="task">
-                                <i style="background:#37b345">&#9745;</i>
+                                <i style="background:#37b345">&#128246;</i>
                                 <span><b>Purchase of Data</b><small>Glo · 11 min</small></span>
                                 <span class="amt">+&#x24;150.2</span>
                             </div>
