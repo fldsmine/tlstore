@@ -719,7 +719,7 @@ class _PdfReceiptImage extends StatelessWidget {
       builder: (context, constraints) {
         final scale = constraints.maxWidth / 360;
         final rows = _rows;
-        final dense = rows.length > 7;
+        final dense = rows.length > 8;
         final tone = _statusTone;
         final heading = TextStyle(
           color: _ink,
@@ -758,7 +758,7 @@ class _PdfReceiptImage extends StatelessWidget {
                             Container(height: scale, color: _hairline),
                             SizedBox(height: 8 * scale),
                             Text(
-                              'THANK YOU FOR USING ${brandName.toUpperCase()}',
+                              'THANK YOU FOR USING TLSTORE',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1000,8 +1000,8 @@ class _PdfReceiptImage extends StatelessWidget {
                     ? (receipt.failureReason ??
                           'This withdrawal could not be completed.')
                     : receipt.isPending
-                    ? 'Your withdrawal request was submitted successfully. You will be notified once it is completed.'
-                    : 'Your withdrawal has been completed. Thank you for using $brandName.',
+                    ? '🕑 Funds arrive within 24-48 hours.'
+                    : 'Your withdrawal has been completed. Thank you for using TLstore.',
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

@@ -23,7 +23,7 @@
 </head>
 <body>
     <main>
-        <div class="mark" aria-hidden="true">TL</div>
+        <div class="mark" aria-hidden="true"><img src="{{ asset('web/icons/Icon-192.png') }}" style="width:100%;" /></div>
         <h1>You’re invited to TLStore</h1>
         <p>Continue in the TLStore app if it is installed, or create your account in the web app. Your referral code is ready to use.</p>
         <span class="code">{{ $referralCode }}</span>

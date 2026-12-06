@@ -102,6 +102,7 @@ final class SystemSettingsSchema
                     'about.contact_phone' => ['label' => 'Contact phone', 'section' => 'Contact', 'type' => 'text', 'max' => 40],
                     'about.contact_address' => ['label' => 'Contact address', 'section' => 'Contact', 'type' => 'text', 'max' => 200],
                     'about.social_links' => ['label' => 'Social links', 'section' => 'Contact', 'type' => 'key_value', 'key_label' => 'Network', 'value_label' => 'URL or handle', 'help' => 'Example: Instagram → https://instagram.com/tlstore'],
+                    'about.supports_line' => ['label' => 'Support links', 'section' => 'Contact', 'type' => 'key_value', 'key_label' => 'Link name', 'value_label' => 'URL', 'help' => 'Add each support channel as a named link, for example link1 → https://t.me/your_support, link2 → https://wa.me/123456789. Add as many links as needed.'],
 
                     'about.privacy_label' => ['label' => 'Privacy link label', 'section' => 'Footer', 'type' => 'text', 'max' => 60],
                     'about.terms_label' => ['label' => 'Terms link label', 'section' => 'Footer', 'type' => 'text', 'max' => 60],

@@ -75,10 +75,13 @@ final class FrontendController
 		$data['platform_stats'] = $this->getPlatformStats();
 		$data['leaderboard'] = $this->getLeaderboard();
 		$data['faqs'] = $this->getFaqs();
-		$data['support_link'] = [
-			$this->setting($settings, 'supports.link1', 'https://t.me/tlstore_general'),
-			$this->setting($settings, 'supports.link2', 'https://t.me/tlstore_help'),
-		];
+		$supportLinks = $this->setting($settings, 'supports_line', [
+			'link1' => 'https://t.me/tlstore_general',
+			'link2' => 'https://t.me/tlstore_help',
+		]);
+		$data['support_link'] = is_array($supportLinks)
+			? array_values(array_filter($supportLinks, static fn ($link): bool => is_string($link) && trim($link) !== ''))
+			: [];
 		$data['footer'] = [
 			'copyright' => $this->setting($settings, 'footer_copyright', '© TLStore. All rights reserved.'),
 			'note' => $this->setting($settings, 'footer_note', 'Review • Share • Earn'),
@@ -287,9 +290,7 @@ final class FrontendController
 
 	private function setting(array|\Illuminate\Support\Collection $settings, string $key, mixed $default = null): mixed
 	{
-		$value = $settings instanceof \Illuminate\Support\Collection
-			? $settings->get($key)
-			: ($settings[$key] ?? null);
+        $value = data_get($settings, $key);
 
 		return $value === null || $value === '' ? $default : $value;
 	}

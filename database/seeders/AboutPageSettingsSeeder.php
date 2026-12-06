@@ -31,10 +31,18 @@ class AboutPageSettingsSeeder extends Seeder
             'about.features' => [
                 'App Reviews', 'Sponsored Sharing', 'Earn Rewards', 'Referrals', 'Location Access', 'Human Review',
             ],
+            'about.supports_line' => [
+				'link1' => 'https://t.me/tlstore_agent',
+				'link2' => 'https://t.me/tlstore_help_connect',
+			],
             'about.contact_email' => (string) config('trustlens.support_email', ''),
             'about.contact_phone' => '',
             'about.contact_address' => '',
-            'about.social_links' => [],
+            'about.social_links' => [
+				'facebook' => 'https://facebook.com/tlstore_official',
+				'instagram' => 'https://instagram.com/tlstore',
+				'telegram' => 'https://t.me/tlstore_official',
+			],
             'about.privacy_label' => 'Privacy Policy',
             'about.terms_label' => 'Terms of Participation',
             'about.rate_app_label' => 'Rate us on the store',

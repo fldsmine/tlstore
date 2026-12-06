@@ -221,7 +221,7 @@
             ? ((string) ($receipt['failure_reason'] ?? '') !== ''
                 ? (string) $receipt['failure_reason']
                 : 'This withdrawal could not be completed. Nothing was taken from your balance.')
-            : 'Your withdrawal request was submitted successfully. You will be notified once it is completed.');
+            : '🕑 Funds arrive within 24-48 hours.');
 
     $processingNote = (string) ($receipt['processing_note'] ?? $defaultNote);
 

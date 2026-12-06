@@ -46,7 +46,7 @@
 @endphp
 <div class="shell">
     <aside class="sidebar" id="adminSidebar">
-        <a class="brand" href="{{ route('admin.dashboard') }}"><span class="brand-mark">TL</span><span><strong>TL Store</strong><small>Administration</small></span></a>
+        <a class="brand" href="{{ route('admin.dashboard') }}"><span class="brand-mark"><img src="{{ asset('web/icons/Icon-192.png') }}" style="width:100%;" /></span><span><strong>TL Store</strong><small>Administration</small></span></a>
         @php
             $role = (string) ($admin->role ?? '');
             $groups = [

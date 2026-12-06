@@ -2,9 +2,8 @@
 
 namespace App\Features\Notifications\Services;
 
-use App\Models\SocialHandle;
 use App\Models\SystemSetting;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The one layout every transactional email is wrapped in.
@@ -143,10 +142,72 @@ final class EmailLayout
         ];
     }
 
-    /** @return Collection<int, SocialHandle> */
-    public function socialHandles(): Collection
+    /**
+     * Platform social channels and contact details, sourced from the same
+     * public About settings used by FrontendController::getContactInfo().
+     *
+     * @return array{social:list<array{label:string,url:string}>,support:list<array{label:string,url:string}>,contact:list<array{label:string,value:string,url:?string}>}
+     */
+    public function socialHandles(?string $fallbackEmail = null): array
     {
-        return SocialHandle::query()->active()->take(5)->get();
+        $settings = SystemSetting::query()
+            ->whereIn('setting_key', [
+                'about.social_links',
+                'about.supports_line',
+                'about.contact_email',
+                'about.contact_phone',
+                'about.contact_address',
+            ])
+            ->pluck('value', 'setting_key');
+
+        $socialLinks = $settings->get('about.social_links');
+        $socialLinks = is_array($socialLinks) ? $socialLinks : [];
+        $social = [];
+        foreach ([
+            'facebook' => 'Facebook',
+            'twitter' => 'X',
+            'instagram' => 'Instagram',
+            'tiktok' => 'TikTok',
+            'telegram' => 'Telegram',
+        ] as $key => $label) {
+            $url = $this->url($socialLinks[$key] ?? null);
+            if ($url !== '') {
+                $social[] = ['label' => $label, 'url' => $url];
+            }
+        }
+
+        $supportLines = $settings->get('about.supports_line');
+        $supportLines = is_array($supportLines) ? $supportLines : [];
+        $support = [];
+        foreach ($supportLines as $key => $value) {
+            $url = $this->url($value);
+            if ($url !== '') {
+                $key = trim((string) $key);
+                $label = preg_match('/^link(\d+)$/i', $key, $matches) === 1
+                    ? 'Support line '.$matches[1]
+                    : (Str::headline($key) ?: 'Support');
+                $support[] = ['label' => $label, 'url' => $url];
+            }
+        }
+
+        $contact = [];
+        $email = trim((string) ($settings->get('about.contact_email') ?: $fallbackEmail ?: config('trustlens.support_email', '')));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $contact[] = ['label' => 'Email', 'value' => $email, 'url' => 'mailto:'.$email];
+        }
+
+        $phone = trim((string) $settings->get('about.contact_phone', ''));
+        if ($phone !== '') {
+            $tel = preg_replace('/[^0-9+*#,;(). -]/', '', $phone) ?? '';
+            $contact[] = ['label' => 'Phone', 'value' => $phone, 'url' => $tel === '' ? null : 'tel:'.$tel];
+        }
+
+        $address = trim((string) $settings->get('about.contact_address', ''));
+        if ($address !== '') {
+            $contact[] = ['label' => 'Address', 'value' => $address, 'url' => null];
+        }
+
+        return ['social' => $social, 'support' => $support, 'contact' => $contact];
     }
 
     /** @return array<string, mixed> */
@@ -330,8 +391,6 @@ final class EmailLayout
         $brand = e((string) $values['brand_name']);
         $note = e($this->tokens((string) $values['footer_note'], $values));
         $copyright = e($this->tokens((string) $values['footer_copyright'], $values));
-        $support = $this->url('mailto:'.trim((string) $values['support_email']));
-
         $links = [];
         foreach ([['Privacy policy', (string) $values['privacy_url']], ['Terms', (string) $values['terms_url']]] as [$text, $url]) {
             $url = $this->url($url);
@@ -339,19 +398,16 @@ final class EmailLayout
                 $links[] = '<a href="'.e($url).'" style="color:#9fd0b5;text-decoration:underline">'.e($text).'</a>';
             }
         }
-        if ($support !== '' && trim((string) $values['support_email']) !== '') {
-            $links[] = '<a href="'.e($support).'" style="color:#9fd0b5;text-decoration:underline">'.e((string) $values['support_email']).'</a>';
-        }
-
+        $platformInfo = $this->socialHandles((string) $values['support_email']);
         $social = '';
         if ($values['show_social_links']) {
-            foreach ($this->socialHandles() as $handle) {
-                $url = $this->url($handle->channel_url);
+            foreach ($platformInfo['social'] as $handle) {
+                $url = $handle['url'];
                 if ($url === '') {
                     continue;
                 }
                 $social .= '<td style="padding:0 6px 6px 0">'
-                    .'<a href="'.e($url).'" style="display:inline-block;padding:7px 13px;border-radius:999px;background:#14503a;border:1px solid #1f6349;color:#eaf4ee;font-size:11px;font-weight:700;text-decoration:none">'.e($handle->name).'</a>'
+                    .'<a href="'.e($url).'" style="display:inline-block;padding:7px 13px;border-radius:999px;background:#14503a;border:1px solid #1f6349;color:#eaf4ee;font-size:11px;font-weight:700;text-decoration:none">'.e($handle['label']).'</a>'
                     .'</td>';
             }
         }
@@ -360,8 +416,34 @@ final class EmailLayout
                 .'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr>'.$social.'</tr></table>';
         }
 
+        $support = '';
+        foreach ($platformInfo['support'] as $link) {
+            $support .= '<td style="padding:0 8px 8px 0">'
+                .'<a href="'.e($link['url']).'" style="display:inline-block;padding:7px 13px;border-radius:8px;background:#123f2f;border:1px solid #1f6349;color:#eaf4ee;font-size:11px;font-weight:700;text-decoration:underline">'.e($link['label']).'</a>'
+                .'</td>';
+        }
+        if ($support !== '') {
+            $support = '<div style="font-size:10px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7fae95;margin:0 0 8px">Contact support</div>'
+                .'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>'.$support.'</tr></table>';
+        }
+
+        $contact = '';
+        foreach ($platformInfo['contact'] as $detail) {
+            $value = e($detail['value']);
+            $url = $detail['url'];
+            $display = $url === null
+                ? $value
+                : '<a href="'.e($url).'" style="color:#bcd6c6;text-decoration:underline">'.$value.'</a>';
+            $contact .= '<span style="display:inline-block;margin:0 14px 6px 0"><strong style="color:#eaf4ee">'.e($detail['label']).':</strong> '.$display.'</span>';
+        }
+        if ($contact !== '') {
+            $contact = '<div style="margin:0 0 12px">'.$contact.'</div>';
+        }
+
         return '<tr><td class="tl-pad" style="background:#0b3d2c;padding:24px 28px 26px;color:#bcd6c6;font-size:12px;line-height:1.7">'
             .$social
+            .$support
+            .$contact
             .($note === '' ? '' : '<div style="margin:0 0 12px">'.$note.'</div>')
             .($links === [] ? '' : '<div style="margin:0 0 12px">'.implode(' · ', $links).'</div>')
             .'<div style="color:#8fb8a2;font-size:11px">'.$copyright.'</div>'

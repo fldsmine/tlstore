@@ -1237,7 +1237,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
     child: Row(children: [
       Expanded(child: Text(label, style: TextStyle(color: bold ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 12, fontWeight: bold ? FontWeight.w800 : FontWeight.w500))),
-      Flexible(child: Text(value, textAlign: TextAlign.end, style: TextStyle(fontSize: bold ? 15 : 12,
+      Flexible(child: Text(value, textAlign: TextAlign.left, style: TextStyle(fontSize: bold ? 15 : 12,
           fontWeight: FontWeight.w800, color: bold ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface))),
     ]),
   );
