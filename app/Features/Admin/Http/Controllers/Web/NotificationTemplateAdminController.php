@@ -20,7 +20,7 @@ use Illuminate\View\View;
 
 final class NotificationTemplateAdminController
 {
-    private const MAILERS = ['smtp', 'resend', 'mailgun', 'mailjet'];
+    private const MAILERS = ['smtp', 'brevo', 'resend', 'mailgun', 'mailjet'];
 
     public function index(): View
     {
@@ -171,6 +171,8 @@ final class NotificationTemplateAdminController
             $config = config('mail.mailers.'.$mailer, []);
             $ready = match ($mailer) {
                 'smtp' => ! empty($config['host']) && $config['host'] !== '127.0.0.1' && ! empty($config['username']) && ! empty($config['password']),
+                // Brevo's transport authenticates with the API key alone.
+                'brevo' => ! empty($config['api_key']),
                 'resend' => ! empty($config['password']),
                 'mailgun' => ! empty($config['username']) && ! empty($config['password']),
                 'mailjet' => ! empty($config['username']) && ! empty($config['password']),

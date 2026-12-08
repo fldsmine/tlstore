@@ -2,6 +2,7 @@
 
 namespace App\Application\Actions\Subscriptions;
 
+use App\Application\Actions\PackageAddons\GrantPackageAddonTrialCredit;
 use App\Application\Actions\Referrals\CreditReferralReward;
 use App\Application\Actions\Wallets\CreditUserWallet;
 use App\Application\Money\CurrencyMinorUnits;
@@ -94,6 +95,11 @@ final class ActivateSubscription
                     $now,
                 );
             }
+
+            // A plan that carries a package add-on comes with a one-time free
+            // trial for it. The grant is idempotent per (member, add-on), so a
+            // renewal or a re-subscribe never adds a second voucher.
+            app(GrantPackageAddonTrialCredit::class)->handle($user, $plan, $subscription);
 
             app(CreditReferralReward::class)->handle(
                 $user,

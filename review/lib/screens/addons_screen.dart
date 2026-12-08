@@ -242,6 +242,28 @@ class _AddonsScreenState extends State<AddonsScreen> {
     return int.tryParse(value?.toString() ?? '');
   }
 
+  /// The free-trial state the server reports for this add-on.
+  ///
+  /// `available` is true only while the member still holds an unspent voucher;
+  /// once it is used or cleared by a purchase the card goes back to normal.
+  Map<String, dynamic> _trialFor(Map<String, dynamic> record) =>
+      _map(record['trial']);
+
+  int _trialDays(Map<String, dynamic> record) =>
+      (_trialFor(record)['days'] as num?)?.toInt() ?? 0;
+
+  bool _trialAvailable(Map<String, dynamic> record) =>
+      _trialFor(record)['available'] == true &&
+      _addonId(record) != null &&
+      _trialDays(record) > 0;
+
+  /// The trial's worth as money, e.g. "$1.72" — null when no trial is offered.
+  String? _trialCredit(Map<String, dynamic> record) {
+    final label = _trialFor(record)['credit_label']?.toString();
+    if (label == null || label.isEmpty) return null;
+    return label;
+  }
+
   String _money(Object? minorValue, String currency, [Object? units]) {
     return moneyConverted(
       widget.api,
@@ -619,6 +641,9 @@ class _AddonsScreenState extends State<AddonsScreen> {
         addon['currency_minor_units'] ??
         plan['currency_minor_units'];
     final price = amount == null ? null : _money(amount, currency, units);
+    final trialAvailable = !isActive && !pending && _trialAvailable(record);
+    final trialDays = _trialDays(record);
+    final trialCredit = _trialCredit(record);
     final endsAt = entitlement['ends_at'] ?? record['ends_at'];
     final status = isActive
         ? 'ACTIVE'
@@ -626,10 +651,12 @@ class _AddonsScreenState extends State<AddonsScreen> {
         ? 'PAYMENT PENDING'
         : !available
         ? 'UNAVAILABLE'
+        : trialAvailable
+        ? 'FREE TRIAL'
         : (record['status']?.toString().toLowerCase() == 'expired'
               ? 'EXPIRED'
               : 'READY TO ACTIVATE');
-    final statusColor = isActive
+    final statusColor = isActive || trialAvailable
         ? _AddonColors.green
         : pending
         ? _AddonColors.amber
@@ -647,6 +674,8 @@ class _AddonsScreenState extends State<AddonsScreen> {
       if (plan['name'] != null) plan['name'].toString(),
       if (locations != null) locations,
       if (isActive && endsAt != null) 'Renews/ends ${_date(endsAt)}',
+      if (trialAvailable)
+        'Free $trialDays-day trial${trialCredit == null ? '' : ' worth $trialCredit'}',
       if (!isActive && price != null) '$price ${getDuration(addon)}',
     ].join(' · ');
     final actionLabel = isActive
@@ -655,6 +684,8 @@ class _AddonsScreenState extends State<AddonsScreen> {
         ? 'Check payment'
         : !available
         ? 'Unavailable'
+        : trialAvailable
+        ? 'Start free trial'
         : 'Purchase Proxy';
 
     final nestedActive = _map(record['active_entitlement']);
@@ -764,15 +795,21 @@ class _AddonsScreenState extends State<AddonsScreen> {
               Wrap(
                 spacing: 7,
                 runSpacing: 7,
-                children: features
-                    .take(4)
-                    .map(
-                      (feature) => _FeaturePill(
-                        label: feature.label,
-                        icon: feature.icon,
+                children: [
+                  if (trialAvailable)
+                    _FeaturePill(
+                      label: 'Free $trialDays-day trial',
+                      icon: Icons.card_giftcard_rounded,
+                    ),
+                  ...features
+                      .take(trialAvailable ? 3 : 4)
+                      .map(
+                        (feature) => _FeaturePill(
+                          label: feature.label,
+                          icon: feature.icon,
+                        ),
                       ),
-                    )
-                    .toList(),
+                ],
               ),
               const SizedBox(height: 14),
               Row(
@@ -899,7 +936,10 @@ class _AddonsScreenState extends State<AddonsScreen> {
         : _money(amount, currency, units);
     final featureList = proxyFeatures(record);
     final featured = featureList.take(6).toList(growable: false);
-    
+    final trialAvailable = _trialAvailable(record);
+    final trialDays = _trialDays(record);
+    final trialCredit = _trialCredit(record);
+
     await ProxyAddonsDialog.show<void>(
       context: context,
       plan: ProxyPromptPlan(
@@ -920,10 +960,58 @@ class _AddonsScreenState extends State<AddonsScreen> {
         trustLabel: 'Secure checkout',
         footerBrand: 'TLstore',
         features: featured,
+        trialAvailable: trialAvailable,
+        trialTitle: 'Free $trialDays-day $addonName trial',
+        trialBody: trialCredit == null
+            ? 'Start it now and nothing is charged. When the trial ends, buy '
+                  'or renew the proxy to keep using it.'
+            : 'Worth $trialCredit — start it now and nothing is charged. When '
+                  'the trial ends, buy or renew the proxy to keep using it.',
+        trialActionLabel: 'START FREE TRIAL',
+        trialFootnote:
+            'One free trial per add-on. It starts now and cannot be paused.',
       ),
       onPurchase: () => _showPaymentOptions(record),
+      onTrial: trialAvailable ? () => _startTrial(record) : null,
       onReview: () => Navigator.pop(context, 'cancel'),
     );
+  }
+
+  /// Spend the one-time free-trial voucher from the add-ons tab.
+  ///
+  /// No money moves: the voucher starts a trial entitlement, so the list is
+  /// refreshed afterwards and the card flips to ACTIVE with an end date.
+  Future<void> _startTrial(Map<String, dynamic> record) async {
+    final addonId = _addonId(record);
+    if (addonId == null) {
+      _message('This add-on is missing its package ID. Please refresh.', error: true);
+      return;
+    }
+    final days = _trialDays(record);
+    setState(() => _paying = true);
+    try {
+      await widget.api.claimPackageAddonTrial(
+        token: widget.token,
+        addonId: addonId,
+      );
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      _message(
+        days > 0
+            ? 'Free trial started — $days days of proxy access.'
+            : 'Free trial started.',
+      );
+    } on AuthException catch (error) {
+      _message(error.message, error: true);
+    } catch (_) {
+      _message(
+        'Your free trial could not be started. Please try again.',
+        error: true,
+      );
+    } finally {
+      if (mounted) setState(() => _paying = false);
+    }
   }
 
   Future<void> _showActiveDetails(Map<String, dynamic> record) async {
@@ -936,6 +1024,10 @@ class _AddonsScreenState extends State<AddonsScreen> {
     final locations = features['location'] ?? features['country_code'];
     final ips = _map(features['ip_addresses']);
     final featureList = proxyFeatures(record);
+    // A free-trial entitlement is a real entitlement with is_trial set: it
+    // spends nothing, so the sheet must not claim a payment was made.
+    final rawTrial = entitlement['is_trial'] ?? record['is_trial'];
+    final isTrial = rawTrial == true || rawTrial == 1 || rawTrial == '1';
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -979,8 +1071,8 @@ class _AddonsScreenState extends State<AddonsScreen> {
                               ?.copyWith(fontWeight: FontWeight.w900),
                         ),
                         const SizedBox(height: 3),
-                        const _StatusBadge(
-                          label: 'ACTIVE',
+                        _StatusBadge(
+                          label: isTrial ? 'FREE TRIAL' : 'ACTIVE',
                           color: _AddonColors.green,
                         ),
                       ],
@@ -995,16 +1087,28 @@ class _AddonsScreenState extends State<AddonsScreen> {
                 value: _date(entitlement['ends_at'] ?? record['ends_at']),
               ),
               _DetailLine(
-                icon: Icons.payments_outlined,
-                label: 'Last payment',
-                value: _money(
-                  entitlement['price_minor'] ?? record['price_minor'],
-                  (entitlement['currency'] ?? record['currency'] ?? 'USD')
-                      .toString(),
-                  entitlement['currency_minor_units'] ??
-                      record['currency_minor_units'],
-                ),
+                icon: isTrial
+                    ? Icons.card_giftcard_rounded
+                    : Icons.payments_outlined,
+                label: isTrial ? 'Billing' : 'Last payment',
+                value: isTrial
+                    ? 'Free trial — nothing charged'
+                    : _money(
+                        entitlement['price_minor'] ?? record['price_minor'],
+                        (entitlement['currency'] ??
+                                record['currency'] ??
+                                'USD')
+                            .toString(),
+                        entitlement['currency_minor_units'] ??
+                            record['currency_minor_units'],
+                      ),
               ),
+              if (isTrial)
+                const _DetailLine(
+                  icon: Icons.shopping_bag_outlined,
+                  label: 'After the trial',
+                  value: 'Buy or renew to keep submitting reviews',
+                ),
               if (locations is List && locations.isNotEmpty)
                 _DetailLine(
                   icon: Icons.public_rounded,

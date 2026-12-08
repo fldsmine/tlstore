@@ -70,6 +70,22 @@
     .wd-modal-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.55}
     .wd-modal-card .field{gap:5px}
     .wd-modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+    .wd-auto-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #cfe5d8;background:#f3faf6;border-radius:12px;padding:9px 13px;margin:-4px 0 14px;font-size:11px;color:#2c6150}
+    .wd-auto-note strong{color:var(--ink)}
+    .wd-auto-note.is-off{border-color:#f0d9a6;background:#fdf7e8;color:#7a5a12}
+    .wd-bulk{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 13px;margin-bottom:12px;border:1px solid #a9cfbb;background:#f2faf6;border-radius:13px}
+    .wd-bulk strong{font-size:12px;color:var(--green-dark)}
+    .wd-bulk .wd-bulk-spacer{flex:1}
+    .wd-check{width:34px;text-align:center}
+    .wd-check input{width:15px;height:15px;accent-color:var(--green);cursor:pointer}
+    .wd-table tbody tr.is-selected{background:#eef8f2}
+    .wd-auto-tag{display:inline-block;margin-top:4px;font-size:9px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:#8a6d1f;background:#fdf3d8;border-radius:999px;padding:2px 7px}
+    .wd-auto-tag.is-failed{color:#8d2a20;background:#fbe6e4}
+    .wd-auto-tag.is-paid{color:#0b6b47;background:#e2f4e9}
+    .button.is-blocked{opacity:.6;border-style:dashed;cursor:help}
+    .button.is-blocked:hover{opacity:.85}
+    .wd-auto-blocked{margin-top:4px;max-width:230px;font-size:10px;font-weight:700;line-height:1.35;color:#8a6d1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help}
+    .wd-bulk-warn{flex-basis:100%;font-size:11px;font-weight:700;color:#8a6d1f;background:#fdf3d8;border:1px solid #f0d9a6;border-radius:9px;padding:6px 9px}
     .wd-toast{position:fixed;right:20px;bottom:20px;z-index:60;background:#0f3b29;color:#eaf7ef;padding:11px 16px;border-radius:12px;font-size:12px;font-weight:700;box-shadow:0 14px 30px rgba(10,40,27,.28);max-width:340px}
     .wd-toast.is-error{background:#7d1d18}
     [hidden]{display:none !important}
@@ -91,6 +107,35 @@
 </div>
 
 <div class="grid metric-grid" id="wdStats" aria-live="polite"></div>
+
+<div class="wd-auto-note{{ ($autoPay['enabled'] && $autoPay['available']) ? '' : ' is-off' }}" id="wdAutoNote">
+    @if ($autoPay['enabled'] && $autoPay['available'])
+        <strong>Auto pay is on</strong>
+        <span>{{ $autoPay['provider'] }} · {{ $autoPay['rules'] }} · up to {{ $autoPay['max_batch'] }} requests per run</span>
+        <span class="muted">A refused payout stays in <em>processing</em> with the provider's reason, ready to retry.</span>
+    @elseif (! $autoPay['enabled'])
+        <strong>Auto pay is off</strong>
+        <span>An administrator turned automatic payouts off in System settings → Withdrawals. Manual actions are unaffected.</span>
+    @else
+        <strong>Auto pay needs a provider</strong>
+        <span>Save a payout provider key on System settings → API keys &amp; secrets. Until then, payouts are manual.</span>
+    @endif
+</div>
+
+<div class="wd-bulk" id="wdBulk" hidden>
+    <strong id="wdBulkCount">0 selected</strong>
+    <span class="muted" id="wdBulkHint"></span>
+    <span class="wd-bulk-spacer"></span>
+    <button type="button" class="button secondary small" data-wd-bulk="processing" hidden>Mark processing</button>
+    <button type="button" class="button secondary small" data-wd-bulk="download" hidden>Download Excel</button>
+    <button type="button" class="button small" data-wd-bulk="paid" hidden>Mark paid</button>
+    <button type="button" class="button secondary small" data-wd-bulk="download-processing" hidden>Download &amp; mark processing</button>
+    <button type="button" class="button secondary small" data-wd-bulk="download-paid" hidden>Download &amp; mark paid</button>
+    <button type="button" class="button small" data-wd-bulk="auto-pay" hidden>Auto pay all</button>
+    <button type="button" class="button danger small" data-wd-bulk="reject" hidden>Reject</button>
+    <button type="button" class="button secondary small" data-wd-bulk="clear">Clear</button>
+    <span class="wd-bulk-warn" id="wdBulkAutoReason" hidden></span>
+</div>
 
 <div class="card wd-toolbar">
     <label class="wd-search">
@@ -145,6 +190,7 @@
         <table class="wd-table">
             <thead>
                 <tr>
+                    <th class="wd-check"><input type="checkbox" id="wdSelectAll" aria-label="Select all on this page"></th>
                     <th>Request</th>
                     <th>User</th>
                     <th>Payout</th>
@@ -188,7 +234,9 @@
         <div class="wd-drawer-body" id="wdDrawerBody"></div>
         <footer class="wd-drawer-foot">
             <span class="wd-foot-note" id="wdFootNote"></span>
+            <button type="button" class="button secondary" id="wdPayoutStatus" hidden>Payout status</button>
             <button type="button" class="button danger" id="wdReject" hidden>Reject</button>
+            <button type="button" class="button" id="wdAutoPay" hidden>Auto pay</button>
             <button type="button" class="button" id="wdMarkPaid" hidden>Mark paid</button>
             <button type="button" class="button secondary" data-wd-close>Close</button>
         </footer>
@@ -221,9 +269,17 @@
         endpoints: {
             data: @json(route('admin.withdrawals.data')),
             show: @json(route('admin.withdrawals.show', ['withdrawal' => '__id__'])),
-            settle: @json(route('admin.withdrawals.settle', ['withdrawal' => '__id__']))
+            settle: @json(route('admin.withdrawals.settle', ['withdrawal' => '__id__'])),
+            bulkProcessing: @json(route('admin.withdrawals.bulk.processing')),
+            bulkReject: @json(route('admin.withdrawals.bulk.reject')),
+            bulkPaid: @json(route('admin.withdrawals.bulk.paid')),
+            download: @json(route('admin.withdrawals.bulk.download')),
+            autoPay: @json(route('admin.withdrawals.auto_pay', ['withdrawal' => '__id__'])),
+            autoPayAll: @json(route('admin.withdrawals.auto_pay.all')),
+            payoutStatus: @json(route('admin.withdrawals.payout_status', ['withdrawal' => '__id__']))
         },
-        statuses: @json($statuses)
+        statuses: @json($statuses),
+        autoPay: @json($autoPay)
     };
 </script>
 @endsection

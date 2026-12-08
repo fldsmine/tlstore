@@ -18,6 +18,13 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # The Flutter web bundle is a build artifact kept in public/web for the web
+    # host, whose document root is that folder. This host serves the marketing
+    # site and the API, where /web/ is not a URL: the app's pages are the bare
+    # paths (/login, /dashboard, ...). Leaving it reachable publishes a second
+    # copy of the app under a second set of addresses for the same screens.
+    RewriteRule ^web(?:/|$) - [F,L,NC]
+
     # Only the front controller (index.php) and the gateway return bridge
     # (redirect.php) are allowed to execute PHP from the document root.
     # Anything else - a dropped adminer.php, a web shell, a leftover export

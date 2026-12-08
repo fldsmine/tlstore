@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../features/ads/presentation/screens/ad_evidence_screen.dart';
 import '../features/ads/presentation/screens/social_ad_task_screen.dart';
+import '../features/holidays/platform_holiday.dart';
 import '../features/marketplace/presentation/widgets/app_listing_card.dart';
 import '../features/marketplace/presentation/widgets/app_review_details_sheet.dart';
 import '../features/marketplace/presentation/widgets/app_report_dialog.dart';
@@ -138,7 +139,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
               color: Colors.grey[200],
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Image.asset('assets/logo.jpg', fit: BoxFit.cover),
+            child: Image.asset('assets/others/logo.png', fit: BoxFit.cover),
           ),
         ),
       ],
@@ -566,7 +567,29 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     return false;
   }
 
+  /// The holiday gate in front of a claim.
+  ///
+  /// A public holiday closes app reviews and ad shares for everyone, so the tap
+  /// opens the holiday dialog instead of a task. A failed check is ignored on
+  /// purpose: the claim endpoint carries the same gate, and a flaky network must
+  /// not stop a legitimate task.
+  Future<PlatformHoliday?> _holidayBreak() async {
+    try {
+      final response = await widget.api.platformHoliday(widget.token);
+      return PlatformHoliday.fromPayload(response['data']);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _claim() async {
+    final holiday = await _holidayBreak();
+    if (!mounted) return;
+    if (holiday != null) {
+      await showPlatformHolidayDialog(context, holiday);
+      return;
+    }
+
     final access = _item['task_access_status']?.toString();
     if (access != null && access != 'eligible') {
       await _showAccessPrompt(access);
@@ -645,6 +668,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         );
       } else if (message.contains('plan') && message.contains('limit')) {
         await _showPlanLimitPrompt();
+      } else if (error.code == 'platform_holiday') {
+        // The pre-check passed but the server refused: ask again and show the
+        // dialog this tap should have produced.
+        final holiday = await _holidayBreak();
+        if (!mounted) return;
+        if (holiday != null) {
+          await showPlatformHolidayDialog(context, holiday);
+        } else {
+          showAuthMessage(context, error.message);
+        }
       } else {
         showAuthMessage(context, error.message);
       }

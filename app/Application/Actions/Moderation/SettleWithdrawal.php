@@ -2,6 +2,7 @@
 
 namespace App\Application\Actions\Moderation;
 
+use App\Enums\WithdrawalRequestStatus;
 use App\Models\Admin;
 use App\Models\AuditLog;
 use App\Models\LedgerEntry;
@@ -18,8 +19,14 @@ final class SettleWithdrawal
     {
         $settled = DB::transaction(function () use ($admin, $withdrawal, $decision, $providerReference, $reason): WithdrawalRequest {
             $withdrawal = WithdrawalRequest::query()->lockForUpdate()->findOrFail($withdrawal->id);
-            if ($withdrawal->status->value !== 'pending') {
-                throw ValidationException::withMessages(['withdrawal' => 'This withdrawal is no longer pending.']);
+            // `processing` is the console's "we are paying this" state: the money
+            // may be in flight, so paying or rejecting it must still settle the
+            // same reservation. Anything past those two states is final.
+            $status = $withdrawal->status instanceof WithdrawalRequestStatus
+                ? $withdrawal->status->value
+                : (string) $withdrawal->status;
+            if (! in_array($status, ['pending', 'processing'], true)) {
+                throw ValidationException::withMessages(['withdrawal' => 'This withdrawal is no longer open for settlement.']);
             }
             if (! in_array($decision, ['paid', 'rejected'], true)) {
                 throw ValidationException::withMessages(['decision' => 'Decision must be paid or rejected.']);

@@ -266,6 +266,7 @@ class TransactionTiles extends StatelessWidget {
     if (type.contains('referral')) return 'Referral bonus';
     if (type.contains('review')) return 'Product review';
     if (type.contains('social_follow')) return 'Social follow reward';
+    if (type.contains('sponsored_task')) return 'Sponsored task reward';
     if (type.contains('share')) return 'Ad share reward';
     if (type.contains('rank_earning')) return 'Ranking reward';
     if (type.contains('bonus') || type.contains('reward'))
@@ -286,6 +287,7 @@ class TransactionTiles extends StatelessWidget {
 
   static String _category(String type, String? direction) {
     if (type.contains('review')) return 'Reviews';
+    if (type.contains('sponsored_task')) return 'Sponsored tasks';
     if (type.contains('share')) return 'Ad shares';
     if (type.contains('referral')) return 'Referrals';
     if (type.contains('social_follow')) return 'Tasks';

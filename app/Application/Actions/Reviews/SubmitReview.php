@@ -84,7 +84,7 @@ final class SubmitReview
                     'user_id' => $user->id,
                     'type' => 'review_submitted',
                     'title' => 'Review received: '.$appName,
-                    'body' => 'Your review of '.$appName.' was submitted and is awaiting human review.',
+                    'body' => 'Your review of '.$appName.' has been successfully submitted and is now awaiting human verification. We\'ll notify you once the review process is complete.',
                     'data' => ['review_submission_id' => $submission->id, 'app_id' => $campaign->app_id, 'app_name' => $appName, 'status' => 'pending_review'],
                 ],
             );

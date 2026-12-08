@@ -58,7 +58,7 @@ class _ReferralCardShareDialogState extends State<ReferralCardShareDialog> {
     });
     try {
       await precacheImage(AssetImage(widget.backgroundAsset), context);
-      await precacheImage(const AssetImage('assets/logo.jpg'), context);
+      await precacheImage(const AssetImage('assets/others/logo.png'), context);
       await WidgetsBinding.instance.endOfFrame;
       final boundary = _cardKey.currentContext?.findRenderObject();
       if (boundary is! RenderRepaintBoundary) {

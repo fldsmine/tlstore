@@ -15,6 +15,8 @@ class Notification extends Model
     public function preferenceCategory(): string
     {
         return match (true) {
+            // Free proxy trials sit with payments: they always end in buy-or-renew.
+            str_contains($this->type, 'package_addon') => 'payments',
             str_contains($this->type, 'review') => 'reviews',
             str_contains($this->type, 'share') => 'ad_shares',
             str_contains($this->type, 'withdraw') => 'withdrawals',

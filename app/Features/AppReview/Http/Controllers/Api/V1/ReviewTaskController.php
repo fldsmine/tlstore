@@ -3,6 +3,7 @@
 namespace App\Features\AppReview\Http\Controllers\Api\V1;
 
 use App\Application\Actions\Reviews\ClaimReviewTask;
+use App\Application\Holidays\HolidayCalendar;
 use App\Application\Actions\Reviews\SubmitReview;
 use App\Models\AppReviewCampaign;
 use App\Models\ReviewTask;
@@ -12,8 +13,19 @@ use Illuminate\Http\Request;
 
 final class ReviewTaskController
 {
-    public function claim(Request $request, AppReviewCampaign $campaign, ClaimReviewTask $claim): JsonResponse
+    public function claim(Request $request, AppReviewCampaign $campaign, ClaimReviewTask $claim, HolidayCalendar $calendar): JsonResponse
     {
+        // A public holiday closes the board for new work. The app checks first
+        // and shows the dialog; this is the gate that makes that promise true
+        // even for a stale screen or a direct call.
+        if (($holiday = $calendar->status())['active']) {
+            return response()->json([
+                'message' => $holiday['message'],
+                'code' => 'platform_holiday',
+                'holiday' => $holiday,
+            ], 423);
+        }
+
         $data = $request->validate(['idempotency_key' => ['required', 'string', 'max:100']]);
         $task = $claim->handle($request->user(), $campaign, $data['idempotency_key']);
 

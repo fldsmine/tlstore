@@ -68,7 +68,7 @@ class _AuthBrandHeaderState extends State<AuthBrandHeader>
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Image.asset(
-              'assets/others/favicon.jpg',
+              'assets/others/favicon.png',
               fit: BoxFit.cover,
               ),
             ),
@@ -94,7 +94,7 @@ class _AuthBrandHeaderState extends State<AuthBrandHeader>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'TrustLens',
+                      'TLstore',
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w800,

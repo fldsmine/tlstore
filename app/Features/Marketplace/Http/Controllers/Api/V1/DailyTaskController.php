@@ -2,6 +2,7 @@
 
 namespace App\Features\Marketplace\Http\Controllers\Api\V1;
 
+use App\Application\Holidays\HolidayCalendar;
 use App\Application\Actions\Marketplace\ListingEligibility;
 use App\Application\Actions\Marketplace\ListEligibleListings;
 use App\Application\Actions\Marketplace\DailyShareRevenue;
@@ -20,10 +21,25 @@ final class DailyTaskController
         ListEligibleListings $listings,
         ListingEligibility $eligibility,
         DailyShareRevenue $dailyShareRevenue,
+        HolidayCalendar $calendar,
     ): JsonResponse {
         abort_unless(in_array($type, ['apps', 'ads'], true), 404);
         $validated = $request->validate(['search' => ['sometimes', 'nullable', 'string', 'max:120']]);
         $user = $request->user();
+
+        // A public holiday closes both task types (app reviews and ad shares)
+        // but never the member's reserved work: the board is empty and the
+        // reason carries the message and the time to come back.
+        $holiday = $calendar->status();
+
+        if ($holiday['active']) {
+            return response()->json(['data' => [], 'meta' => [
+                'type' => $type,
+                'reason' => 'platform_holiday',
+                'holiday' => $holiday,
+            ]]);
+        }
+
         $activeSubscriptions = $eligibility->activeMarketplaceSubscriptions($user);
         $taskSubscriptions = $activeSubscriptions
             ->filter(fn ($item): bool => $type === 'apps'

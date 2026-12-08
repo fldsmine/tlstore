@@ -78,6 +78,30 @@ inside the dialog, Escape cancels, and focus returns to the element that opened
 it. Clicking the backdrop cancels; only one dialog is ever open (opening a
 second resolves the first as cancelled).
 
+### Rich console choices
+
+The status dialog in `public/js/admin/consoles.js` is driven entirely by the
+card's `status` object, so a console can reshape it without touching the JS:
+
+| Key | Meaning |
+| --- | --- |
+| `options[]` | the choices; an empty list turns the chip into a static label (a decided verdict, for instance) |
+| `dialog.title` / `dialog.message` / `dialog.detail` / `dialog.confirm` / `dialog.cancel` | the dialog's own words |
+| `prompt` | adds a note box (`label`, `placeholder`, `max`, `required`); a non-empty note is posted as `reason` |
+
+```php
+'status' => [
+    'key' => 'decision',
+    'label' => 'Decision',
+    'value' => $submission->status,
+    'value_label' => $submission->statusLabel(),
+    'tone' => $submission->statusTone(),
+    'options' => [ /* approve, reject */ ],
+    'dialog' => ['title' => 'Decide this proof', 'confirm' => 'Save decision'],
+    'prompt' => ['label' => 'Note to the member', 'name' => 'reason', 'max' => 190],
+],
+```
+
 ## Proof preview (`TLProof`)
 
 `public/js/admin/proof-preview.js` builds on the dialog: any element carrying
@@ -105,8 +129,9 @@ it does not close at the same time.
 - Legacy `/admin/modules/{module}` index: remove a record.
 - Review templates: publish a version.
 - Notifications editor: insert-link prompt (was `window.prompt`).
-- Moderation queues (deposits, ad shares) and the Telegram history: proof /
-  announcement image preview instead of a `target="_blank"` download.
+- Moderation queues (deposits, ad shares), sponsored submissions and the
+  Telegram history: proof / announcement image preview instead of a
+  `target="_blank"` download.
 
 ## Verifying changes
 

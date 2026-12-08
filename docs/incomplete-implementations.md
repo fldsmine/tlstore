@@ -25,6 +25,7 @@
   - Dartdoc explicitly notes: *"This page presents the connection details made available by the add-on API. It is a UI preview only; it does not establish a VPN/proxy tunnel."*
   - Displays a fake incrementing `00:00:00` timer (`Timer.periodic`), hardcoded fallback metrics (`12.4 MB/s` download, `3.1 MB/s` upload, `14%` CPU), and a footer reading `"CONNECTION PREVIEW · No network tunnel is started"`.
   - Also contains an unreferenced developer demo screen `review/lib/screens/proxy_prompt_example.dart` (`ProxyPromptExamplePage`).
+  - **Free trials (2026-12-07)** inherit the same gap: `user_package_addon_credits` hands out a one-time trial entitlement and the app shows its trial cards, but no proxy credentials are provisioned for it either — see `docs/package-addon-trials.md`.
 ---
 ### 2. SMS Notification Delivery Channel
 - **Locations:**

@@ -12,7 +12,7 @@ class PackageAddonSeeder extends Seeder
         $offers = [
             [
 				'plan_key' => 'review-google-play-4m', 'addon_key' => 'playstore', 'name' => 'Playstore', 
-				'price_minor' => 750, 'discount' => 2,
+				'price_minor' => 750, 'discount' => 2, 'trial_days' => 7,
                 'features' => [
                     'bandwidth' => 10240000000,
                     'SSO_and_SCIM' => true,
@@ -26,7 +26,7 @@ class PackageAddonSeeder extends Seeder
 			],
             [
 				'plan_key' => 'review-samsung-store-4m', 'addon_key' => 'galaxy', 'name' => 'Galaxy', 
-				'price_minor' => 850, 'discount' => 5,
+				'price_minor' => 850, 'discount' => 5, 'trial_days' => 10,
                 'features' => [
                     'bandwidth' => 20480000000,
                     'SSO_and_SCIM' => true,
@@ -40,7 +40,7 @@ class PackageAddonSeeder extends Seeder
 			],
             [
 				'plan_key' => 'review-apple-store-4m', 'addon_key' => 'apple', 'name' => 'Apple', 
-				'price_minor' => 1150, 'discount' => 10,
+				'price_minor' => 1150, 'discount' => 10, 'trial_days' => 10,
                 'features' => [
                     'bandwidth' => 40960000000,
                     'SSO_and_SCIM' => true,

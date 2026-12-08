@@ -33,6 +33,10 @@ class NotificationTemplateSeeder extends Seeder
             ['payment_verified', 'Gateway payment verified', 'Payment verified · {{currency}}', 'Hello {{fullname}},\n\n{{message}}\n\nThanks,\n{{site_name}}', '{{message}}'],
             ['payment_rejected', 'Gateway payment not verified', 'Payment not verified · {{currency}}', 'Hello {{fullname}},\n\n{{message}}\n\nThanks,\n{{site_name}}', '{{message}}'],
             ['admin_message', 'Message from the team', '{{title}}', 'Hello {{fullname}},\n\n{{message}}\n\n{{site_name}}', '{{message}}'],
+            ['package_addon_trial_credit', 'Free proxy trial unlocked', 'Free trial unlocked', 'Hello {{fullname}},\n\n{{message}}\n\n{{site_name}}', '{{message}}'],
+            ['package_addon_trial_started', 'Free proxy trial started', 'Your free proxy trial has started', 'Hello {{fullname}},\n\n{{message}}\n\n{{site_name}}', '{{message}}'],
+            ['package_addon_trial_ending', 'Free proxy trial ending', 'Your free proxy trial ends soon', 'Hello {{fullname}},\n\n{{message}}\n\n{{site_name}}', '{{message}}'],
+            ['package_addon_trial_ended', 'Free proxy trial ended', 'Your free proxy trial has ended', 'Hello {{fullname}},\n\n{{message}}\n\n{{site_name}}', '{{message}}'],
             ['password_reset', 'Password reset code', 'Reset your {{site_name}} password', 'Hello {{fullname}},\n\nUse this one-time code to reset your password:\n\n{{code}}\n\nThis code expires in 60 minutes. If you did not request it, ignore this email.\n\n{{site_name}}', ''],
         ];
 

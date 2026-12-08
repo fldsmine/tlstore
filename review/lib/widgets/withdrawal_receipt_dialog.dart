@@ -44,7 +44,7 @@ typedef WithdrawalReceiptDeliverer = Future<void> Function(
 /// ```
 ///
 /// Everything is painted from [Theme.of], so the dialog follows whatever
-/// colour scheme the user picked. The header uses `assets/logo.jpg`; if it is
+/// colour scheme the user picked. The header uses `assets/others/logo.png`; if it is
 /// missing, it falls back to a themed badge instead of crashing.
 ///
 /// [withdrawal] accepts either one record straight out of the API payload
@@ -59,7 +59,7 @@ typedef WithdrawalReceiptDeliverer = Future<void> Function(
 Future<bool?> showWithdrawalReceiptDialog(
   BuildContext context, {
   required Object withdrawal,
-  String logoAsset = 'assets/logo.jpg',
+  String logoAsset = 'assets/others/logo.png',
   String? appName,
   String? title,
   String? subtitle,
@@ -254,7 +254,7 @@ class WithdrawalReceiptDialog extends StatefulWidget {
   const WithdrawalReceiptDialog({
     super.key,
     required this.receipt,
-    this.logoAsset = 'assets/logo.jpg',
+    this.logoAsset = 'assets/others/logo.png',
     this.appName,
     this.title,
     this.subtitle,

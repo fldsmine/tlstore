@@ -5,8 +5,10 @@ namespace App\Console\Commands;
 use App\Application\Actions\Marketplace\ListingEligibility;
 use App\Application\Actions\Moderation\DecideReviewSubmission;
 use App\Application\Money\CurrencyMinorUnits;
+use App\Application\Support\PackageAddonTrial;
 use App\Models\Admin;
 use App\Models\LedgerEntry;
+use App\Models\PackageAddon;
 use App\Models\ReferralReward;
 use App\Models\ReviewSubmission;
 use App\Models\ReviewTask;
@@ -183,18 +185,22 @@ class AutoApproveAppReviews extends Command
                                 ->exists();
 
                         if (! $hasActiveAddon) {
+                            // A member whose free trial just lapsed gets told
+                            // exactly that, not a generic "no add-on" wall.
+                            $reason = $this->addonRejectionReason((int) $submission->reviewer_id, $addon);
+
                             $decide->handle(
                                 $admin,
                                 $submission->fresh(),
                                 'rejected',
                                 'package_addon_required',
-                                'This review package requires an active package add-on. The submission was rejected because no active add-on was found.',
+                                $reason,
                                 $subscription->plan,
                             );
 
                             return [
                                 'status' => 'rejected',
-                                'reason' => 'This review package requires an active package add-on. The submission was rejected because no active add-on was found.',
+                                'reason' => $reason,
                             ];
                         }
                     }
@@ -302,6 +308,32 @@ class AutoApproveAppReviews extends Command
             max(is_numeric($value) ? (int) $value : 60, 0),
             525600
         );
+    }
+
+    /**
+     * Why this review is being rejected for a missing add-on.
+     *
+     * A lapsed free trial is the common case now, so it gets its own sentence
+     * pointing at buy-or-renew; everything else keeps the original wording —
+     * including a plan flagged for add-ons that has no row configured.
+     */
+    private function addonRejectionReason(int $userId, ?PackageAddon $addon): string
+    {
+        if ($addon === null) {
+            return 'This review package requires an active package add-on. The submission was rejected because no active add-on was found.';
+        }
+
+        $latest = UserPackageAddon::query()
+            ->where('user_id', $userId)
+            ->where('package_addon_id', $addon->id)
+            ->latest('ends_at')
+            ->first();
+
+        if ($latest !== null && (bool) $latest->is_trial && $latest->ends_at?->isPast()) {
+            return PackageAddonTrial::lapsedRejection($addon, $latest);
+        }
+
+        return 'This review package requires an active package add-on. The submission was rejected because no active add-on was found.';
     }
 
     /** @return array<int, array{question_key:string}> */

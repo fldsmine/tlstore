@@ -38,6 +38,12 @@ class ProxyPromptPlan {
     this.footerBrand = 'Trustlens Store',
     this.reviewAction = false,
     this.reviewActionLabel = 'Submit review anyway',
+    this.trialAvailable = false,
+    this.trialTitle = 'Free trial',
+    this.trialBody = '',
+    this.trialBadge = 'FREE',
+    this.trialActionLabel = 'START FREE TRIAL',
+    this.trialFootnote = 'One free trial per add-on.',
     this.features = const <ProxyPromptFeature>[
       ProxyPromptFeature(label: '2 Location', icon: Icons.location_on_rounded),
       ProxyPromptFeature(label: '1GB Bandwidth', icon: Icons.speed_rounded),
@@ -67,6 +73,26 @@ class ProxyPromptPlan {
   final List<ProxyPromptFeature> features;
   final String reviewActionLabel;
   final bool? reviewAction;
+
+  /// The member's one-time free-trial voucher for this add-on, if they hold
+  /// one. Only [ProxyAddonsDialog] draws the offer; the other prompts ignore
+  /// these fields so a caller can share one plan object between them.
+  final bool trialAvailable;
+
+  /// Headline, e.g. "Free 7-day Playstore trial".
+  final String trialTitle;
+
+  /// What the trial is worth and what happens when it ends.
+  final String trialBody;
+
+  /// Small pill on the trial card, e.g. "FREE".
+  final String trialBadge;
+
+  /// The card's primary button.
+  final String trialActionLabel;
+
+  /// Fine print under the trial button, e.g. the one-trial rule.
+  final String trialFootnote;
 }
 
 /// Tall proxy prompt matching the first reference image's vertical feature list.
@@ -171,12 +197,19 @@ class ProxyAddonsDialog extends StatelessWidget {
     required this.plan,
     required this.onPurchase,
     required this.onReview,
+    this.onTrial,
     this.closeOnPurchase = true,
   });
 
   final ProxyPromptPlan plan;
   final VoidCallback onPurchase;
   final VoidCallback onReview;
+
+  /// Redeem the member's free-trial voucher. The offer is only drawn when the
+  /// caller supplies this *and* the plan says a voucher is available, so the
+  /// same dialog keeps working for members who already used theirs.
+  final VoidCallback? onTrial;
+
   final bool closeOnPurchase;
 
   static Future<T?> show<T>({
@@ -184,6 +217,7 @@ class ProxyAddonsDialog extends StatelessWidget {
     required ProxyPromptPlan plan,
     required VoidCallback onPurchase,
     required VoidCallback onReview,
+    VoidCallback? onTrial,
     bool barrierDismissible = true,
     bool closeOnPurchase = true,
   }) => showDialog<T>(
@@ -193,6 +227,7 @@ class ProxyAddonsDialog extends StatelessWidget {
       plan: plan,
       onPurchase: onPurchase,
       onReview: onReview,
+      onTrial: onTrial,
       closeOnPurchase: closeOnPurchase,
     ),
   );
@@ -303,6 +338,14 @@ class ProxyAddonsDialog extends StatelessWidget {
                   ),
                 ),
               ),
+              if (plan.trialAvailable && onTrial != null) ...[
+                const SizedBox(height: 14),
+                _TrialOfferCard(
+                  plan: plan,
+                  onTrial: onTrial!,
+                  closeOnPurchase: closeOnPurchase,
+                ),
+              ],
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(16),
@@ -457,6 +500,122 @@ class ProxyAddonsDialog extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The member's one-time free-trial offer, drawn above the paid option.
+///
+/// It is a card of its own on purpose: the trial costs nothing, so it must not
+/// read as a discount on the price below it. The purchase button stays where it
+/// was — members who already used their trial just never see this card.
+class _TrialOfferCard extends StatelessWidget {
+  const _TrialOfferCard({
+    required this.plan,
+    required this.onTrial,
+    required this.closeOnPurchase,
+  });
+
+  final ProxyPromptPlan plan;
+  final VoidCallback onTrial;
+  final bool closeOnPurchase;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final green = _ProxyColors.green;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 13),
+      decoration: BoxDecoration(
+        color: _ProxyColors.greenLight,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: green.withValues(alpha: .38)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: green.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.card_giftcard_rounded,
+                  size: 19,
+                  color: green,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  plan.trialTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: _ProxyColors.greenDark,
+                  ),
+                ),
+              ),
+              if (plan.trialBadge.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: green,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    plan.trialBadge,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .6,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (plan.trialBody.isNotEmpty) ...[
+            const SizedBox(height: 9),
+            Text(
+              plan.trialBody,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: _ProxyColors.ink,
+                height: 1.38,
+              ),
+            ),
+          ],
+          const SizedBox(height: 11),
+          FilledButton.icon(
+            onPressed: () => _purchase(context, onTrial, closeOnPurchase),
+            icon: const Icon(Icons.bolt_rounded, size: 20),
+            label: Text(plan.trialActionLabel),
+            style: FilledButton.styleFrom(
+              backgroundColor: green,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(48),
+              textStyle: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+          if (plan.trialFootnote.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              plan.trialFootnote,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: _ProxyColors.muted,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

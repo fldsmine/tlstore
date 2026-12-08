@@ -30,8 +30,11 @@ return [
     | your mailers below. You may also add additional mailers if needed.
     |
     | Supported: "smtp", "sendmail", "ses", "ses-v2", "postmark", "log", "array",
-    | The configured "mailgun", "resend", and "mailjet" entries use SMTP relays.
     |            "failover", "roundrobin"
+    |
+    | The configured "mailgun", "resend" and "mailjet" entries use SMTP relays.
+    | "brevo" is a custom transport (App\Application\Mail\BrevoTransport) that
+    | posts to Brevo's transactional API over HTTPS; see docs/mail-brevo.md.
     |
     */
 
@@ -91,6 +94,18 @@ return [
             'username' => env('RESEND_SMTP_USERNAME', 'resend'),
             'password' => env('RESEND_API_KEY'),
             'timeout' => null,
+        ],
+
+        // Brevo (ex-Sendinblue) is called over HTTPS: the dashboard key
+        // (`xkeysib-…`) is an API key, not an SMTP password. The transport is
+        // registered in AppServiceProvider with Mail::extend('brevo', …).
+        // A host that cannot reach api.brevo.com can use the `smtp` mailer
+        // against smtp-relay.brevo.com instead; see docs/mail-brevo.md.
+        'brevo' => [
+            'transport' => 'brevo',
+            'api_key' => env('BREVO_API_KEY'),
+            'base_url' => env('BREVO_BASE_URL', 'https://api.brevo.com'),
+            'timeout' => (int) env('BREVO_TIMEOUT', 15),
         ],
 
         'sendmail' => [

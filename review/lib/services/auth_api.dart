@@ -15,6 +15,7 @@ class AuthException implements Exception {
     this.accountState,
     this.accountReason,
     this.supportEmail,
+    this.code,
   });
 
   final String message;
@@ -22,6 +23,13 @@ class AuthException implements Exception {
   final String? accountState;
   final String? accountReason;
   final String? supportEmail;
+
+  /// The machine-readable `code` a refusal carries, when it sends one.
+  ///
+  /// Today that is `platform_holiday`: the boards are closed and the message is
+  /// the holiday notice, so the screens answer with the holiday dialog instead
+  /// of an error banner.
+  final String? code;
 
   @override
   String toString() => message;
@@ -748,8 +756,58 @@ class AuthApi {
     token,
   );
 
+  /// Whether app reviews and ad shares are closed today (a public holiday).
+  ///
+  /// The payload always answers: `active` is false on a working day. The
+  /// listings screen asks before claiming a task, so the tap shows the holiday
+  /// dialog instead of a claim the server would refuse.
+  Future<Map<String, dynamic>> platformHoliday(String token) =>
+      get('platform-holiday', token);
+
   Future<Map<String, dynamic>> claimSocialFollow(String token, int handleId) =>
       post('me/social-handles/$handleId/follow', token, const {});
+
+  /// Today's sponsored tasks this member has not done yet.
+  ///
+  /// The response always carries `enabled`; when the feature is switched off
+  /// the list is empty and the dashboard hides the strip instead of showing an
+  /// error.
+  Future<Map<String, dynamic>> sponsoredTasks(String token) =>
+      get('sponsored-tasks', token);
+
+  /// One sponsored task, for a deep link or a reload of its page.
+  Future<Map<String, dynamic>> sponsoredTask(String token, Object taskId) =>
+      get('sponsored-tasks/${Uri.encodeComponent(taskId.toString())}', token);
+
+  /// Tells the server the task page is open: the approval rule measures the
+  /// time spent between this call and the proof upload.
+  Future<Map<String, dynamic>> openSponsoredTask(String token, Object taskId) =>
+      post(
+        'sponsored-tasks/${Uri.encodeComponent(taskId.toString())}/open',
+        token,
+        const {},
+      );
+
+  /// Uploads the proof image and queues the task for automatic approval.
+  ///
+  /// [spentSeconds] is only a fallback: the server prefers the time it measured
+  /// from the open call.
+  Future<Map<String, dynamic>> submitSponsoredTask({
+    required String token,
+    required Object taskId,
+    required Uint8List proofBytes,
+    required String fileName,
+    int? spentSeconds,
+  }) => postMultipart(
+    path: 'sponsored-tasks/${Uri.encodeComponent(taskId.toString())}/submit',
+    token: token,
+    fields: spentSeconds == null
+        ? const {}
+        : {'spent_seconds': '${spentSeconds < 0 ? 0 : spentSeconds}'},
+    fileField: 'proof',
+    fileBytes: proofBytes,
+    fileName: fileName,
+  );
 
   Future<Map<String, dynamic>> _loadSpotlights() async {
     String? cachedJson;
@@ -960,6 +1018,17 @@ class AuthApi {
   }) => post('package-addons/$addonId/purchase', token, {
     'idempotency_key': idempotencyKey,
   });
+
+  /// Redeem the member's one-time free-trial voucher for an add-on.
+  ///
+  /// The voucher is granted when a plan with `addons` activates and is spent
+  /// here; `data` is the trial entitlement, shaped like a purchase so callers
+  /// can treat both the same. A 422 means there was nothing to redeem (already
+  /// used, cleared by a purchase, or no plan) — show `message` as it is.
+  Future<Map<String, dynamic>> claimPackageAddonTrial({
+    required String token,
+    required int addonId,
+  }) => post('package-addons/$addonId/trial', token, const {});
 
   Future<Map<String, dynamic>> checkoutPackageAddon({
     required String token,
@@ -1352,6 +1421,7 @@ class AuthApi {
       throw AuthException(
         _messageFrom(decoded),
         unauthorized: response.statusCode == 401,
+        code: decoded['code']?.toString(),
       );
     return decoded;
   }
@@ -1624,6 +1694,7 @@ class AuthApi {
           accountState: decoded['account_state']?.toString(),
           accountReason: decoded['account_reason']?.toString(),
           supportEmail: decoded['support_email']?.toString(),
+          code: decoded['code']?.toString(),
         );
       }
       return decoded;

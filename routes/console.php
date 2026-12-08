@@ -28,3 +28,10 @@ Schedule::command('app:auto-approve-ad-shares')
 Schedule::command('app:auto-approve-app-reviews')
     ->everyMinute()
     ->withoutOverlapping();
+Schedule::command('app:auto-approve-sponsored-tasks')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+// Free proxy trials: warn two days out, close the ones that lapsed.
+Schedule::command('app:notify-package-addon-trials')
+    ->hourly()
+    ->withoutOverlapping();

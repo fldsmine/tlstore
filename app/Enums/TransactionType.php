@@ -16,6 +16,7 @@ enum TransactionType: string
     case RANK_EARNING = 'rank_earning';
     case VTU_PURCHASE = 'vtu_purchase';
     case CAMPAIGN_ORDER = 'campaign_order';
+    case SPONSORED_TASK = 'sponsored_task';
 
     public function getName(): string
     {
@@ -32,6 +33,7 @@ enum TransactionType: string
             self::SOCIAL_FOLLOW_REWARD => 'Social follow reward',
             self::APP_REVIEW => 'App Review',
             self::ADS_SHARE => 'Share Ads',
+            self::SPONSORED_TASK => 'Sponsored task',
         };
     }
 
@@ -56,7 +58,7 @@ enum TransactionType: string
 
     public function isCredit(): bool
     {
-        return in_array($this, [self::ADS_SHARE, self::APP_REVIEW, self::REFERRAL_BONUS, self::SOCIAL_FOLLOW_REWARD, self::RANK_EARNING], true);
+        return in_array($this, [self::ADS_SHARE, self::APP_REVIEW, self::REFERRAL_BONUS, self::SOCIAL_FOLLOW_REWARD, self::RANK_EARNING, self::SPONSORED_TASK], true);
     }
 
     public function icon(): string
@@ -74,6 +76,7 @@ enum TransactionType: string
             self::RANK_EARNING => 'ri-exchange-funds-line',
             self::VTU_PURCHASE => 'ri-shopping-bag-line',
             self::CAMPAIGN_ORDER => 'ri-megaphone-line',
+            self::SPONSORED_TASK => 'ri-share-forward-line',
         };
     }
 

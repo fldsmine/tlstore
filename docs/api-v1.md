@@ -73,12 +73,23 @@ second one.
 | `GET` | `/me/referral-code`, `/me/referrals` | View referral code and signups |
 | `GET` | `/listings/apps`, `/listings/ads` | List eligible campaigns; requires active marketplace subscription |
 | `GET` | `/listings/apps/{campaign}`, `/listings/ads/{ad}` | View eligible campaign detail and app screenshots |
-| `POST` | `/review-campaigns/{campaign}/claim` | Reserve an app-review slot; send an idempotency key |
+| `POST` | `/review-campaigns/{campaign}/claim` | Reserve an app-review slot; send an idempotency key. Answers `423` with `code: platform_holiday` on a public holiday |
 | `POST` | `/review-tasks/{task}/submit` | Submit questionnaire answers for human review |
 | `GET` | `/me/review-tasks`, `/me/review-submissions` | View claimed tasks and review decision status |
-| `POST` | `/ads/{ad}/claim` | Reserve an ad-share slot; send an idempotency key |
+| `POST` | `/ads/{ad}/claim` | Reserve an ad-share slot; send an idempotency key. Answers `423` with `code: platform_holiday` on a public holiday |
 | `POST` | `/ad-share-tasks/{task}/submit` | Submit public-post URL and optional screenshot |
 | `GET` | `/me/ad-share-tasks`, `/me/ad-share-events` | View share claims and manual verification status |
+| `GET` | `/platform-holiday` | Whether app reviews and ad shares are closed today (a public holiday) and the composed message members see. `active: false` on a working day — see `docs/public-holidays.md` |
+| `GET` | `/sponsored-tasks` | Today's platform-sponsored share tasks this member has not done. Answers `enabled: false` with an empty list when the feature is switched off |
+| `GET` | `/sponsored-tasks/{task}` | One sponsored task plus whether it is still available and this member's submission |
+| `POST` | `/sponsored-tasks/{task}/open` | Starts the server-side clock for the time-on-task rule |
+| `POST` | `/sponsored-tasks/{task}/submit` | Upload the proof image (`proof`, max 10 MB) and optional `spent_seconds`; the reward is decided automatically after the configured wait |
+| `GET` | `/package-addons` | The add-ons attached to the member's active marketplace packages, with the discounted `payable_price_minor` and the free-trial state (`trial`) |
+| `POST` | `/package-addons/{addon}/purchase` | Buy an add-on from top-up funds; clears an unused free-trial voucher |
+| `POST` | `/package-addons/checkout` | Start a gateway payment for an add-on |
+| `POST` | `/package-addons/{intent}/check` | Confirm a gateway payment for an add-on |
+| `POST` | `/package-addons/{addon}/trial` | Redeem the member's one-time free-trial voucher (`201` with the trial entitlement, `422` when nothing is left to redeem) — see `docs/package-addon-trials.md` |
+| `GET` | `/review-tasks/{task}/addon-check` | Whether this task's package needs an active add-on, its price and the member's free-trial state |
 | `POST`, `GET` | `/subscriptions`, `/me/subscriptions` | Purchase a configured plan from top-up funds and view subscriptions/entitlements. `POST /subscriptions` and `/subscriptions/checkout` refuse a sold-out plan with `422` and `code: subscription_plan_sold_out` (a `limited` plan still sells) |
 | `POST`, `GET` | `/topups/manual-deposits`, `/me/manual-deposits` | Upload bank-deposit proof and view status |
 | `GET` | `/wallets`, `/wallets/{wallet}/ledger` | View derived balances and ledger entries |
@@ -88,6 +99,11 @@ second one.
 | `GET`, `POST` | `/withdrawals` | View or submit withdrawals from earned wallets |
 | `GET`, `PATCH` | `/notifications`, `/notifications/{notification}/read` | In-app notification inbox |
 | `POST`, `DELETE` | `/devices`, `/devices/{device}` | Register/revoke push tokens |
+
+On a public holiday `GET /me/daily-tasks/{apps|ads}` returns an empty `data`
+list with `meta.reason = platform_holiday` and `meta.holiday` set to the same
+payload `/platform-holiday` serves, before any subscription or limit check.
+Submitting an already-claimed task is never blocked.
 
 Money in wallet and campaign workflow payloads uses integer minor units; `/currencies` provides precision by code. App listing and ad creative fields retain their listing representation. Withdrawal `amount_minor` is the requested payout amount; the configured percentage fee is reserved in addition. The withdrawal option's configured `min_withdrawal` is expressed in major currency units.
 

@@ -1,7 +1,7 @@
 # Admin module consoles
 
 The generic `/admin/modules/{module}` CRUD could only edit a handful of columns
-and required a full page reload for every action. Eight modules now have
+and required a full page reload for every action. Ten modules now have
 dedicated screens modelled on the Flutter admin area.
 
 | Web console | Route | Flutter reference |
@@ -14,6 +14,8 @@ dedicated screens modelled on the Flutter admin area.
 | Review questions | `/admin/console/review-questions` | `admin_review_templates_screen.dart` (question bank) |
 | App versions | `/admin/console/app-versions` | `admin_app_versions_screen.dart` |
 | Ranking levels | `/admin/console/rank-levels` | `admin_user_rankings_screen.dart` |
+| Sponsored tasks | `/admin/console/sponsored-tasks` | none yet — see [sponsored-tasks.md](sponsored-tasks.md) |
+| Sponsored submissions | `/admin/console/sponsored-submissions` | none yet — see [sponsored-tasks.md](sponsored-tasks.md) |
 
 Withdrawals are no longer a generic module: they have a dedicated queue with
 its own settlement flow, documented in [admin-withdrawals.md](admin-withdrawals.md).
@@ -257,6 +259,23 @@ Edit the resource definition in `ModuleConsoles`:
 The editor, validation and JSON payload all follow automatically. Columns that
 need the generic editor (uploads, JSON blobs the console does not model) should
 stay out of the field list and be documented as advanced fields.
+
+## Definition hooks beyond fields
+
+A definition is an array, and a few keys change how the shared controller and
+`consoles.js` treat a resource:
+
+| Key | Meaning |
+| --- | --- |
+| `creatable` / `editable` / `deletable` | `false` hides the button and makes the matching endpoint answer `403` (sponsored submissions are read-only) |
+| `search_scope` | `fn (Builder $query, string $term)` replaces the default column `like` loop when the search reaches a relation (a member's name is not a column on the submissions table) |
+| `delete_blocker` | `fn (Model $model): ?string` — a non-empty string refuses deletion with `409` and that message |
+| `delete_blocked` (+ `delete_blocked_reason`) | per-card flag that renders the Delete button disabled with the reason on hover |
+| `actions[...]['handler']` | `fn (Model $model, string $value, ?string $reason, ?Admin $admin): string` runs instead of the column write when a choice is more than one column (a sponsored-task verdict pays a wallet and notifies the member) |
+| `proof` | `{url, label, meta}` renders the `TLProof` preview button for an uploaded image |
+
+`status` on a card drives the status/decision dialog; `admin-dialogs.md`
+describes the `dialog` and `prompt` keys it understands.
 
 ## Ads: sponsor-written instructions
 

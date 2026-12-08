@@ -10,6 +10,7 @@ import 'core/links/referral_link.dart';
 import 'core/navigation/app_router.dart';
 import 'core/navigation/app_routes.dart';
 import 'core/navigation/auth_session.dart';
+import 'core/navigation/route_memory.dart';
 import 'core/navigation/url_strategy.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_theme_controller.dart';
@@ -30,9 +31,17 @@ void main() {
 
 /// What the first screen needs, resolved once before the router is created.
 class _Boot {
-  const _Boot({required this.introSeen, this.notice});
+  const _Boot({
+    required this.introSeen,
+    this.notice,
+    this.startLocation = AppRoutePaths.entry,
+  });
 
   final bool introSeen;
+
+  /// Where to open: `/` on the web (the address bar decides), the last page on
+  /// a phone that was closed mid-flow.
+  final String startLocation;
 
   /// Why an administrator impersonation hand-off failed, if it did.
   final String? notice;
@@ -57,6 +66,7 @@ class _TrustLensAppState extends State<TrustLensApp> {
   GoRouter? _router;
   Uri? _pendingLink;
   String? _lastHandledLink;
+  bool _routeMemoryAttached = false;
 
   @override
   void initState() {
@@ -87,6 +97,7 @@ class _TrustLensAppState extends State<TrustLensApp> {
   @override
   void dispose() {
     _appLinkSubscription?.cancel();
+    _router?.routerDelegate.removeListener(_rememberRoute);
     super.dispose();
   }
 
@@ -95,11 +106,16 @@ class _TrustLensAppState extends State<TrustLensApp> {
     final values = await Future.wait<Object?>([
       _session.api.restoreSession(),
       _storage.read(key: 'trustlens.intro_seen'),
+      RouteMemory.restore(),
     ]);
     final restored = values[0] as AuthResult?;
     if (restored != null) _session.signIn(restored);
 
-    return _Boot(introSeen: values[1] == 'true', notice: notice);
+    return _Boot(
+      introSeen: values[1] == 'true',
+      notice: notice,
+      startLocation: values[2] as String? ?? AppRoutePaths.entry,
+    );
   }
 
   /// An administrator can open the web app with `?impersonation=<code>`; the
@@ -121,6 +137,20 @@ class _TrustLensAppState extends State<TrustLensApp> {
     }
 
     return notice;
+  }
+
+  /// Keep the last page on disk so a phone that is closed mid-flow opens where
+  /// the user left off. The web build reads its address bar instead.
+  void _attachRouteMemory(GoRouter router) {
+    if (_routeMemoryAttached) return;
+    _routeMemoryAttached = true;
+    router.routerDelegate.addListener(_rememberRoute);
+  }
+
+  void _rememberRoute() {
+    final router = _router;
+    if (router == null) return;
+    RouteMemory.remember(router.state.uri);
   }
 
   /// Links that belong to a screen: Telegram hand-offs and referral shares.
@@ -199,7 +229,9 @@ class _TrustLensAppState extends State<TrustLensApp> {
             session: _session,
             introSeen: boot.introSeen,
             notice: boot.notice,
+            initialLocation: boot.startLocation,
           );
+          _attachRouteMemory(router);
           if (_pendingLink != null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) _flushLink();

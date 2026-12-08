@@ -23,13 +23,13 @@ import '../core/currency/money.dart';
 import '../core/utils/helper.dart';
 import '../features/history/presentation/widgets/activity_transaction_tile.dart';
 import '../features/social_follow/presentation/social_handles_dialog.dart';
+import '../features/sponsored_tasks/presentation/screens/sponsored_task_screen.dart';
 import '../features/wallets/presentation/wallet_detail_screens.dart';
 import '../services/auth_api.dart';
 import '../services/push_notification_service.dart';
 import '../widgets/auth_components.dart';
 import '../widgets/advanced_app_drawer.dart';
 import '../widgets/withdrawal_pin_sheet.dart';
-import 'frontend/landing_sreen.dart';
 import 'payment_details_setup_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -59,6 +59,10 @@ class _HomeScreenState extends State<HomeScreen>
   List<Map<String, dynamic>> _wallets = const [];
   List<Map<String, dynamic>> _transactions = const [];
   List<Map<String, dynamic>> _announcements = const [];
+  /// Today's sponsored tasks this member has not done, and whether the feature
+  /// is switched on at all. Both come from one call in [_loadDashboard].
+  List<Map<String, dynamic>> _sponsoredTasks = const [];
+  bool _sponsoredEnabled = true;
   Map<String, dynamic> _sessionUser = const {};
   final Set<int> _dismissedAnnouncements = {};
   bool _announcementDialogShowing = false;
@@ -345,9 +349,22 @@ class _HomeScreenState extends State<HomeScreen>
       final responses = await Future.wait([
         widget.api.wallets(widget.result.token),
         widget.api.accountHistory(widget.result.token, perPage: 5),
+        // Optional home content: a failure here must not blank the dashboard,
+        // so it resolves to `null` and the strip simply stays hidden.
+        widget.api
+            .sponsoredTasks(widget.result.token)
+            .catchError((Object _) => <String, dynamic>{}),
       ]);
       final wallets = responses[0] as List<Map<String, dynamic>>;
       final historyData = (responses[1] as Map<String, dynamic>)['data'];
+      final sponsored = responses[2] as Map<String, dynamic>;
+      final sponsoredData = sponsored['data'];
+      final sponsoredTasks = sponsoredData is List
+          ? sponsoredData
+                .whereType<Map>()
+                .map((row) => Map<String, dynamic>.from(row))
+                .toList()
+          : <Map<String, dynamic>>[];
       final transactions =
           historyData is Map<String, dynamic> && historyData['data'] is List
           ? (historyData['data'] as List)
@@ -359,6 +376,8 @@ class _HomeScreenState extends State<HomeScreen>
       setState(() {
         _wallets = wallets;
         _transactions = transactions;
+        _sponsoredTasks = sponsoredTasks;
+        _sponsoredEnabled = sponsored['enabled'] != false;
         _loading = false;
       });
       unawaited(_maybeShowSocialFollowDialog());
@@ -692,9 +711,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The URL-aware twin of [_pushPage]: open one of the app's routes above the
   /// shell, then refresh the dashboard with whatever the screen changed.
-  Future<void> _open(String location, {int navIndex = 0}) async {
+  Future<void> _open(String location, {int navIndex = 0, Object? extra}) async {
     setState(() => _selectedNav = navIndex);
-    await context.push<Object?>(location);
+    await context.push<Object?>(location, extra: extra);
     if (!mounted) return;
     setState(() => _selectedNav = 0);
     try {
@@ -821,6 +840,7 @@ class _HomeScreenState extends State<HomeScreen>
                   _buildAccountSetupCard(),
                   _buildInlineAnnouncements(),
                   _buildQuickAccess(),
+                  _buildSponsoredTasks(),
                   const SizedBox(height: 14),
                   _buildCategoryTabs(),
                   const SizedBox(height: 19),
@@ -1057,6 +1077,72 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  /// Today's sponsored tasks, above the task tabs.
+  ///
+  /// The whole block is hidden when the feature is switched off or nothing is
+  /// left for this member today, so the dashboard never carries an empty
+  /// heading. More than one task slides sideways.
+  Widget _buildSponsoredTasks() {
+    if (!_sponsoredEnabled || _sponsoredTasks.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bolt_rounded, color: scheme.primary, size: 19),
+              const SizedBox(width: 8),
+              Text(
+                'Sponsored tasks',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const Spacer(),
+              Text(
+                'Today only',
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 146,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.zero,
+              physics: const BouncingScrollPhysics(),
+              itemCount: _sponsoredTasks.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final task = _sponsoredTasks[index];
+                return _SponsoredTaskCard(
+                  task: task,
+                  onTap: () => unawaited(_openSponsoredTask(task)),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Opens the task page on its own URL, so a reload or a shared link reopens
+  /// the same task. The row is handed over as `extra` to save the round trip.
+  Future<void> _openSponsoredTask(Map<String, dynamic> task) async {
+    final id = task['id'];
+    if (id == null) return;
+
+    await _open('/sponsored-tasks/$id', extra: task);
+  }
+
   /// The dashboard is the root of the signed-in experience, so a stray back
   /// press used to kill the app with no confirmation. System back is intercepted
   /// here: it closes the drawer, returns to the home tab, and only exits after a
@@ -1216,17 +1302,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
           Expanded(
             child: GestureDetector(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LandingScreen(
-                      api: widget.api,
-                      isUser: _sessionUser,
-                      token: widget.result.token,
-                    ),
-                  ),
-                );
-              },
+              onTap: () => unawaited(_open(AppRoutePaths.explore)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2676,4 +2752,148 @@ class _HeaderCircleButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// One sponsored task in the dashboard strip.
+///
+/// Compact on purpose: the platform, the reward and the title are what the
+/// member decides on; everything else lives on the task page.
+class _SponsoredTaskCard extends StatelessWidget {
+  const _SponsoredTaskCard({required this.task, required this.onTap});
+
+  final Map<String, dynamic> task;
+  final VoidCallback onTap;
+
+  static (IconData, Color) _platform(String type) =>
+      switch (type.toLowerCase()) {
+        'telegram' => (Icons.send_rounded, const Color(0xFF229ED9)),
+        'instagram' => (Icons.camera_alt_rounded, const Color(0xFFE1306C)),
+        'tiktok' => (Icons.music_note_rounded, const Color(0xFF111111)),
+        'whatsapp' => (Icons.chat_rounded, const Color(0xFF25D366)),
+        'x' => (Icons.tag_rounded, const Color(0xFF111111)),
+        'youtube' => (Icons.play_circle_fill_rounded, const Color(0xFFFF0000)),
+        _ => (Icons.facebook_rounded, const Color(0xFF1877F2)),
+      };
+
+  String get _reward {
+    final currency = (task['currency'] ?? 'USD').toString().toUpperCase();
+    final amount = task['task_reward'];
+    final value = amount is num
+        ? amount
+        : num.tryParse(amount?.toString() ?? '') ?? 0;
+    final symbol = switch (currency) {
+      'NGN' => '₦',
+      'USD' => r'$',
+      'GBP' => '£',
+      'EUR' => '€',
+      'GHS' => '₵',
+      _ => '$currency ',
+    };
+    return '$symbol${value.toStringAsFixed(2)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, colour) = _platform((task['task_type'] ?? '').toString());
+    final platform = (task['task_type_label'] ?? '').toString();
+
+    return SizedBox(
+      width: 252,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE6EAE5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: colour.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(icon, color: colour, size: 20),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        platform.isEmpty ? 'Sponsored' : platform,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: mutedInk,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 12,
+                      color: mutedInk,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                Expanded(
+                  child: Text(
+                    (task['title'] ?? 'Sponsored task').toString(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.28,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE4F6E9),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 13,
+                        color: brandGreen,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        _reward,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: brandGreen,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

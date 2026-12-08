@@ -4,14 +4,18 @@ namespace App\Features\Subscriptions\Http\Controllers\Api\V1;
 
 use App\Application\Actions\Marketplace\ListingEligibility;
 use App\Application\Actions\PackageAddons\PurchasePackageAddon;
+use App\Application\Actions\PackageAddons\RedeemPackageAddonTrialCredit;
 use App\Application\Actions\Payments\InitializeGatewayTopup;
 use App\Application\Actions\Payments\VerifyGatewayTopup;
 use App\Application\Support\PackageAddonPriceQuote;
+use App\Application\Support\PackageAddonTrial;
 use App\Application\Support\PaymentGatewaySettings;
 use App\Application\Money\CurrencyMinorUnits;
 use App\Models\PackageAddon;
 use App\Models\PaymentIntent;
 use App\Models\ReviewTask;
+use App\Models\User;
+use App\Models\UserPackageAddonCredit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -33,6 +37,7 @@ final class PackageAddonController
                     'latest_entitlement' => $latest, 'listed_price_minor' => $addon->price_minor,
                     'payable_price_minor' => $quote->amountMinor($addon, $addon->currency),
                     'currency_minor_units' => CurrencyMinorUnits::precision($addon->currency),
+                    'trial' => $this->trialPayload($request->user(), $addon),
                     'checkout_options' => $addon->is_active ? $quote->optionsFor($addon) : []];
             })->filter()->values();
         return response()->json(['data' => $plans]);
@@ -58,6 +63,7 @@ final class PackageAddonController
             'listed_price_minor' => $addon->price_minor,
             'payable_price_minor' => $quote->amountMinor($addon, $addon->currency),
             'currency_minor_units' => CurrencyMinorUnits::precision($addon->currency),
+            'trial' => $this->trialPayload($request->user(), $addon),
             'entitlement' => $active, 'checkout_options' => $quote->optionsFor($addon),
         ]]);
     }
@@ -108,6 +114,65 @@ final class PackageAddonController
             'provider' => $paymentIntent->provider,
             'entitlement' => $paymentIntent->userPackageAddon()->with('addon.plan')->first(),
         ]]);
+    }
+
+    /**
+     * Start the free trial a member's voucher is worth.
+     *
+     * No money moves: the voucher buys `trial.days` of access and is marked used,
+     * so it can never be redeemed twice. The response has the same shape as a
+     * purchase (`data` = entitlement with `addon` and `plan`), so the app can
+     * treat both the same.
+     */
+    public function claimTrial(Request $request, PackageAddon $addon, RedeemPackageAddonTrialCredit $redeem): JsonResponse
+    {
+        $entitlement = $redeem->handle($request->user(), $addon);
+
+        return response()->json([
+            'data' => $entitlement->load('addon.plan'),
+            'message' => 'Free trial started. It runs until '.$entitlement->ends_at?->toDateString()
+                .'; buy or renew the add-on after that to keep reviewing.',
+        ], 201);
+    }
+
+    /**
+     * The free-trial state of one add-on for one member.
+     *
+     * `available` is what the app keys the "use your free trial" button on;
+     * `status` says why it is not available (`used`, `cleared`) so the dialog can
+     * explain itself instead of just hiding the offer.
+     *
+     * @return array<string, mixed>
+     */
+    private function trialPayload(User $user, PackageAddon $addon): array
+    {
+        $credit = UserPackageAddonCredit::query()
+            ->where('user_id', $user->id)
+            ->where('package_addon_id', $addon->id)
+            ->first();
+
+        $active = $user->packageAddons()
+            ->where('package_addon_id', $addon->id)
+            ->where('is_trial', true)
+            ->where('status', 'active')
+            ->where('starts_at', '<=', now())
+            ->where('ends_at', '>', now())
+            ->latest('ends_at')
+            ->first();
+
+        return [
+            'offered' => PackageAddonTrial::offered($addon),
+            'days' => PackageAddonTrial::days($addon),
+            'credit_minor' => PackageAddonTrial::creditMinor($addon),
+            'credit_currency' => strtoupper((string) ($addon->currency ?: 'USD')),
+            'credit_minor_units' => CurrencyMinorUnits::precision(strtoupper((string) ($addon->currency ?: 'USD'))),
+            'credit_label' => PackageAddonTrial::label($addon),
+            'available' => $credit !== null && $credit->isAvailable(),
+            'status' => $credit?->status,
+            'granted_at' => $credit?->granted_at,
+            'used_at' => $credit?->used_at,
+            'entitlement' => $active,
+        ];
     }
 
     public function mine(Request $request): JsonResponse

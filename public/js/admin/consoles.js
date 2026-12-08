@@ -24,9 +24,22 @@
     var searchTimer = null;
     var focusId = Number(window.TL_CONSOLE_FOCUS || 0);
 
+    // The list can be opened pre-filtered — a sponsored task links here with
+    // ?task=<id> — but only for a value the filter actually offers.
+    var initialQuery = new URLSearchParams(window.location.search);
+
     cfg.filters.forEach(function (filter) {
-        state[filter.key] = '';
+        var requested = initialQuery.get(filter.key);
+        state[filter.key] = requested
+            && filter.options
+            && Object.prototype.hasOwnProperty.call(filter.options, requested)
+            ? String(requested)
+            : '';
     });
+
+    if (initialQuery.get('sort') && Object.prototype.hasOwnProperty.call(cfg.sorts, initialQuery.get('sort'))) {
+        state.sort = initialQuery.get('sort');
+    }
 
     var $stats = $('#consoleStats'),
         $grid = $('#consoleGrid'),
@@ -43,6 +56,11 @@
         $save = $('#consoleSave'),
         $search = $('#consoleSearch'),
         $filters = $('#consoleFilters');
+
+    if (initialQuery.get('q')) {
+        state.q = String(initialQuery.get('q'));
+        $search.val(state.q);
+    }
 
     function csrf() {
         return $('meta[name="csrf-token"]').attr('content') || '';
@@ -202,14 +220,35 @@
         }).join('');
 
         // A status is a choice of three, not a switch: the card shows the
-        // current label and opens a dialog with the options.
+        // current label and opens a dialog with the options. A record that has
+        // no options left (a decided verdict, for instance) keeps the label and
+        // loses the button — a chip, not a control.
+        var statusHasOptions = item.status && item.status.options && item.status.options.length > 0;
         var status = item.status
             ? '<div class="console-status-row">'
                 + '<span class="console-status-label">' + esc(item.status.label || 'Availability') + '</span>'
-                + '<button type="button" class="console-status is-' + esc(item.status.tone || 'muted') + '"'
-                + ' data-console-status aria-haspopup="dialog" title="Change availability">'
-                + '<i></i>' + esc(item.status.value_label || '') + '<span aria-hidden="true">▾</span></button>'
+                + (statusHasOptions
+                    ? '<button type="button" class="console-status is-' + esc(item.status.tone || 'muted') + '"'
+                        + ' data-console-status aria-haspopup="dialog" title="Change ' + esc((item.status.label || 'status').toLowerCase()) + '">'
+                        + '<i></i>' + esc(item.status.value_label || '') + '<span aria-hidden="true">▾</span></button>'
+                    : '<span class="console-status is-' + esc(item.status.tone || 'muted') + ' is-static">'
+                        + '<i></i>' + esc(item.status.value_label || '') + '</span>')
                 + '</div>'
+            : '';
+
+        // An uploaded proof opens the shared preview dialog (zoom, save, open
+        // in a tab) instead of a bare new tab. The file is streamed from the
+        // private disk by its own admin route, so `url` is never /storage/...;
+        // `type` decides whether the dialog paints an <img> or offers the file
+        // (a PDF proof, for instance).
+        var proof = item.proof && item.proof.url
+            ? '<button type="button" class="button secondary small"'
+                + ' data-proof-url="' + esc(item.proof.url) + '"'
+                + ' data-proof-download="' + esc(item.proof.download_url || '') + '"'
+                + ' data-proof-type="' + esc(item.proof.type || 'image') + '"'
+                + ' data-proof-label="' + esc(item.proof.label || 'Proof') + '"'
+                + (item.proof.meta ? ' data-proof-meta="' + esc(item.proof.meta) + '"' : '')
+                + '>' + esc(item.proof.label || 'View proof') + '</button>'
             : '';
 
         var links = (item.links || []).map(function (link) {
@@ -218,8 +257,19 @@
                 + esc(link.label) + (link.external ? ' ↗' : '') + '</a>';
         }).join('');
 
+        // A row can refuse deletion on its own terms (a task whose proofs are
+        // still open); the button stays visible but stops being clickable, and
+        // says why on hover.
         var remove = cfg.deletable
-            ? '<button type="button" class="button danger small" data-console-delete>Delete</button>' : '';
+            ? (item.delete_blocked
+                ? '<button type="button" class="button danger small" disabled'
+                    + ' title="' + esc(item.delete_blocked_reason || 'This record still has open work, so it cannot be deleted.') + '">Delete</button>'
+                : '<button type="button" class="button danger small" data-console-delete>Delete</button>')
+            : '';
+
+        var edit = cfg.editable === false
+            ? ''
+            : '<button type="button" class="button secondary small" data-console-edit>Edit</button>';
 
         return '<article class="console-card" data-id="' + Number(item.id) + '" data-title="' + esc(item.title) + '">'
             + '<div class="console-card-top">' + media
@@ -229,8 +279,7 @@
             + progress
             + status
             + '<div class="console-card-foot"><div class="console-toggle-group">' + toggles + '</div>'
-            + '<div class="row-actions">' + links + '<button type="button" class="button secondary small" data-console-edit>Edit</button>'
-            + remove + '</div></div>'
+            + '<div class="row-actions">' + proof + links + edit + remove + '</div></div>'
             + '</article>';
     }
 
@@ -516,8 +565,9 @@
         } else {
             var type = field.type === 'number' || field.type === 'decimal' ? 'number'
                 : field.type === 'datetime' ? 'datetime-local'
-                    : field.type === 'url' ? 'url'
-                        : field.type === 'color' ? 'color' : 'text';
+                    : field.type === 'date' ? 'date'
+                        : field.type === 'url' ? 'url'
+                            : field.type === 'color' ? 'color' : 'text';
             var step = field.type === 'decimal' ? ' step="0.01"'
                 : field.type === 'number' ? ' step="1"' : '';
             var inputValue = value === null || value === undefined ? '' : value;
@@ -1137,16 +1187,67 @@
                 }).addClass('is-selected');
         });
 
+        // A definition may bring its own words for the dialog, and a note box
+        // beside the choice (a rejection reason, for instance). The note is
+        // posted as `reason` and only sent when it is not empty.
+        var dialog = status.dialog || {};
+        var prompt = status.prompt || null;
+        var noteInput = null;
+        var content = wrapper;
+
+        if (prompt) {
+            content = document.createElement('div');
+            content.appendChild(wrapper);
+
+            var noteField = document.createElement('label');
+            noteField.setAttribute('style', 'display:block;margin-top:14px');
+
+            var noteLabel = document.createElement('span');
+            noteLabel.textContent = prompt.label || 'Note';
+            noteLabel.setAttribute('style', 'display:block;font-weight:700;font-size:12px;margin-bottom:6px');
+
+            noteInput = document.createElement('textarea');
+            noteInput.rows = Number(prompt.rows || 2);
+            noteInput.maxLength = Number(prompt.max || 190);
+            noteInput.placeholder = prompt.placeholder || '';
+            noteInput.setAttribute('style', 'width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.16)');
+
+            noteField.appendChild(noteLabel);
+            noteField.appendChild(noteInput);
+            content.appendChild(noteField);
+        }
+
+        var label = (status.label || 'Status');
+        var confirmLabel = dialog.confirm
+            || (/availability/i.test(label)
+                ? 'Save availability'
+                : /decision/i.test(label) ? 'Save decision' : 'Save status');
+
         TLDialog.open({
-            title: 'Package availability',
-            message: 'What should “' + (item.title || 'this package') + '” say to buyers?',
-            detail: 'Restocked sells normally, limited warns buyers but keeps selling, sold out refuses the purchase.',
-            content: wrapper,
-            confirmLabel: 'Save availability',
-            cancelLabel: 'Keep as is'
+            title: dialog.title || ('Change ' + label.toLowerCase()),
+            message: dialog.message
+                || ('What should “' + (item.title || 'this record') + '” show now?'),
+            detail: dialog.detail
+                || ('Pick the state this ' + (cfg.noun || 'record') +
+                    ' should be in. The app and the public pages follow immediately.'),
+            content: content,
+            confirmLabel: confirmLabel,
+            cancelLabel: dialog.cancel || 'Keep as is'
         }).then(function (confirmed) {
             if (!confirmed || chosen === status.value) {
                 return;
+            }
+
+            var note = noteInput ? noteInput.value.trim() : '';
+
+            if (prompt && prompt.required && !note) {
+                toast('Please write a note first.', true);
+                return;
+            }
+
+            var body = { action: status.key || 'status', value: chosen };
+            if (note) {
+                body.reason = note;
             }
 
             var $card = $grid.find('.console-card[data-id="' + Number(id) + '"]');
@@ -1156,7 +1257,7 @@
                 url: cfg.endpoints.action.replace('__id__', id),
                 method: 'POST',
                 contentType: 'application/json',
-                data: JSON.stringify({ action: status.key || 'status', value: chosen })
+                data: JSON.stringify(body)
             })
                 .done(function (response) {
                     if (response.row) {

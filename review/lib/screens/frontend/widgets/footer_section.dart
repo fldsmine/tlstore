@@ -103,8 +103,7 @@ class _FooterSectionState extends State<FooterSection> {
                   child: child,
                 ),
                 child: Container(
-                width: 36,
-                height: 36,
+                height: 40,
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(10),
@@ -118,20 +117,11 @@ class _FooterSectionState extends State<FooterSection> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Image.asset(
-                    'assets/logo.jpg',
+                    'assets/others/logo.png',
                     fit: BoxFit.cover,
                   ),
                 ),
               ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'tlstore',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
               ),
             ],
           ),

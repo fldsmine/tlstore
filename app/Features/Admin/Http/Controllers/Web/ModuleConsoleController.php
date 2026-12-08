@@ -5,6 +5,8 @@ namespace App\Features\Admin\Http\Controllers\Web;
 use App\Application\Support\Uploads;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Features\Admin\Support\ModuleConsoles;
+use App\Features\Admin\Support\ProofPreview;
+use App\Models\SponsoredTaskSubmission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Dedicated consoles for the four catalog modules that the generic module CRUD
@@ -127,6 +130,7 @@ final class ModuleConsoleController
     {
         $definition = $this->definition($resource);
         $this->authorizeAccess($definition);
+        abort_unless((bool) ($definition['editable'] ?? true), 403, 'This console is read-only.');
 
         $model = $this->find($definition, $record);
 
@@ -153,6 +157,34 @@ final class ModuleConsoleController
             'message' => 'Changes saved.',
             'row' => $this->row($definition, $model->refresh()),
         ]);
+    }
+
+    /**
+     * Stream a sponsored task proof to the console.
+     *
+     * A member's proof is uploaded to the private disk
+     * (`storage/app/private/sponsored-task-proofs/...`), which the web server
+     * does not expose: `/storage/...` is only the *public* disk. Building the
+     * preview URL with `Media::url()` therefore produced a 404 and the console
+     * showed a broken image. Here the file is found on whichever upload disk
+     * holds it and streamed back inline — `?download=1` saves it instead.
+     */
+    public function sponsoredProof(Request $request, int $submission): StreamedResponse
+    {
+        $this->authorizeAccess();
+
+        $path = SponsoredTaskSubmission::query()->findOrFail($submission)->proof_path;
+        $disk = ProofPreview::disk($path);
+        $path = ProofPreview::path($path);
+
+        abort_if($disk === null || $path === '', 404);
+
+        $storage = Storage::disk($disk);
+        $headers = ['Cache-Control' => 'private, max-age=60'];
+
+        return $request->boolean('download')
+            ? $storage->download($path, null, $headers)
+            : $storage->response($path, null, $headers);
     }
 
     public function toggle(Request $request, string $resource, int $record): JsonResponse
@@ -213,6 +245,8 @@ final class ModuleConsoleController
         $payload = $request->validate([
             'action' => ['required', 'string', 'in:'.implode(',', array_keys($actions))],
             'value' => ['required', 'string'],
+            // Only the rich dialog sends a note; a plain choice does not.
+            'reason' => ['sometimes', 'nullable', 'string', 'max:190'],
         ]);
 
         /** @var array<string, mixed> $action */
@@ -225,7 +259,6 @@ final class ModuleConsoleController
             ]);
         }
 
-        $column = (string) $action['column'];
         $model = $this->find($definition, $record);
 
         $blocker = isset($definition['update_blocker']) ? ($definition['update_blocker'])($model) : null;
@@ -233,6 +266,34 @@ final class ModuleConsoleController
             return response()->json(['message' => $blocker], 409);
         }
 
+        // Some actions are more than a column write. When a definition brings
+        // its own handler — a sponsored-task verdict has to pay a wallet,
+        // notify the member and audit itself — the handler runs instead, and
+        // the card is re-read from the database afterwards.
+        if (isset($action['handler'])) {
+            $reason = isset($payload['reason']) && $payload['reason'] !== null
+                ? (string) $payload['reason']
+                : null;
+
+            $message = (string) ($action['handler'])(
+                $model,
+                (string) $payload['value'],
+                $reason,
+                Auth::guard('admin')->user(),
+            );
+
+            // Re-read through the definition's own query so the card is built
+            // with exactly the relations and counts the listing uses.
+            $fresh = ($definition['query']())->whereKey($model->getKey())->first() ?? $model->refresh();
+
+            return response()->json([
+                'message' => $message,
+                'row' => $this->row($definition, $fresh),
+                'stats' => ($definition['stats'])(),
+            ]);
+        }
+
+        $column = (string) $action['column'];
         $before = $model->only([$column]);
         $model->setAttribute($column, $payload['value'])->save();
         $this->audit->log('console.'.$resource.'.'.$payload['action'], $model, $before, $model->only([$column]));
@@ -260,7 +321,13 @@ final class ModuleConsoleController
         $before = $model->getAttributes();
 
         try {
-            $model->delete();
+            // A model may veto its own deletion (`deleting` listener); the
+            // console must say so instead of claiming the record is gone.
+            if ($model->delete() === false) {
+                return response()->json([
+                    'message' => 'This record keeps data that is still in use, so it cannot be deleted.',
+                ], 409);
+            }
         } catch (QueryException) {
             return response()->json([
                 'message' => 'This record is referenced by other data, so it cannot be deleted. Disable it instead.',
@@ -333,14 +400,21 @@ final class ModuleConsoleController
         ($definition['apply'])($query, $filters);
 
         if ($filters['q'] !== '') {
-            $term = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $filters['q']).'%';
-            $columns = (array) $definition['search'];
+            if (isset($definition['search_scope'])) {
+                // A member's name is not a column on the submissions table,
+                // so some consoles bring their own clause instead of a list
+                // of column names.
+                ($definition['search_scope'])($query, $filters['q']);
+            } else {
+                $term = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $filters['q']).'%';
+                $columns = (array) $definition['search'];
 
-            $query->where(function (Builder $nested) use ($columns, $term): void {
-                foreach ($columns as $column) {
-                    $nested->orWhere($column, 'like', $term);
-                }
-            });
+                $query->where(function (Builder $nested) use ($columns, $term): void {
+                    foreach ($columns as $column) {
+                        $nested->orWhere($column, 'like', $term);
+                    }
+                });
+            }
         }
 
         return $query;

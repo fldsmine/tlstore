@@ -15,8 +15,11 @@ foreach ($name in $firebaseDefaults.Keys) {
     }
 }
 
+# The bundle is served at the root of WEB_APP_URL (web.tlstore.org), so the
+# base must be '/'. A /web/ base makes Flutter resolve every route under
+# /web/ and turns the storage folder name into part of the public URL.
 $flutterArgs = @(
-    'build', 'web', '--release', '--base-href=/web/'
+    'build', 'web', '--release', '--base-href=/'
 )
 foreach ($name in $firebaseDefaults.Keys) {
     $value = [Environment]::GetEnvironmentVariable($name)

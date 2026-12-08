@@ -57,7 +57,7 @@
 <div class="tab-hint">
     <p>{{ $activeTabMeta['description'] }}</p>
     @if(! empty($activeTabMeta['link']))
-        <a class="button secondary small" href="{{ route($activeTabMeta['link']['route']) }}">{{ $activeTabMeta['link']['label'] }}</a>
+        <a class="button secondary small" href="{{ route($activeTabMeta['link']['route'], $activeTabMeta['link']['parameters'] ?? []) }}">{{ $activeTabMeta['link']['label'] }}</a>
     @endif
 </div>
 

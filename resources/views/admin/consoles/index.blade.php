@@ -49,6 +49,8 @@
     .console-status{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:5px 11px;font-size:10px;font-weight:900;cursor:pointer;transition:.15s}
     .console-status i{width:7px;height:7px;border-radius:50%;background:#c3d0c8;display:inline-block}
     .console-status:hover{border-color:#8dc2a5;transform:translateY(-1px)}
+    .console-status.is-static{cursor:default;transform:none}
+    .console-status.is-static:hover{border-color:var(--line);transform:none}
     .console-status.is-green{background:#e9f7ef;border-color:#bfe3cd;color:#08683f}
     .console-status.is-green i{background:#12a266;box-shadow:0 0 0 3px rgba(18,162,102,.15)}
     .console-status.is-gold{background:#fff6e0;border-color:#eed9a6;color:#7a5800}

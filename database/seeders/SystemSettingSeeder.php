@@ -109,9 +109,17 @@ class SystemSettingSeeder extends Seeder
             'withdrawal.wallet.referral' => [['active' => true], false],
             'withdrawal.wallet.bonus' => [['active' => false], false],
 
+            // --- sponsored tasks -------------------------------------------
+            // Platform-run share tasks every signed-in member may do. On for
+            // now; the console switch hides the strip when it is off.
+            'sponsored_tasks.enabled' => [true, true],
+
             // --- app auto-approval delays (minutes) ----------------------
             'app.auto_approve_ads.delay_minutes' => [4, false],
             'app.auto_approve_reviews.delay_minutes' => [7, false],
+            'app.auto_approve_sponsor_task.delay_minutes' => [30, false],
+            // Least time on the task page (seconds) before a proof is approved.
+            'app.auto_approve_sponsor_task.spent_time' => [60, false],
 
             // --- user campaign order pricing (amounts are NGN per action) --
             'campaign.services' => [[

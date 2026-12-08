@@ -2,9 +2,16 @@
 
 namespace App\Features\Admin\Http\Controllers\Web;
 
+use App\Application\Actions\Moderation\AutoPayWithdrawal;
+use App\Application\Actions\Moderation\MarkWithdrawalsProcessing;
+use App\Application\Actions\Moderation\RefreshWithdrawalPayoutStatus;
 use App\Application\Actions\Moderation\SettleWithdrawal;
+use App\Application\Export\WithdrawalPaymentSheet;
 use App\Application\Money\CurrencyMinorUnits;
+use App\Application\Withdrawals\PayoutInstruction;
+use App\Application\Withdrawals\WithdrawalProviders;
 use App\Enums\WithdrawalRequestStatus;
+use App\Models\Admin;
 use App\Models\AuditLog;
 use App\Models\WithdrawalOption;
 use App\Models\WithdrawalRequest;
@@ -36,7 +43,26 @@ final class WithdrawalAdminController
 
     private const STATUSES = ['pending', 'processing', 'paid', 'rejected', 'failed', 'cancelled'];
 
-    public function __construct(private readonly SettleWithdrawal $settleWithdrawal) {}
+    /**
+     * How many requests one "Auto pay all" run attempts.
+     *
+     * Each payout is several provider calls (onboarding the first time), and a
+     * PHP request has to finish inside the web timeout. The rest are reported
+     * back, so the operator runs it again rather than the batch dying half-way.
+     */
+    private const MAX_AUTO_PAY = 10;
+
+    /** Batch endpoints accept a page's worth of selections, not a whole table. */
+    private const MAX_SELECTION = 100;
+
+    public function __construct(
+        private readonly SettleWithdrawal $settleWithdrawal,
+        private readonly MarkWithdrawalsProcessing $markProcessing,
+        private readonly AutoPayWithdrawal $autoPayWithdrawal,
+        private readonly RefreshWithdrawalPayoutStatus $refreshPayoutStatus,
+        private readonly WithdrawalProviders $providers,
+        private readonly WithdrawalPaymentSheet $paymentSheet,
+    ) {}
 
     public function index(): View
     {
@@ -48,6 +74,7 @@ final class WithdrawalAdminController
             'statuses' => $this->statusOptions(),
             'methods' => $this->methodOptions(),
             'currencies' => $this->currencyOptions(),
+            'autoPay' => $this->autoPayMeta(),
         ]);
     }
 
@@ -82,6 +109,7 @@ final class WithdrawalAdminController
             'stats' => $this->stats(),
             'status_counts' => $this->statusCounts(),
             'filters' => $filters,
+            'auto_pay' => $this->autoPayMeta(),
         ]);
     }
 
@@ -183,6 +211,360 @@ final class WithdrawalAdminController
                 : 'Withdrawal rejected and the reserved funds were released.',
             'row' => $this->row($settled->load(['user:id,full_name,username,email', 'option:id,name,option_id,currency', 'wallet:id,wallet_type,currency', 'processedByAdmin:id,full_name'])),
             'stats' => $this->stats(),
+        ]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Batch payout actions
+    // -----------------------------------------------------------------------
+
+    /**
+     * Mark selected pending requests as `processing` — "finance is paying this".
+     * The money has not moved and the reservation is untouched.
+     */
+    public function bulkProcessing(Request $request): JsonResponse
+    {
+        $this->authorizeAccess();
+
+        $result = $this->markProcessing->handle($this->admin(), $this->selectedIds($request));
+
+        return response()->json([
+            'message' => $this->bulkMessage($result['updated'], $result['skipped'], 'moved to processing'),
+            'updated' => $result['updated'],
+            'skipped' => $result['skipped'],
+            'rows' => $this->rowsByIds($result['updated']),
+            'stats' => $this->stats(),
+            'status_counts' => $this->statusCounts(),
+        ]);
+    }
+
+    /**
+     * Reject selected requests. Each one is settled through the domain action,
+     * so the reserved funds go back to the wallet exactly as a single rejection.
+     */
+    public function bulkReject(Request $request): JsonResponse
+    {
+        $this->authorizeAccess();
+
+        $payload = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_SELECTION],
+            'ids.*' => ['integer'],
+            'reason' => ['required', 'string', 'min:3', 'max:2000'],
+        ]);
+
+        $admin = $this->admin();
+        $reason = trim((string) $payload['reason']);
+        $updated = [];
+        $skipped = [];
+
+        foreach ($this->normaliseIds($payload['ids']) as $id) {
+            $record = WithdrawalRequest::query()->find($id);
+
+            if ($record === null) {
+                $skipped[] = ['id' => $id, 'reason' => 'This request no longer exists.'];
+
+                continue;
+            }
+
+            if (! in_array($this->statusValue($record), ['pending', 'processing'], true)) {
+                $skipped[] = ['id' => $id, 'reason' => 'Only an open request can be rejected.'];
+
+                continue;
+            }
+
+            try {
+                $this->settleWithdrawal->handle($admin, $record, 'rejected', null, $reason);
+                $updated[] = $id;
+            } catch (ValidationException $exception) {
+                $skipped[] = ['id' => $id, 'reason' => (string) ($exception->validator->errors()->first() ?: 'This request could not be rejected.')];
+            }
+        }
+
+        return response()->json([
+            'message' => $this->bulkMessage($updated, $skipped, 'rejected and refunded'),
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'rows' => $this->rowsByIds($updated),
+            'stats' => $this->stats(),
+            'status_counts' => $this->statusCounts(),
+        ]);
+    }
+
+    /**
+     * Mark selected open requests as paid — the batch behind "I have already
+     * sent these transfers".
+     *
+     * Each one is settled through the domain action, so a batch of twelve posts
+     * twelve reservations, notifies twelve members and writes twelve audit
+     * entries, exactly as twelve single clicks would. A request that is no longer
+     * open is skipped with its reason instead of failing the whole run.
+     */
+    public function bulkPaid(Request $request): JsonResponse
+    {
+        $this->authorizeAccess();
+
+        $payload = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_SELECTION],
+            'ids.*' => ['integer'],
+            'provider_reference' => ['nullable', 'string', 'max:191'],
+        ]);
+
+        $admin = $this->admin();
+        $reference = trim((string) ($payload['provider_reference'] ?? ''));
+        $updated = [];
+        $skipped = [];
+
+        foreach ($this->normaliseIds($payload['ids']) as $id) {
+            $record = WithdrawalRequest::query()->find($id);
+
+            if ($record === null) {
+                $skipped[] = ['id' => $id, 'reason' => 'This request no longer exists.'];
+
+                continue;
+            }
+
+            if (! in_array($this->statusValue($record), ['pending', 'processing'], true)) {
+                $skipped[] = ['id' => $id, 'reason' => 'Only an open request can be marked paid.'];
+
+                continue;
+            }
+
+            try {
+                $this->settleWithdrawal->handle($admin, $record, 'paid', $reference !== '' ? $reference : null, null);
+                $updated[] = $id;
+            } catch (ValidationException $exception) {
+                $skipped[] = ['id' => $id, 'reason' => (string) ($exception->validator->errors()->first() ?: 'This request could not be marked paid.')];
+            }
+        }
+
+        return response()->json([
+            'message' => $this->bulkMessage($updated, $skipped, 'marked paid'),
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'rows' => $this->rowsByIds($updated),
+            'stats' => $this->stats(),
+            'status_counts' => $this->statusCounts(),
+        ]);
+    }
+
+    /**
+     * Download selected requests' payment details as an Excel workbook, then —
+     * when asked — move them forward in the same click:
+     *
+     *   `mark=none`        a plain export (records, audit only);
+     *   `mark=processing`  the pending ones become `processing`;
+     *   `mark=paid`        the processing ones are marked paid.
+     *
+     * The workbook is built before any status changes, so a failure to build
+     * cannot leave the console claiming a batch was handed to finance. POST (not
+     * GET) because the same call changes statuses and must carry the CSRF token.
+     */
+    public function download(Request $request): \Symfony\Component\HttpFoundation\Response
+    {
+        $this->authorizeAccess();
+
+        $payload = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:300'],
+            'ids.*' => ['integer'],
+            'mark' => ['nullable', 'in:none,processing,paid'],
+        ]);
+
+        $mark = (string) ($payload['mark'] ?? 'none');
+        $admin = $this->admin();
+        $ids = $this->normaliseIds($payload['ids']);
+
+        $records = WithdrawalRequest::query()
+            ->with(['user:id,full_name,username,email,country_code', 'option:id,name,option_id,currency'])
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get();
+
+        $rows = collect();
+        $skipped = [];
+
+        foreach ($records as $record) {
+            $status = $this->statusValue($record);
+            $currency = strtoupper((string) $record->currency);
+
+            if (PayoutInstruction::railFor($record) !== 'bank_transfer') {
+                $skipped[] = ['id' => (int) $record->id, 'reason' => 'Not a bank transfer request, so it is not in the payout sheet.'];
+
+                continue;
+            }
+
+            if ($currency !== 'NGN') {
+                $skipped[] = ['id' => (int) $record->id, 'reason' => 'Only NGN requests are in the payout sheet (this one is '.$currency.').'];
+
+                continue;
+            }
+
+            if ($mark === 'processing' && $status !== 'pending') {
+                $skipped[] = ['id' => (int) $record->id, 'reason' => 'Only a pending request can be marked processing.'];
+
+                continue;
+            }
+
+            if ($mark === 'paid' && $status !== 'processing') {
+                $skipped[] = ['id' => (int) $record->id, 'reason' => 'Only a processing request can be marked paid from a download.'];
+
+                continue;
+            }
+
+            $rows->push($record);
+        }
+
+        if ($rows->isEmpty()) {
+            return response()->json([
+                'message' => 'Nothing in that selection can be paid: '.($skipped[0]['reason'] ?? 'no bank transfer requests were selected.'),
+                'skipped' => $skipped,
+            ], 422);
+        }
+
+        $filename = $this->paymentSheet->filename($mark === 'none' ? 'export' : $mark, $rows->count());
+        $bytes = $this->paymentSheet->build($rows, $skipped)->toString();
+
+        $marked = [];
+        if ($mark === 'processing') {
+            $result = $this->markProcessing->handle($admin, $rows->pluck('id')->map(fn ($id): int => (int) $id)->all());
+            $marked = $result['updated'];
+            $skipped = array_merge($skipped, $result['skipped']);
+        } elseif ($mark === 'paid') {
+            foreach ($rows as $record) {
+                try {
+                    $this->settleWithdrawal->handle($admin, $record, 'paid', null, null);
+                    $marked[] = (int) $record->id;
+                } catch (ValidationException $exception) {
+                    $skipped[] = ['id' => (int) $record->id, 'reason' => (string) ($exception->validator->errors()->first() ?: 'This request could not be marked paid.')];
+                }
+            }
+        }
+
+        AuditLog::query()->create([
+            'actor_admin_id' => $admin->id,
+            'action' => $mark === 'none' ? 'withdrawal.exported' : 'withdrawal.exported_and_'.$mark,
+            'entity_type' => 'withdrawal_batch',
+            'entity_id' => $filename,
+            'after_values' => [
+                'ids' => $rows->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+                'marked' => $marked,
+                'skipped' => array_column($skipped, 'id'),
+                'rows' => $rows->count(),
+                'mark' => $mark,
+            ],
+            'created_at' => now(),
+        ]);
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Content-Length' => (string) strlen($bytes),
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            'X-Download-Filename' => $filename,
+            'X-Withdrawal-Rows' => (string) $rows->count(),
+            'X-Withdrawal-Marked' => (string) count($marked),
+            'X-Withdrawal-Skipped' => (string) count($skipped),
+        ]);
+    }
+
+    /** Pay one processing request through the active payout provider. */
+    public function autoPay(int $withdrawal): JsonResponse
+    {
+        $this->authorizeAccess();
+
+        $record = WithdrawalRequest::query()->findOrFail($withdrawal);
+        $result = $this->autoPayWithdrawal->handle($this->admin(), $record);
+
+        return response()->json([
+            'message' => $result['paid']
+                ? 'Payout released. '.$result['message']
+                : 'Auto pay did not release a payout. '.$result['message'],
+            'result' => $result,
+            'row' => $this->rowsByIds([$result['id']])[0] ?? null,
+            'stats' => $this->stats(),
+            'status_counts' => $this->statusCounts(),
+        ]);
+    }
+
+    /**
+     * Pay every selected processing request, up to {@see self::MAX_AUTO_PAY}.
+     *
+     * A refusal never aborts the run: each request is attempted on its own, so a
+     * member with an unusable bank account cannot stop the rest of the batch.
+     */
+    public function autoPayAll(Request $request): JsonResponse
+    {
+        $this->authorizeAccess();
+
+        $payload = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_SELECTION],
+            'ids.*' => ['integer'],
+        ]);
+
+        if (! $this->providers->enabled()) {
+            return response()->json([
+                'message' => 'Automatic payouts are switched off in System settings → Withdrawals.',
+                'results' => [],
+            ], 422);
+        }
+
+        $ids = $this->normaliseIds($payload['ids']);
+        $admin = $this->admin();
+
+        $candidates = WithdrawalRequest::query()
+            ->with(['user:id,full_name,username,email,country_code', 'option:id,name,option_id,currency'])
+            ->whereIn('id', $ids)
+            ->where('status', 'processing')
+            ->orderBy('id')
+            ->get();
+
+        $batch = $candidates->take(self::MAX_AUTO_PAY);
+        $deferred = $candidates->slice(self::MAX_AUTO_PAY)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+
+        $results = [];
+        $paid = 0;
+
+        foreach ($batch as $record) {
+            $result = $this->autoPayWithdrawal->handle($admin, $record);
+            $results[] = $result;
+
+            if ($result['paid']) {
+                $paid++;
+            }
+        }
+
+        $attempted = $batch->count();
+        $message = $attempted === 0
+            ? 'None of the selected requests is in processing, so nothing was sent.'
+            : sprintf('Auto pay: %d of %d paid.', $paid, $attempted);
+
+        if ($deferred !== []) {
+            $message .= ' '.count($deferred).' left for the next run.';
+        }
+
+        return response()->json([
+            'message' => $message,
+            'results' => $results,
+            'paid' => $paid,
+            'attempted' => $attempted,
+            'deferred' => $deferred,
+            'rows' => $this->rowsByIds($ids),
+            'stats' => $this->stats(),
+            'status_counts' => $this->statusCounts(),
+        ]);
+    }
+
+    /** Pull the provider's latest answer for a payout that was already released. */
+    public function payoutStatus(int $withdrawal): JsonResponse
+    {
+        $this->authorizeAccess();
+
+        $record = WithdrawalRequest::query()->findOrFail($withdrawal);
+        $payout = $this->refreshPayoutStatus->handle($this->admin(), $record);
+
+        return response()->json([
+            'message' => $payout['message'],
+            'payout' => $payout,
+            'row' => $this->rowsByIds([(int) $record->id])[0] ?? null,
         ]);
     }
 
@@ -380,6 +762,7 @@ final class WithdrawalAdminController
         $currency = strtoupper((string) $withdrawal->currency);
         $fee = (int) $withdrawal->fee_minor;
         $amount = (int) $withdrawal->amount_minor;
+        $auto = $this->autoPayState($withdrawal, $status);
 
         return [
             'id' => (int) $withdrawal->id,
@@ -406,7 +789,20 @@ final class WithdrawalAdminController
             'processed_by' => (string) ($withdrawal->processedByAdmin?->full_name ?? ''),
             'provider_reference' => (string) ($withdrawal->provider_reference ?? ''),
             'failure_reason' => (string) ($withdrawal->failure_reason ?? ''),
-            'can_settle' => $status === 'pending',
+            'auto' => [
+                'provider' => (string) ($withdrawal->auto_provider ?? ''),
+                'status' => (string) ($withdrawal->auto_pay_status ?? ''),
+                'reference' => (string) ($withdrawal->auto_pay_reference ?? ''),
+                'message' => (string) ($withdrawal->auto_pay_message ?? ''),
+                'attempts' => (int) ($withdrawal->auto_pay_attempts ?? 0),
+                'attempted_at' => $withdrawal->auto_pay_attempted_at?->format('d M Y H:i'),
+            ],
+            // Both open states can still be paid or rejected; `pending` can also
+            // be claimed as `processing`, and `processing` can be auto paid.
+            'can_settle' => in_array($status, ['pending', 'processing'], true),
+            'can_process' => $status === 'pending',
+            'can_auto_pay' => $auto['available'],
+            'auto_pay_reason' => $auto['reason'],
         ];
     }
 
@@ -452,9 +848,11 @@ final class WithdrawalAdminController
             'requested_at_full' => $withdrawal->requested_at?->format('d M Y, H:i'),
             'processed_at_full' => $withdrawal->processed_at?->format('d M Y, H:i'),
             'idempotency_key' => (string) ($withdrawal->idempotency_key ?? ''),
-            'note' => $withdrawal->status instanceof WithdrawalRequestStatus && $withdrawal->status === WithdrawalRequestStatus::Pending
-                ? 'Marking paid posts the reservation and notifies the user. Rejecting releases the reserved funds back to the wallet.'
-                : null,
+            'note' => match (true) {
+                $withdrawal->status === WithdrawalRequestStatus::Pending => 'Marking paid posts the reservation and notifies the user. Rejecting releases the reserved funds back to the wallet.',
+                $withdrawal->status === WithdrawalRequestStatus::Processing => 'This payout is in progress. Auto pay sends it to the active provider; a refusal keeps it here with the provider\'s reason.',
+                default => null,
+            },
         ]);
     }
 
@@ -491,6 +889,156 @@ final class WithdrawalAdminController
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // Batch helpers
+    // -----------------------------------------------------------------------
+
+    private function admin(): Admin
+    {
+        /** @var Admin $admin */
+        $admin = Auth::guard('admin')->user();
+
+        return $admin;
+    }
+
+    private function statusValue(WithdrawalRequest $withdrawal): string
+    {
+        return $withdrawal->status instanceof WithdrawalRequestStatus
+            ? $withdrawal->status->value
+            : (string) $withdrawal->status;
+    }
+
+    /**
+     * Whether auto pay can run for this request, and the sentence to show when
+     * it cannot. Only `processing` requests are offered it: `pending` has not
+     * been claimed by finance yet.
+     *
+     * @return array{available: bool, reason: ?string, provider: ?string}
+     */
+    private function autoPayState(WithdrawalRequest $withdrawal, string $status): array
+    {
+        if ($status !== 'processing') {
+            return [
+                'available' => false,
+                'reason' => 'Only a processing request can be paid automatically.',
+                'provider' => null,
+            ];
+        }
+
+        $check = $this->providers->check($withdrawal);
+
+        return [
+            'available' => (bool) $check['ok'],
+            'reason' => $check['reason'],
+            'provider' => $check['provider'],
+        ];
+    }
+
+    /** What the console needs to know about auto pay before it offers it. */
+    private function autoPayMeta(): array
+    {
+        $active = $this->providers->active();
+
+        return [
+            'enabled' => $this->providers->enabled(),
+            'available' => $active !== null,
+            'provider' => $active?->label(),
+            'provider_key' => $active?->key(),
+            'configured' => $this->providers->configuredLabels(),
+            'max_batch' => self::MAX_AUTO_PAY,
+            'rules' => 'Bank transfer · NGN only',
+        ];
+    }
+
+    /**
+     * @return list<int>
+     *
+     * @throws ValidationException when nothing usable was selected
+     */
+    private function selectedIds(Request $request): array
+    {
+        $payload = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_SELECTION],
+            'ids.*' => ['integer'],
+        ]);
+
+        $ids = $this->normaliseIds($payload['ids']);
+
+        if ($ids === []) {
+            throw ValidationException::withMessages(['ids' => 'Select at least one request.']);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @return list<int>
+     */
+    private function normaliseIds(array $ids): array
+    {
+        return collect($ids)
+            ->map(static fn ($id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The rows for a set of ids, in the order they were given.
+     *
+     * @param  list<int>  $ids
+     * @return list<array<string, mixed>>
+     */
+    private function rowsByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $records = WithdrawalRequest::query()
+            ->with([
+                'user:id,full_name,username,email,country_code',
+                'option:id,name,option_id,currency',
+                'wallet:id,wallet_type,currency',
+                'processedByAdmin:id,full_name',
+            ])
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy(static fn (WithdrawalRequest $record): int => (int) $record->id);
+
+        $rows = [];
+        foreach ($ids as $id) {
+            $record = $records->get($id);
+
+            if ($record !== null) {
+                $rows[] = $this->row($record);
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<int>  $updated
+     * @param  list<array{id: int, reason: string}>  $skipped
+     */
+    private function bulkMessage(array $updated, array $skipped, string $verb): string
+    {
+        $count = count($updated);
+        $message = $count === 0
+            ? 'Nothing was changed'
+            : $count.' request'.($count === 1 ? '' : 's').' '.$verb;
+        $message .= '.';
+
+        if ($skipped !== []) {
+            $message .= ' '.count($skipped).' skipped: '.$skipped[0]['reason'];
+        }
+
+        return $message;
+    }
 
     /**
      * @return array<string, string>

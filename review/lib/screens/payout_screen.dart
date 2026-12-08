@@ -877,10 +877,10 @@ class _PayoutScreenState extends State<PayoutScreen> {
   Widget _progressHeader() {
     final colors = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('YOUR EARNINGS, YOUR WAY', style: TextStyle(color: colors.primary,
+      Text("You've Earned It. Claim It.", style: TextStyle(color: colors.primary,
           fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 2)),
       const SizedBox(height: 8),
-      const Text('A little closer to payday.', style: TextStyle(
+      const Text('Your Next Reward Starts Here.', style: TextStyle(
           fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.8)),
       const SizedBox(height: 20),
       Semantics(label: 'Step ${_step + 1} of 4: ${_stepNames[_step]}', child: Row(
@@ -1220,7 +1220,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
             letterSpacing: 1, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         _feeLine('Withdrawal amount', _enteredAmount > 0 ? _displayMoney(_enteredAmount) : '—'),
-        _feeLine('Method fee (${_feeRate.toStringAsFixed(2)}%)', _enteredAmount > 0 ? '− ${_displayMoney(_fee)}' : '—'),
+        _feeLine('PAYE Tax (${_feeRate.toStringAsFixed(2)}%)', _enteredAmount > 0 ? '− ${_displayMoney(_fee)}' : '—'),
         Divider(height: 22, color: colors.outlineVariant),
         _feeLine('Estimated payout', _enteredAmount > 0 ? _displayMoney(math.max(0, _enteredAmount - _fee).toDouble()) : '—', bold: true),
         const SizedBox(height: 6),

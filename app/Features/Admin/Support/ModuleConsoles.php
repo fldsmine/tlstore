@@ -2,6 +2,7 @@
 
 namespace App\Features\Admin\Support;
 
+use App\Application\Actions\SponsoredTasks\DecideSponsoredTaskSubmission;
 use App\Application\Money\CurrencyMinorUnits;
 use App\Application\Support\Media;
 use App\Application\Support\Uploads;
@@ -10,6 +11,7 @@ use App\Enums\CampaignStatus;
 use App\Enums\ReviewQuestionType;
 use App\Enums\SubscriptionPlanStatus;
 use App\Models\Ad;
+use App\Models\Admin;
 use App\Models\App as StoreApp;
 use App\Models\AppVersion;
 use App\Models\PackageAddon;
@@ -18,12 +20,17 @@ use App\Models\ReviewTemplate;
 use App\Models\ReviewTemplateVersion;
 use App\Models\ReviewTemplateVersionQuestion;
 use App\Models\SubscriptionGroup;
+use App\Enums\SponsoredTaskStatus;
+use App\Enums\SponsoredTaskType;
+use App\Models\SponsoredTask;
+use App\Models\SponsoredTaskSubmission;
 use App\Models\SubscriptionPlan;
 use App\Models\UserPackageAddon;
 use App\Models\UserRankLevel;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -42,8 +49,8 @@ final class ModuleConsoles
 {
     /** Resources that have a dedicated console. */
     public const RESOURCES = [
-        'apps', 'ads', 'subscription-plans', 'package-addons',
-        'review-templates', 'review-questions', 'app-versions', 'rank-levels',
+        'apps', 'ads', 'sponsored-tasks', 'sponsored-submissions', 'subscription-plans',
+        'package-addons', 'review-templates', 'review-questions', 'app-versions', 'rank-levels',
     ];
 
     public static function has(string $resource): bool
@@ -59,6 +66,8 @@ final class ModuleConsoles
         return match ($resource) {
             'apps' => self::apps(),
             'ads' => self::ads(),
+            'sponsored-tasks' => self::sponsoredTasks(),
+            'sponsored-submissions' => self::sponsoredSubmissions(),
             'subscription-plans' => self::plans(),
             'package-addons' => self::addons(),
             'review-templates' => self::reviewTemplates(),
@@ -271,6 +280,486 @@ final class ModuleConsoles
                 self::field('featured', 'Featured campaign', 'Schedule & visibility', 'toggle', ['boolean']),
             ],
         ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Sponsored tasks
+    // -----------------------------------------------------------------------
+
+    /**
+     * Platform-run share tasks.
+     *
+     * They are created here for a single day (the `publish_date` the run
+     * defaults to today), offered to every signed-in member in the app's
+     * dashboard strip, and paid into the bonus wallet once the auto-approver
+     * accepts an uploaded proof. The status dialog is the only quick action:
+     * a task is drafted, published live, paused, and completed when its slots
+     * run out.
+     */
+    private static function sponsoredTasks(): array
+    {
+        return [
+            'key' => 'sponsored-tasks',
+            'label' => 'Sponsored tasks',
+            'noun' => 'task',
+            'eyebrow' => 'Marketplace',
+            'title' => 'Sponsored tasks',
+            'subtitle' => 'Platform-funded share tasks that every registered member can do today, paid into the bonus wallet.',
+            'icon' => '★',
+            'model' => SponsoredTask::class,
+            'deletable' => true,
+            'creatable' => true,
+            'search' => ['title', 'task_type', 'share_message', 'task_url'],
+            'search_placeholder' => 'Search tasks, platforms or links…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest first',
+                'reward' => 'Largest reward',
+                'shares' => 'Most approved proofs',
+                'date' => 'Publish date',
+            ],
+            'filters' => [
+                ['key' => 'status', 'label' => 'Status', 'options' => SponsoredTaskStatus::options()],
+                ['key' => 'task_type', 'label' => 'Platform', 'options' => SponsoredTaskType::options()],
+            ],
+            'query' => static fn (): Builder => SponsoredTask::query()
+                ->withCount([
+                    'submissions',
+                    'submissions as undecided_count' => static fn (Builder $query): Builder => $query
+                        ->whereIn('status', [
+                            SponsoredTaskSubmission::STATUS_OPENED,
+                            SponsoredTaskSubmission::STATUS_PENDING,
+                        ]),
+                ]),
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['status'] ?? '') !== '', fn (Builder $q) => $q->where('status', $f['status']))
+                    ->when(($f['task_type'] ?? '') !== '', fn (Builder $q) => $q->where('task_type', $f['task_type']));
+
+                match ($f['sort'] ?? 'newest') {
+                    'reward' => $query->orderByDesc('task_reward'),
+                    'shares' => $query->orderByDesc('total_share'),
+                    'date' => $query->orderByDesc('publish_date')->orderByDesc('id'),
+                    default => $query->orderByDesc('created_at')->orderByDesc('id'),
+                };
+            },
+            'card' => static function (SponsoredTask $task): array {
+                $status = $task->status instanceof SponsoredTaskStatus
+                    ? $task->status
+                    : SponsoredTaskStatus::Draft;
+                $cap = $task->maximum_share === null ? null : (int) $task->maximum_share;
+                $approved = (int) $task->total_share;
+                $deleteBlocker = self::sponsoredTaskDeleteBlocker(
+                    $task,
+                    isset($task->undecided_count) ? (int) $task->undecided_count : null,
+                );
+
+                return [
+                    'title' => (string) $task->title,
+                    'subtitle' => trim(
+                        $task->type()->label().' · '.($task->publish_date?->format('d M Y') ?? 'no date'),
+                        ' ·',
+                    ),
+                    'media' => $task->share_image_url,
+                    'initials' => Str::upper(Str::substr((string) ($task->title ?: 'SP'), 0, 2)),
+                    'badge' => ['label' => $status->label(), 'tone' => $status->tone()],
+                    'facts' => [
+                        ['label' => 'Reward', 'value' => number_format((float) $task->task_reward, 2).' '.$task->currency],
+                        ['label' => 'Approved proofs', 'value' => number_format($approved).($cap === null ? '' : ' / '.number_format($cap))],
+                        ['label' => 'Runs on', 'value' => $task->publish_date?->format('d M Y') ?? '—'],
+                        ['label' => 'Proofs sent', 'value' => number_format((int) ($task->submissions_count ?? 0))],
+                    ],
+                    'progress' => $cap !== null && $cap > 0
+                        ? (int) max(0, min(100, round($approved / $cap * 100)))
+                        : null,
+                    'status' => self::sponsoredTaskStatusCard($task),
+                    // Who took part lives in the submissions console, filtered
+                    // to this task.
+                    'links' => (int) ($task->submissions_count ?? 0) > 0
+                        ? [[
+                            'label' => 'Participants ('.number_format((int) $task->submissions_count).')',
+                            'href' => route('admin.console.index', 'sponsored-submissions').'?task='.$task->id,
+                        ]]
+                        : [],
+                    // A task with unresolved proofs may not be deleted at all.
+                    'delete_blocked' => $deleteBlocker !== null,
+                    'delete_blocked_reason' => $deleteBlocker,
+                ];
+            },
+            'delete_blocker' => static fn (SponsoredTask $task): ?string => self::sponsoredTaskDeleteBlocker($task),
+            'stats' => static fn (): array => [
+                ['label' => 'Tasks', 'value' => number_format(SponsoredTask::query()->count()), 'icon' => '★', 'hint' => 'Every sponsored task'],
+                ['label' => "Today's tasks", 'value' => number_format(SponsoredTask::query()->publishedOn()->count()), 'icon' => '◷', 'hint' => 'Published for today'],
+                ['label' => 'Live', 'value' => number_format(SponsoredTask::query()->live()->whereDate('publish_date', today())->count()), 'icon' => '✓', 'hint' => 'Offered in the app now'],
+                ['label' => 'Approved proofs', 'value' => number_format((int) SponsoredTask::query()->sum('total_share')), 'icon' => '↗', 'hint' => 'Rewards paid out'],
+            ],
+            'fields' => [
+                self::field('title', 'Task title', 'Task', 'text', ['required', 'string', 'max:180']),
+                self::field('task_type', 'Platform', 'Task', 'select', ['required', 'in:'.implode(',', array_keys(SponsoredTaskType::options()))], [
+                    'options' => SponsoredTaskType::options(),
+                    'default' => SponsoredTaskType::Facebook->value,
+                    'help' => 'Where the member posts. The app shows the matching icon and sharing hint.',
+                ]),
+                self::field('instruction', 'Instructions', 'Task', 'textarea', ['nullable', 'string', 'max:4000'], [
+                    'help' => 'Shown at the top of the task page. Keep it to the steps the member must follow.',
+                ]),
+                self::field('share_message', 'Message to copy', 'Task', 'textarea', ['nullable', 'string', 'max:2000'], [
+                    'help' => 'The text the member copies and posts. The task link is added underneath it in the app.',
+                ]),
+                self::field('task_url', 'Link in the message', 'Task', 'url', ['nullable', 'url', 'max:2048'], [
+                    'help' => 'Appended to the message and offered as a separate “open link” action.',
+                ]),
+                self::field('share_image', 'Share image', 'Task', 'file', ['nullable', 'image', 'max:10240'], [
+                    'column' => 'share_image',
+                    'disk' => 'public',
+                    'directory' => 'sponsored-tasks',
+                    'accept' => 'image/*',
+                    'help' => 'The poster the member downloads and shares (max 10 MB). JPG or PNG work best.',
+                ]),
+
+                self::field('task_reward', 'Reward per member', 'Reward & limits', 'decimal', ['required', 'numeric', 'min:0'], [
+                    'help' => 'Credited to the bonus wallet, converted into the member’s wallet currency when the proof is approved.',
+                ]),
+                self::field('currency', 'Currency', 'Reward & limits', 'text', ['required', 'string', 'size:3'], ['default' => 'USD']),
+                self::field('maximum_share', 'Maximum proofs', 'Reward & limits', 'number', ['nullable', 'integer', 'min:1'], [
+                    'help' => 'Leave empty for unlimited. The task completes itself when the last slot is approved.',
+                ]),
+                self::field('total_share', 'Approved proofs', 'Reward & limits', 'number', ['nullable', 'integer', 'min:0'], [
+                    'help' => 'Maintained by approvals; edit only to correct a count.',
+                ]),
+
+                self::field('publish_date', 'Runs on', 'Availability', 'date', ['required', 'date'], [
+                    'default' => now()->toDateString(),
+                    'help' => 'The day the task is offered. Members only ever see today’s tasks; yesterday’s retires itself.',
+                ]),
+                self::field('status', 'Status', 'Availability', 'select', [
+                    'required',
+                    'in:'.implode(',', array_keys(SponsoredTaskStatus::options())),
+                ], [
+                    'options' => SponsoredTaskStatus::options(),
+                    'default' => SponsoredTaskStatus::Draft->value,
+                    'help' => 'Only a live task is offered to members.',
+                ]),
+            ],
+            'actions' => [
+                'status' => [
+                    'label' => 'Status',
+                    'column' => 'status',
+                    'options' => array_keys(SponsoredTaskStatus::options()),
+                    'messages' => [
+                        SponsoredTaskStatus::Draft->value => 'Moved to draft: members no longer see this task.',
+                        SponsoredTaskStatus::Active->value => 'Task published: members see it on the dashboard now.',
+                        SponsoredTaskStatus::Paused->value => 'Task paused: it stays in the list but is not offered.',
+                        SponsoredTaskStatus::Completed->value => 'Task completed: no further proofs are accepted.',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Why this task may not be deleted, or null when it may.
+     *
+     * A member who opened the page or uploaded a proof is waiting on a verdict;
+     * hard-deleting the task under them would strand that proof, and the console
+     * refuses instead of quietly discarding it. A task with participants is
+     * never deleted outright at all — `SponsoredTask::booted()` stops a
+     * `forceDelete()`, so the record of who was paid stays.
+     */
+    private static function sponsoredTaskDeleteBlocker(SponsoredTask $task, ?int $waiting = null): ?string
+    {
+        $waiting ??= $task->undecidedSubmissions()->count();
+
+        if ($waiting === 0) {
+            return null;
+        }
+
+        return $waiting === 1
+            ? 'A member proof on this task has not been decided yet. Approve or reject it in Sponsored submissions first — deleting the task now would strand it.'
+            : number_format($waiting).' member proofs on this task have not been decided yet. Approve or reject them in Sponsored submissions first — deleting the task now would strand them.';
+    }
+
+    /**
+     * The card's status control: current state plus every state the dialog may
+     * move it to.
+     *
+     * @return array<string, mixed>
+     */
+    private static function sponsoredTaskStatusCard(SponsoredTask $task): array
+    {
+        $current = $task->status instanceof SponsoredTaskStatus
+            ? $task->status
+            : SponsoredTaskStatus::Draft;
+
+        $options = array_map(static fn (SponsoredTaskStatus $case): array => [
+            'value' => $case->value,
+            'label' => $case->label(),
+            'tone' => $case->tone(),
+            'hint' => match ($case) {
+                SponsoredTaskStatus::Draft => 'Admin-only. Members do not see it.',
+                SponsoredTaskStatus::Active => 'Offered on the dashboard for its publish date.',
+                SponsoredTaskStatus::Paused => 'Hidden from members without losing its approvals.',
+                SponsoredTaskStatus::Completed => 'Closed: no new proof is accepted.',
+            },
+        ], SponsoredTaskStatus::cases());
+
+        return [
+            'key' => 'status',
+            'label' => 'Status',
+            'value' => $current->value,
+            'value_label' => $current->label(),
+            'tone' => $current->tone(),
+            'options' => $options,
+        ];
+    }
+
+    /**
+     * Every member's attempt at a sponsored task: who took part, what they
+     * uploaded, and the verdict.
+     *
+     * This is the participants list behind the tasks console, and the place a
+     * proof the auto-approver has not reached yet can be decided by hand. It is
+     * read-only otherwise — submissions come from the app, never from an admin,
+     * and a decided proof is history.
+     */
+    private static function sponsoredSubmissions(): array
+    {
+        return [
+            'key' => 'sponsored-submissions',
+            'label' => 'Sponsored submissions',
+            'noun' => 'submission',
+            'eyebrow' => 'Marketplace',
+            'title' => 'Sponsored submissions',
+            'subtitle' => 'Who took part in a sponsored task, what they uploaded and the verdict — approve or reject a waiting proof by hand.',
+            'icon' => '⚑',
+            'model' => SponsoredTaskSubmission::class,
+            'creatable' => false,
+            'editable' => false,
+            'deletable' => false,
+            'search' => [],
+            'search_placeholder' => 'Search a member, an email or a task…',
+            'default_sort' => 'newest',
+            'sorts' => [
+                'newest' => 'Newest first',
+                'oldest' => 'Oldest first',
+                'waiting' => 'Waiting longest',
+                'reward' => 'Largest reward',
+            ],
+            'filters' => [
+                ['key' => 'status', 'label' => 'Status', 'options' => SponsoredTaskSubmission::statusOptions()],
+                ['key' => 'task', 'label' => 'Task', 'options' => self::sponsoredSubmissionTaskOptions()],
+            ],
+            'query' => static fn (): Builder => SponsoredTaskSubmission::query()->with([
+                'user:id,full_name,username,email',
+                // An eager load hands the closure the relation (a BelongsTo),
+                // not a Builder, so `withTrashed()` is called on the relation
+                // and must not carry a Builder type hint.
+                'task' => static fn (Relation $relation): Relation => $relation->withTrashed(),
+            ]),
+            // A member is not a column on this table, so the search reaches
+            // into the account and the task instead of the default `like` loop.
+            'search_scope' => static function (Builder $query, string $term): void {
+                // Same escaping as the default loop: a typed % or _ stays
+                // literal instead of turning into a wildcard.
+                $like = '%'.addcslashes($term, '\\%_').'%';
+
+                $query->where(static function (Builder $nested) use ($like): void {
+                    $nested->whereHas('user', static fn (Builder $user) => $user
+                        ->where('full_name', 'like', $like)
+                        ->orWhere('username', 'like', $like)
+                        ->orWhere('email', 'like', $like))
+                        ->orWhereHas('task', static fn (Builder $task) => $task
+                            ->withTrashed()
+                            ->where('title', 'like', $like));
+                });
+            },
+            'apply' => static function (Builder $query, array $f): void {
+                $query->when(($f['status'] ?? '') !== '', fn (Builder $q) => $q->where('status', $f['status']))
+                    ->when(($f['task'] ?? '') !== '', fn (Builder $q) => $q->where('sponsored_task_id', (int) $f['task']));
+
+                match ($f['sort'] ?? 'newest') {
+                    'oldest' => $query->orderBy('id'),
+                    // Unsubmitted rows (no proof time) sink to the bottom.
+                    'waiting' => $query->orderByRaw('proof_uploaded_at is null')->orderBy('proof_uploaded_at'),
+                    'reward' => $query->orderByDesc('reward_minor')->orderByDesc('id'),
+                    default => $query->orderByDesc('id'),
+                };
+            },
+            'card' => static function (SponsoredTaskSubmission $submission): array {
+                $task = $submission->task;
+                $user = $submission->user;
+                $name = trim((string) ($user?->full_name ?? '')) ?: trim((string) ($user?->username ?? ''));
+
+                if ($name === '') {
+                    $name = 'Deleted member';
+                }
+
+                // The upload is private (`storage/app/private/…`), so it has no
+                // public URL: both the thumbnail and the preview go through the
+                // role-gated streaming route, and a missing file simply means
+                // there is nothing to show.
+                $proof = ProofPreview::evidence(
+                    $submission->proof_path,
+                    route('admin.console.sponsored-submissions.proof', $submission->id),
+                    route('admin.console.sponsored-submissions.proof', ['submission' => $submission->id, 'download' => 1]),
+                    'View proof',
+                );
+
+                return [
+                    'title' => $name,
+                    'subtitle' => trim(
+                        ($task?->title ?? 'Deleted task')
+                        .' · '.($task === null ? 'Sponsored task' : $task->type()->label())
+                        .($task?->publish_date === null ? '' : ' · '.$task->publish_date->format('d M Y')),
+                        ' ·',
+                    ),
+                    'media' => $proof === [] ? null : $proof['url'],
+                    'initials' => Str::upper(Str::substr($name, 0, 2)),
+                    'badge' => ['label' => $submission->statusLabel(), 'tone' => $submission->statusTone()],
+                    'facts' => [
+                        ['label' => 'Reward', 'value' => $submission->rewardLabel()],
+                        ['label' => 'Time on task', 'value' => $submission->spentLabel()],
+                        ['label' => 'Submitted', 'value' => $submission->proof_uploaded_at?->format('d M, H:i') ?? 'No proof yet'],
+                        ['label' => 'Decided', 'value' => $submission->decided_at?->format('d M, H:i') ?? '—'],
+                        ['label' => 'Paid to bonus wallet', 'value' => $submission->awardedLabel()],
+                    ],
+                    // The shared proof preview (`TLProof`) zooms, saves and
+                    // opens the upload without a forced download. `type` tells
+                    // it whether to paint an <img> or offer the file; `size` and
+                    // `meta` are the caption it shows.
+                    'proof' => $proof === [] ? null : [
+                        'url' => $proof['url'],
+                        'download_url' => $proof['download_url'],
+                        'type' => $proof['type'],
+                        'mime' => $proof['mime'],
+                        'size' => $proof['size'],
+                        'label' => 'View proof',
+                        'meta' => trim(
+                            $name
+                            .' · '.($submission->proof_uploaded_at?->format('d M, H:i') ?? '')
+                            .' · '.$submission->spentLabel().' on task'
+                            .' · '.$proof['size'],
+                            ' ·',
+                        ),
+                    ],
+                    'status' => self::sponsoredSubmissionDecisionCard($submission),
+                ];
+            },
+            'stats' => static fn (): array => [
+                ['label' => 'Participants', 'value' => number_format(SponsoredTaskSubmission::query()->count()), 'icon' => '⚑', 'hint' => 'Members who opened a task'],
+                ['label' => 'Awaiting review', 'value' => number_format(SponsoredTaskSubmission::query()->pending()->count()), 'icon' => '◷', 'hint' => 'No verdict yet'],
+                ['label' => 'Approved', 'value' => number_format(SponsoredTaskSubmission::query()->where('status', SponsoredTaskSubmission::STATUS_APPROVED)->count()), 'icon' => '✓', 'hint' => 'Bonus wallet credited'],
+                ['label' => 'Rejected', 'value' => number_format(SponsoredTaskSubmission::query()->where('status', SponsoredTaskSubmission::STATUS_REJECTED)->count()), 'icon' => '✕', 'hint' => 'Proof not accepted'],
+            ],
+            'fields' => [],
+            'actions' => [
+                'decision' => [
+                    'label' => 'Decision',
+                    'options' => [
+                        SponsoredTaskSubmission::STATUS_APPROVED,
+                        SponsoredTaskSubmission::STATUS_REJECTED,
+                    ],
+                    // The verdict goes through the same action the command
+                    // uses, so a manual approval pays the bonus wallet with the
+                    // same conversion, ledger entry and notification.
+                    'handler' => static function (
+                        SponsoredTaskSubmission $submission,
+                        string $value,
+                        ?string $reason,
+                        ?Admin $admin,
+                    ): string {
+                        app(DecideSponsoredTaskSubmission::class)->handle(
+                            $submission,
+                            $value,
+                            $value === SponsoredTaskSubmission::STATUS_APPROVED ? 'manual_approved' : 'manual_rejected',
+                            $reason,
+                            $admin,
+                        );
+
+                        return $value === SponsoredTaskSubmission::STATUS_APPROVED
+                            ? 'Proof approved. The reward is in the member\'s bonus wallet.'
+                            : 'Proof rejected. The member has been told why.';
+                    },
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * The decision control on a submission card.
+     *
+     * A waiting proof offers approve/reject plus an optional note to the member.
+     * A decided one keeps its chip but offers nothing: the verdict is final, and
+     * the console must not pretend otherwise.
+     *
+     * @return array<string, mixed>
+     */
+    private static function sponsoredSubmissionDecisionCard(SponsoredTaskSubmission $submission): array
+    {
+        $card = [
+            'key' => 'decision',
+            'label' => 'Decision',
+            'value' => (string) $submission->status,
+            'value_label' => $submission->statusLabel(),
+            'tone' => $submission->statusTone(),
+            'options' => [],
+        ];
+
+        if (! $submission->awaitsDecision()) {
+            return $card + ['readonly' => true];
+        }
+
+        return array_merge($card, [
+            'options' => [
+                [
+                    'value' => SponsoredTaskSubmission::STATUS_APPROVED,
+                    'label' => 'Approve',
+                    'tone' => 'green',
+                    'hint' => 'Credits the reward to the bonus wallet, converted into the member\'s wallet currency.',
+                ],
+                [
+                    'value' => SponsoredTaskSubmission::STATUS_REJECTED,
+                    'label' => 'Reject',
+                    'tone' => 'red',
+                    'hint' => 'No reward. The member is told why and cannot try this task again.',
+                ],
+            ],
+            'dialog' => [
+                'title' => 'Decide this proof',
+                'message' => 'Approve or reject the proof from '.($submission->user?->full_name ?? 'this member').'?',
+                'detail' => 'A manual decision is final and is written to the audit log. Approving pays the reward immediately.',
+                'confirm' => 'Save decision',
+            ],
+            'prompt' => [
+                'label' => 'Note to the member',
+                'placeholder' => 'Optional — worth adding when rejecting…',
+                'name' => 'reason',
+                'required' => false,
+                'max' => 190,
+            ],
+        ]);
+    }
+
+    /**
+     * Tasks that have at least one submission, as filter options.
+     *
+     * @return array<string, string>
+     */
+    private static function sponsoredSubmissionTaskOptions(): array
+    {
+        $tasks = SponsoredTask::query()
+            ->withTrashed()
+            ->whereIn('id', SponsoredTaskSubmission::query()->select('sponsored_task_id'))
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get(['id', 'title', 'publish_date']);
+
+        $options = [];
+        foreach ($tasks as $task) {
+            $options[(string) $task->id] = $task->title
+                .($task->publish_date === null ? '' : ' · '.$task->publish_date->format('d M Y'));
+        }
+
+        return $options;
     }
 
     // -----------------------------------------------------------------------
@@ -552,7 +1041,7 @@ final class ModuleConsoles
             'delete_blocker' => static fn (PackageAddon $addon): ?string => $addon->purchases()->exists()
                 ? 'This add-on has recorded entitlements. Disable it instead — deleting it would break purchased access.'
                 : null,
-            'query' => static fn (): Builder => PackageAddon::query()->with('plan:id,name')->withCount('purchases'),
+            'query' => static fn (): Builder => PackageAddon::query()->with('plan:id,name')->withCount(['purchases', 'trialCredits']),
             'apply' => static function (Builder $query, array $f): void {
                 $query->when(($f['plan'] ?? '') !== '', fn (Builder $q) => $q->where('subscription_plan_id', (int) $f['plan']))
                     ->when(($f['active'] ?? '') !== '', fn (Builder $q) => $q->where('is_active', $f['active'] === '1'));
@@ -563,6 +1052,17 @@ final class ModuleConsoles
                     'users' => $query->orderByDesc('purchases_count'),
                     default => $query->orderByDesc('created_at')->orderByDesc('id'),
                 };
+            },
+            // The trial field is optional in the form; an empty box means "no
+            // trial", never NULL, because the column is a plain integer.
+            'prepare' => static function (array $data): array {
+                // Only when the form sent it: a partial save that never mentions
+                // the trial must not silently switch it off.
+                if (array_key_exists('trial_days', $data)) {
+                    $data['trial_days'] = max(0, (int) $data['trial_days']);
+                }
+
+                return $data;
             },
             'card' => static function (PackageAddon $addon): array {
                 $currency = strtoupper((string) ($addon->currency ?: 'USD'));
@@ -582,6 +1082,8 @@ final class ModuleConsoles
                         ['label' => 'Discount', 'value' => number_format((float) $addon->discount, 0).'%'],
                         ['label' => 'Customers', 'value' => number_format((int) ($addon->purchases_count ?? 0))],
                         ['label' => 'Term', 'value' => Str::headline($interval ?: 'monthly').' ×'.max(1, (int) $addon->duration_count)],
+                        ['label' => 'Free trial', 'value' => (int) $addon->trial_days > 0 ? (int) $addon->trial_days.' days' : 'Off'],
+                        ['label' => 'Trial vouchers', 'value' => number_format((int) ($addon->trial_credits_count ?? 0))],
                     ],
                     'progress' => null,
                     'toggles' => [
@@ -605,6 +1107,10 @@ final class ModuleConsoles
                 self::field('billing_interval', 'Billing interval', 'Price & term', 'select', ['required', 'in:weekly,monthly,quarterly,yearly'], ['options' => $intervals + ['yearly' => 'Yearly'], 'default' => 'monthly']),
                 self::field('duration_count', 'Term count', 'Price & term', 'number', ['nullable', 'integer', 'min:1'], ['default' => 1]),
                 self::field('discount', 'Discount (%)', 'Price & term', 'decimal', ['nullable', 'numeric', 'min:0', 'max:100'], ['default' => 0]),
+                self::field('trial_days', 'Free trial (days)', 'Price & term', 'number', ['nullable', 'integer', 'min:0', 'max:90'], [
+                    'default' => 0,
+                    'help' => 'One free trial per member who joins the plan: 0 switches the offer off. The credit is the discounted price pro-rated over the trial, and the trial is granted once at activation.',
+                ]),
 
                 self::field('is_active', 'Available for purchase', 'Visibility', 'toggle', ['boolean'], ['help' => 'Existing entitlements are never changed by this switch.']),
             ],
@@ -1451,7 +1957,11 @@ final class ModuleConsoles
             } elseif ($raw instanceof \BackedEnum) {
                 $raw = $raw->value;
             } elseif ($raw instanceof \DateTimeInterface) {
-                $raw = $raw->format('Y-m-d\TH:i');
+                // A `date` field edits a calendar day; the control expects
+                // `Y-m-d`, not the datetime-local value every other field uses.
+                $raw = $field['type'] === 'date'
+                    ? $raw->format('Y-m-d')
+                    : $raw->format('Y-m-d\TH:i');
             } elseif (is_array($raw)) {
                 $raw = match ($field['type']) {
                     'repeater', 'days' => array_values(array_map(static fn ($item): string => is_scalar($item) ? (string) $item : '', $raw)),
@@ -1648,6 +2158,7 @@ final class ModuleConsoles
             'icon' => $definition['icon'],
             'deletable' => (bool) $definition['deletable'],
             'creatable' => (bool) $definition['creatable'],
+            'editable' => (bool) ($definition['editable'] ?? true),
             'searchPlaceholder' => $definition['search_placeholder'],
             'sorts' => $definition['sorts'],
             'defaultSort' => $definition['default_sort'],

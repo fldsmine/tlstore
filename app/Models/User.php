@@ -179,6 +179,12 @@ class User extends Authenticatable
         return $this->hasMany(UserPackageAddon::class);
     }
 
+    /** One-time free-trial vouchers for package add-ons. */
+    public function packageAddonCredits(): HasMany
+    {
+        return $this->hasMany(UserPackageAddonCredit::class);
+    }
+
     public function wallets(): HasMany
     {
         return $this->hasMany(Wallet::class);

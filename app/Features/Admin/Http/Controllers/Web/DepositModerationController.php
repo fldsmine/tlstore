@@ -190,11 +190,16 @@ final class DepositModerationController
         $this->authorizeAccess();
 
         $path = ManualDepositSubmission::query()->findOrFail($deposit)->proof_storage_path;
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        $disk = ProofPreview::disk($path);
+        $path = ProofPreview::path($path);
+
+        abort_if($disk === null || $path === '', 404);
+
+        $storage = Storage::disk($disk);
 
         return $request->boolean('download')
-            ? Storage::disk('local')->download($path)
-            : Storage::disk('local')->response($path);
+            ? $storage->download($path)
+            : $storage->response($path);
     }
 
     // -----------------------------------------------------------------------

@@ -6,7 +6,7 @@ icon sprite exist once.
 
 | Route | View | Purpose |
 | --- | --- | --- |
-| `GET /` (`frontend`) | `resources/views/landing.blade.php` | Landing page. On the Flutter web-app host this route serves `public/web/index.html` instead, and an `?impersonation=` hand-off that reaches any other host is redirected to `WEB_APP_URL` (see `routes/web.php`). |
+| `GET /` (`frontend`) | `resources/views/landing.blade.php` | Landing page. On the Flutter web-app host (`WEB_APP_URL`) this route serves `public/web/index.html` instead — that host's document root is `public/web`, and the bundle is never served under a `/web/` path on any host. An `?impersonation=` hand-off that reaches any other host is redirected to `WEB_APP_URL` (see `routes/web.php`). |
 | `GET /privacy` (`legal.privacy`) | `resources/views/legal/show.blade.php` | Privacy policy, rendered from `legal_documents` |
 | `GET /terms` (`legal.terms`) | `resources/views/legal/show.blade.php` | Terms of service, same view, same table |
 | `GET /contact` (`contact.show`) | `resources/views/contact.blade.php` | Guest support form (`POST /contact`, same action as `POST /api/v1/guest-support`) |

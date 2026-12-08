@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Application\Mail\BrevoTransport;
 use App\Application\Settings\EnvironmentFile;
+use App\Application\Withdrawals\Providers\BachsPayoutProvider;
+use App\Application\Withdrawals\WithdrawalProviders;
 use App\Features\Vas\Application\VasProviderRegistry;
 use App\Features\Vas\Infrastructure\Providers\VtpassProvider;
 use App\Features\Vas\Infrastructure\Providers\VtuNgProvider;
@@ -12,9 +15,11 @@ use App\Observers\LedgerEntryObserver;
 use App\Observers\NotificationObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +37,14 @@ class AppServiceProvider extends ServiceProvider
             $app->make(VtpassProvider::class),
             $app->make(VtuNgProvider::class),
         ]));
+
+        // Payout providers behind the console's auto-pay actions. Bachs is the
+        // only one implemented today; a second one is added here and in
+        // `config/trustlens.php → withdrawal_providers`, and the settings picker
+        // offers it automatically once its key is saved.
+        $this->app->singleton(WithdrawalProviders::class, static fn ($app): WithdrawalProviders => new WithdrawalProviders([
+            $app->make(BachsPayoutProvider::class),
+        ]));
     }
 
     /**
@@ -41,6 +54,16 @@ class AppServiceProvider extends ServiceProvider
     {
         $general = gs();
         config(['settings' => $general]);
+
+        // Brevo's dashboard key is an API key, so the provider is a transport
+        // that posts to https://api.brevo.com/v3/smtp/email instead of an SMTP
+        // relay. Registered here (not in a service provider of its own) because
+        // `mail.mailers.brevo.transport` is the only thing that refers to it.
+        Mail::extend('brevo', static fn (array $config): TransportInterface => new BrevoTransport(
+            (string) ($config['api_key'] ?? ''),
+            (string) ($config['base_url'] ?? 'https://api.brevo.com'),
+            (int) ($config['timeout'] ?? 15),
+        ));
 
         // Cache-busting version, exposed to every view as $assetVersion and
         // consumed by versioned_asset() / asset_version(). A composer (not

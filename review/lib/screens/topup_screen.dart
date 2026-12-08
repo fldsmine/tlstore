@@ -11,9 +11,19 @@ import '../services/auth_api.dart';
 import '../widgets/auth_components.dart';
 
 class TopUpScreen extends StatefulWidget {
-  const TopUpScreen({super.key, required this.api, required this.token});
+  const TopUpScreen({
+    super.key,
+    required this.api,
+    required this.token,
+    this.intentId,
+  });
   final AuthApi api;
   final String token;
+
+  /// A checkout the app was returned to, from `/topup?intent=<id>` after a
+  /// hosted gateway sent the browser back. Resumed as soon as the screen loads.
+  final String? intentId;
+
   @override
   State<TopUpScreen> createState() => _TopUpScreenState();
 }
@@ -48,6 +58,14 @@ class _TopUpScreenState extends State<TopUpScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _load();
     _linkSubscription = _appLinks.uriLinkStream.listen(_handlePaymentReturn);
+    final intentId = widget.intentId;
+    if (intentId != null && intentId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _pendingCheckout = {'id': intentId});
+        unawaited(_checkCheckoutStatus(intentId));
+      });
+    }
   }
 
   @override

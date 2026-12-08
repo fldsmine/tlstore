@@ -240,6 +240,7 @@ class ActivityTransactionTile extends StatelessWidget {
     if (type.contains('referral')) return 'Referral bonus';
     if (type.contains('review')) return 'Product review';
     if (type.contains('social_follow')) return 'Social follow reward';
+    if (type.contains('sponsored_task')) return 'Sponsored task reward';
     if (type.contains('share') || type.contains('ads_share')) {
       return 'Ad share reward';
     }
@@ -262,6 +263,7 @@ class ActivityTransactionTile extends StatelessWidget {
 
   static String _category(String type, String? direction) {
     if (type.contains('review')) return 'Reviews';
+    if (type.contains('sponsored_task')) return 'Sponsored tasks';
     if (type.contains('share')) return 'Ad shares';
     if (type.contains('referral')) return 'Referrals';
     if (type.contains('social_follow')) return 'Tasks';
@@ -317,6 +319,10 @@ class ActivityTransactionTile extends StatelessWidget {
         return Icons.android_rounded;
       }
       return Icons.star_rounded;
+    }
+
+    if (transactionType.contains('sponsored_task')) {
+      return Icons.bolt_rounded;
     }
 
     if (transactionType.contains('ads_share') || type.contains('share')) {

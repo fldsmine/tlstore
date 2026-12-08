@@ -46,6 +46,10 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
     'ads': [],
   };
   final _meta = <String, Map<String, dynamic>>{};
+
+  /// The platform's holiday break for today, straight from the task feed.
+  Map<String, dynamic>? _holiday;
+
   Map<String, String> _socialAccounts = {};
   bool _loadingApps = true;
   bool _loadingAds = true;
@@ -261,6 +265,13 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
             : [];
         _meta[taskType] = meta is Map ? Map<String, dynamic>.from(meta) : {};
       }
+      // A public holiday arrives on both feeds as `meta.holiday`; the board is
+      // empty, and the notice below replaces the usual "no tasks" promotion.
+      final holiday = selected
+          .map((taskType) => _meta[taskType]?['holiday'])
+          .firstWhere((value) => value is Map && value['active'] == true,
+              orElse: () => null);
+      _holiday = holiday is Map ? Map<String, dynamic>.from(holiday) : null;
       setState(() {
         if (selected.contains('apps')) _loadingApps = false;
         if (selected.contains('ads')) _loadingAds = false;
@@ -349,7 +360,15 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
       );
       if (mounted) await _load(type: type);
     } on AuthException catch (error) {
-      if (mounted) showAuthMessage(context, error.message);
+      if (!mounted) return;
+      if (error.code == 'platform_holiday') {
+        // The board changed between the load and the tap (a holiday started, or
+        // the app was left open overnight): reload, and the notice replaces the
+        // cards with the message the server composed.
+        await _load(type: type);
+      } else {
+        showAuthMessage(context, error.message);
+      }
     } finally {
       if (mounted) setState(() => _starting.remove(busyKey));
     }
@@ -394,7 +413,15 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
       );
       if (mounted) await _load(type: type);
     } on AuthException catch (error) {
-      if (mounted) showAuthMessage(context, error.message);
+      if (!mounted) return;
+      if (error.code == 'platform_holiday') {
+        // The board changed between the load and the tap (a holiday started, or
+        // the app was left open overnight): reload, and the notice replaces the
+        // cards with the message the server composed.
+        await _load(type: type);
+      } else {
+        showAuthMessage(context, error.message);
+      }
     } finally {
       if (mounted) setState(() => _starting.remove(busyKey));
     }
@@ -722,6 +749,31 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
     );
   }
 
+  /// The composed holiday message: no tasks today, and when to come back.
+  ///
+  /// The wording comes from the server (System settings), so this only renders
+  /// what an operator previewed in the console.
+  Widget _holidayNotice(String type) {
+    final holiday = _holiday ?? const <String, dynamic>{};
+    final detail = holiday['holiday'];
+    final name = detail is Map ? detail['name']?.toString() : null;
+    final note = detail is Map ? detail['note']?.toString() : null;
+    final title = holiday['title']?.toString() ?? 'Public holiday';
+    final message =
+        holiday['message']?.toString() ?? 'There are no tasks available today.';
+
+    return _taskEmptyPromotion(
+      title: name == null || name.trim().isEmpty ? title : '$title — $name',
+      message: [
+        if (note != null && note.trim().isNotEmpty) note.trim(),
+        message,
+      ].join('\n\n'),
+      icon: Icons.celebration_rounded,
+      actionLabel: 'Check again',
+      onPressed: () => _load(type: type),
+    );
+  }
+
   Widget _taskList(String type) {
     final loading = type == 'apps' ? _loadingApps : _loadingAds;
     final error = type == 'apps' ? _appsError : _adsError;
@@ -844,7 +896,9 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
             ],
           ),
           const SizedBox(height: 12),
-          if (activeTasks.isEmpty &&
+          if (_holiday != null)
+            _holidayNotice(type)
+          else if (activeTasks.isEmpty &&
               type == 'apps' &&
               visibleRows.isEmpty &&
               meta['reason'] == 'subscription_questionnaire_required' &&

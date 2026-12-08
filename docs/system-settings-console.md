@@ -10,8 +10,10 @@ The settings console (`/admin/settings`) is a dedicated screen for the same
 table:
 
 - **One tab per settings group** — Brand & about page, Payments, Rewards &
-  wallets, Notifications, Automation, VAS, Campaigns, API keys & secrets,
-  Advanced.
+  wallets, Sponsored tasks, Public holidays, Notifications, Automation, VAS,
+  Withdrawals, Campaigns, API keys & secrets, Advanced. A tab may carry one link to a
+  dedicated console: **Public holidays** links to `/admin/holidays`, where the
+  days themselves are recorded (see `docs/public-holidays.md`).
 - **Typed controls** — switch, number (with unit), text/email/URL, multi-line
   list (one item per line), key/value rows, picker, toggle grid, gateway ×
   currency matrix, per-platform price grid.
@@ -42,7 +44,7 @@ What is editable is curated in `App\Application\Settings\EnvironmentSettingsSche
 | --- | --- |
 | Payment gateways | Korapay, Paystack, Flutterwave, Bachs and Fincra secret/public keys, webhook secrets, API base URLs, Fincra fee bearer |
 | Value-added services | VTpass and VTU.ng base URLs, API/secret/webhook keys, request timeouts and the VTU.ng plan field name |
-| Mail transport | SMTP host/port/encryption/username/password; Resend, Mailgun and Mailjet credentials |
+| Mail transport | Brevo API key, base URL and request timeout; SMTP host/port/encryption/username/password; Resend, Mailgun and Mailjet credentials |
 | Push notifications | `FCM_ENABLED`, `FCM_PROJECT_ID` |
 | AI listing generator | API key, base URL and model for OpenAI, Anthropic, Gemini, Groq, OpenRouter, DeepSeek and Mistral, plus the artwork requirement and agent timeout |
 | Social sign-in | Google client ID, Facebook app ID/secret/client token, Telegram bot token and username |
@@ -109,6 +111,8 @@ normalises to these shapes; keep them if you add a field.
 | `account_validation.provider` | `{"provider": "paystack"}` — read by `ResolvePayoutAccount`. |
 | `vas.services` | `{"airtime": true, "data": false, …}` |
 | `vas.provider` | `"vtpass"` or `"vtu_ng"` — read by `VasProviderRegistry`; the options are built from the providers whose credentials are saved, so see [vas-providers.md](vas-providers.md). |
+| `withdrawals.auto_provider` | `"bachs"` — read by `WithdrawalProviders` for the console's auto-pay actions; the options are the payout providers with saved credentials, so see [withdrawal-payouts.md](withdrawal-payouts.md). |
+| `withdrawals.auto_pay_enabled` | `true` / `false` — hides the console's auto-pay actions without removing the provider. |
 | `withdrawal.wallet.referral` / `.bonus` | `{"active": true}` |
 | `campaign.services` | `{"tiktok": {"followers": 300, "min": 100}, …}` — integer amounts stay integers. |
 | `about.features`, `about.what_we_do_bullets` | `["one", "two"]` |

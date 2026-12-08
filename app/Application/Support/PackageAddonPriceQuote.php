@@ -16,14 +16,23 @@ final class PackageAddonPriceQuote
         return $this->quote($addon, $currency)['amount_minor'];
     }
 
+    /**
+     * The discounted price in the add-on's own currency — what a member pays
+     * before conversion. The free-trial credit is a fraction of this figure.
+     */
+    public function payableMinor(PackageAddon $addon): int
+    {
+        $discount = min(max((float) $addon->discount, 0), 100);
+
+        return (int) round($addon->price_minor * (100 - $discount) / 100);
+    }
+
     /** @return array{amount_minor:int,rate:float} */
     public function quote(PackageAddon $addon, string $currency): array
     {
         $currency = strtoupper($currency);
-        $discount = min(max((float) $addon->discount, 0), 100);
-        $payableMinor = (int) round($addon->price_minor * (100 - $discount) / 100);
 
-        return $this->currencyConverter->convertMinor($payableMinor, $addon->currency, $currency);
+        return $this->currencyConverter->convertMinor($this->payableMinor($addon), $addon->currency, $currency);
     }
 
     public function optionsFor(PackageAddon $addon): array

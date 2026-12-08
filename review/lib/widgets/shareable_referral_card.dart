@@ -11,7 +11,7 @@ class ShareableReferralCard extends StatelessWidget {
     required this.referralCode,
     required this.referralLink,
     required this.backgroundAsset,
-    this.logoAsset = 'assets/logo.jpg',
+    this.logoAsset = 'assets/others/logo.png',
   });
 
   final String name;

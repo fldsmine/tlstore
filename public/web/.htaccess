@@ -1,0 +1,48 @@
+# Document root of the web app host (WEB_APP_URL, e.g. web.tlstore.org).
+#
+# The bundle is published here rather than under a /web/ path, so the app's
+# own URLs (/login, /dashboard, ...) are the addresses users see. Two rules
+# matter: unknown paths are Flutter routes and get index.html, and /web/ is
+# not a URL at all - it is only where the files happen to live on disk.
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    RewriteRule ^web(?:/|$) - [F,L,NC]
+
+    # A missing file (main.dart.js, a font, a CanvasKit payload) is a broken
+    # deployment, not a route. Answering it with index.html hands the browser
+    # HTML where it expects JavaScript.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} \.[A-Za-z0-9]{1,5}$
+    RewriteRule ^ - [R=404,L]
+
+    # Everything else is a client-side route inside the app.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+# The service worker template is build input; the built worker is written next
+# to it at build time.
+<Files "firebase-messaging-sw.js.template">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</Files>
+
+# version.json drives the "new build available" prompt, and index.html must
+# revalidate so a deploy is picked up; the rest of the bundle is safe to cache.
+<IfModule mod_headers.c>
+    <FilesMatch "^(index\.html|version\.json|flutter_bootstrap\.js|flutter_service_worker\.js|main\.dart\.js)$">
+        Header always set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>

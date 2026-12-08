@@ -31,9 +31,12 @@ if ! command -v flutter >/dev/null 2>&1; then
     exit 1
 fi
 
+# `--base-href=/`: the bundle is served from the root of WEB_APP_URL
+# (web.tlstore.org). A /web/ base would put every route under /web/ and make
+# the storage folder part of the public address.
 flutter build web \
     --release \
-    --base-href=/web/ \
+    --base-href=/ \
     --dart-define=API_BASE_URL="$API_BASE_URL" \
     --dart-define=BASE_URL="$BASE_URL" \
     --dart-define=FIREBASE_WEB_API_KEY="$FIREBASE_WEB_API_KEY" \

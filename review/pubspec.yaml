@@ -58,7 +58,6 @@ flutter:
     - assets/ranks/
     - assets/cards/
     - assets/vas/
-    - assets/logo.jpg
     - assets/splash-bg.png
     - assets/intro-bg.png
     - assets/intro1.svg

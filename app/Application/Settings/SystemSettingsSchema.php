@@ -2,6 +2,7 @@
 
 namespace App\Application\Settings;
 
+use App\Application\Withdrawals\WithdrawalProviders;
 use App\Features\Vas\Application\VasProviderRegistry;
 
 /**
@@ -72,6 +73,11 @@ final class SystemSettingsSchema
         // Only providers with credentials may be selected: a half-configured
         // upstream must never take a customer's money.
         $vasProviders = VasProviderRegistry::optionLabels();
+
+        // Payout providers are offered the same way: only one with credentials.
+        // Bachs is the only one implemented today, so the picker has one entry
+        // in production until another driver is registered.
+        $withdrawalProviders = WithdrawalProviders::optionLabels();
 
         return [
             'general' => [
@@ -145,6 +151,66 @@ final class SystemSettingsSchema
                 ],
             ],
 
+            'sponsored' => [
+                'label' => 'Sponsored tasks',
+                'icon' => '✦',
+                'description' => 'Platform-run share tasks: the daily strip on the dashboard, what each task pays, and the rule that decides a proof.',
+                'link' => [
+                    'label' => 'Manage sponsored tasks',
+                    'route' => 'admin.console.index',
+                    'parameters' => ['sponsored-tasks'],
+                ],
+                'settings' => [
+                    'sponsored_tasks.enabled' => [
+                        'label' => 'Sponsored tasks',
+                        'section' => 'Availability',
+                        'type' => 'toggle',
+                        'help' => 'Show today’s sponsored tasks in the app. When this is off the strip disappears and the task page says the feature is not available.',
+                    ],
+                ],
+            ],
+
+            'holidays' => [
+                'label' => 'Public holidays',
+                'icon' => '☀',
+                'description' => 'The days app-review and ad-share tasks close, the message members read while they are closed, and the time tasks resume.',
+                'link' => [
+                    'label' => 'Manage holiday days',
+                    'route' => 'admin.holidays.index',
+                    'parameters' => [],
+                ],
+                'settings' => [
+                    'holidays.enabled' => [
+                        'label' => 'Holiday break',
+                        'section' => 'Availability',
+                        'type' => 'toggle',
+                        'help' => 'Close app reviews and ad shares on the days listed on the holiday page. When this is off, every day is a working day and the holiday message is never shown.',
+                    ],
+                    'holidays.title' => [
+                        'label' => 'Headline',
+                        'section' => 'Message',
+                        'type' => 'text',
+                        'max' => 60,
+                        'help' => 'The line above the message in the app, e.g. “Public holiday”.',
+                    ],
+                    'holidays.resume_time' => [
+                        'label' => 'Tasks resume at',
+                        'section' => 'Message',
+                        'type' => 'text',
+                        'max' => 5,
+                        'help' => '24-hour time on the next open day, e.g. 08:00. Members are told to check back at this time.',
+                    ],
+                    'holidays.message' => [
+                        'label' => 'Holiday message',
+                        'section' => 'Message',
+                        'type' => 'textarea',
+                        'rows' => 5,
+                        'max' => 600,
+                        'help' => 'What members read on a holiday. Placeholders: {holiday}, {note}, {date}, {day}, {resume_day}, {resume_time}, {title}. Leave empty to use the built-in wording.',
+                    ],
+                ],
+            ],
+
             'notifications' => [
                 'label' => 'Notifications',
                 'icon' => '✉',
@@ -157,6 +223,7 @@ final class SystemSettingsSchema
 
                     'notifications.email.mailer' => ['label' => 'Mail transport', 'section' => 'Sender identity', 'type' => 'select', 'required' => true, 'options' => [
                         'smtp' => 'SMTP',
+                        'brevo' => 'Brevo',
                         'resend' => 'Resend',
                         'mailgun' => 'Mailgun',
                         'mailjet' => 'Mailjet',
@@ -173,6 +240,8 @@ final class SystemSettingsSchema
                 'settings' => [
                     'app.auto_approve_ads.delay_minutes' => ['label' => 'Auto-approve ad shares after', 'section' => 'Auto-approval', 'type' => 'integer', 'min' => 0, 'max' => 10080, 'suffix' => 'minutes', 'help' => '0 disables automatic approval of shared-ad evidence.'],
                     'app.auto_approve_reviews.delay_minutes' => ['label' => 'Auto-approve app reviews after', 'section' => 'Auto-approval', 'type' => 'integer', 'min' => 0, 'max' => 10080, 'suffix' => 'minutes', 'help' => '0 disables automatic approval of review submissions.'],
+                    'app.auto_approve_sponsor_task.delay_minutes' => ['label' => 'Auto-approve sponsored task proofs after', 'section' => 'Auto-approval', 'type' => 'integer', 'min' => 0, 'max' => 10080, 'suffix' => 'minutes', 'help' => '0 disables automatic approval of sponsored task proofs.'],
+                    'app.auto_approve_sponsor_task.spent_time' => ['label' => 'Least time on a sponsored task', 'section' => 'Sponsored tasks', 'type' => 'integer', 'min' => 0, 'max' => 3600, 'suffix' => 'seconds', 'help' => 'A proof is rejected unless the member spent at least this long on the task page before uploading it.'],
                 ],
             ],
 
@@ -202,6 +271,32 @@ final class SystemSettingsSchema
                         'education' => 'Education pins',
                     ]],
                     'vas.catalog_cache_minutes' => ['label' => 'Catalog cache', 'section' => 'Catalog', 'type' => 'integer', 'min' => 0, 'max' => 1440, 'suffix' => 'minutes', 'help' => 'How long provider price lists are cached.'],
+                ],
+            ],
+
+            'withdrawals' => [
+                'label' => 'Withdrawals',
+                'icon' => '⇩',
+                'description' => 'Automatic payouts from the withdrawals console, and the provider that makes them.',
+                'settings' => [
+                    'withdrawals.auto_pay_enabled' => [
+                        'label' => 'Automatic payouts',
+                        'section' => 'Payouts',
+                        'type' => 'toggle',
+                        'help' => 'Show “Auto pay” on the withdrawals console. Turning this off leaves the manual actions untouched.',
+                    ],
+                    'withdrawals.auto_provider' => [
+                        'label' => 'Payout provider',
+                        'section' => 'Payouts',
+                        'type' => 'select',
+                        'required' => $withdrawalProviders !== [],
+                        'disabled' => $withdrawalProviders === [],
+                        'options' => $withdrawalProviders,
+                        'link_tab' => 'environment',
+                        'help' => $withdrawalProviders === []
+                            ? 'No payout provider has credentials saved yet. Add a Bachs secret key on the API keys & secrets tab first.'
+                            : '“Auto pay” sends bank transfer withdrawals in NGN to this provider. Only providers with saved credentials are offered, and only Bank transfer + NGN is paid automatically.',
+                    ],
                 ],
             ],
 

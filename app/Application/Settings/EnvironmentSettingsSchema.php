@@ -122,8 +122,18 @@ final class EnvironmentSettingsSchema
 
             'mail' => [
                 'label' => 'Mail transport',
-                'description' => 'Server credentials for the mail relays. The active transport and the sender identity are chosen on the Email & notification templates page.',
+                'description' => 'Server credentials for the mail providers. Brevo is called over its HTTPS API; the others are SMTP relays. The active transport and the sender identity are chosen on the Email & notification templates page.',
                 'providers' => [
+                    'brevo' => [
+                        'label' => 'Brevo',
+                        'docs' => 'https://app.brevo.com/settings/keys/api',
+                        'required' => ['BREVO_API_KEY'],
+                        'keys' => [
+                            'BREVO_API_KEY' => ['label' => 'API key', 'type' => 'secret', 'help' => 'Starts with xkeysib-. The platform posts to {base URL}/v3/smtp/email with it; the sender address must be verified in Brevo.'],
+                            'BREVO_BASE_URL' => ['label' => 'Base URL', 'type' => 'url', 'default' => 'https://api.brevo.com', 'help' => 'Both the bare host and the /v3 form are accepted.'],
+                            'BREVO_TIMEOUT' => ['label' => 'Request timeout', 'type' => 'integer', 'min' => 5, 'max' => 120, 'default' => '15', 'suffix' => 'seconds'],
+                        ],
+                    ],
                     'smtp' => [
                         'label' => 'SMTP',
                         'required' => ['MAIL_HOST', 'MAIL_PASSWORD'],

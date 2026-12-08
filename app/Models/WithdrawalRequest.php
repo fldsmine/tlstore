@@ -16,6 +16,8 @@ class WithdrawalRequest extends Model
         'user_id', 'wallet_id', 'user_subscription_id', 'package_withdrawal_terms_snapshot', 'withdrawal_option_id', 'amount_minor', 'fee_minor', 'currency',
         'payout_details', 'status', 'idempotency_key', 'provider_reference', 'processed_by',
         'failure_reason', 'requested_at', 'processed_at', 'processed_by_admin_id',
+        'auto_provider', 'auto_pay_status', 'auto_pay_reference', 'auto_pay_message',
+        'auto_pay_attempted_at', 'auto_pay_attempts',
     ];
     protected $casts = [
         'amount_minor' => 'integer',
@@ -25,6 +27,8 @@ class WithdrawalRequest extends Model
         'status' => WithdrawalRequestStatus::class,
         'requested_at' => 'datetime',
         'processed_at' => 'datetime',
+        'auto_pay_attempted_at' => 'datetime',
+        'auto_pay_attempts' => 'integer',
     ];
 
     public function user(): BelongsTo

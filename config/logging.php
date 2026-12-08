@@ -85,6 +85,12 @@ return [
 			'level' => 'info',
 		],
 		
+		'sponsored' => [
+            'driver' => 'single',
+			'path' => storage_path('logs/sponsored-tasks.log'),
+			'level' => 'info',
+		],
+
 		'review' => [
             'driver' => 'single',
 			'path' => storage_path('logs/reviews.log'),

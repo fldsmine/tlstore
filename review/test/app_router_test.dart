@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:review/core/navigation/app_routes.dart';
+import 'package:review/core/navigation/route_memory.dart';
 
 // The rules that used to live inside the boot widget are pure functions, so the
 // guard can be checked without pumping the app or a browser.
@@ -26,6 +27,14 @@ void main() {
 
     test('share links are left to their own route', () {
       expect(resolveRedirect(Uri.parse('/ref/ABC123'), isAuthenticated: false), isNull);
+    });
+
+    test('a sponsored task needs a session like any other page', () {
+      expect(
+        resolveRedirect(Uri.parse('/sponsored-tasks/12'), isAuthenticated: false),
+        '/login?next=%2Fsponsored-tasks%2F12',
+      );
+      expect(resolveRedirect(Uri.parse('/sponsored-tasks/12'), isAuthenticated: true), isNull);
     });
 
     test('an unknown path becomes sign-in, not an error page', () {
@@ -116,6 +125,47 @@ void main() {
     test('legal pages live under /legal, not on the website paths', () {
       expect(AppRoutePaths.privacy, startsWith('/legal/'));
       expect(AppRoutePaths.terms, startsWith('/legal/'));
+    });
+  });
+
+  group('public pages', () {
+    test('the landing page is open to visitors', () {
+      expect(
+        resolveRedirect(Uri.parse(AppRoutePaths.explore), isAuthenticated: false),
+        isNull,
+      );
+    });
+
+    test('the landing page stays put when signed in', () {
+      expect(
+        resolveRedirect(Uri.parse(AppRoutePaths.explore), isAuthenticated: true),
+        isNull,
+      );
+    });
+  });
+
+  group('route memory', () {
+    test('a phone reopens the page it was on', () {
+      expect(RouteMemory.sanitise('/history'), '/history');
+      expect(RouteMemory.sanitise('/legal/privacy'), '/legal/privacy');
+      expect(RouteMemory.sanitise('/topup?intent=42'), '/topup?intent=42');
+    });
+
+    test('transient and unknown locations fall back to the entry screen', () {
+      for (final saved in <String?>[
+        null,
+        '',
+        '/',
+        '/login',
+        '/register',
+        '/auth/telegram',
+        '/ref/ABC123',
+        '/not-a-page',
+        'https://evil.example/history',
+        'history',
+      ]) {
+        expect(RouteMemory.sanitise(saved), AppRoutePaths.entry, reason: '$saved');
+      }
     });
   });
 

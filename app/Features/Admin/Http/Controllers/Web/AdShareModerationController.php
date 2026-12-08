@@ -211,17 +211,25 @@ final class AdShareModerationController
     /**
      * Stream the share screenshot. Inline by default so the queue can preview it
      * in a dialog; `?download=1` saves it instead.
+     *
+     * The file is found on whichever upload disk holds it (private first), so a
+     * screenshot written while FILESYSTEM_DISK was public still opens.
      */
     public function proof(Request $request, int $event): StreamedResponse
     {
         $this->authorizeAccess();
 
         $path = AdShareEvent::query()->findOrFail($event)->evidence['screenshot_path'] ?? null;
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        $disk = ProofPreview::disk($path);
+        $path = ProofPreview::path($path);
+
+        abort_if($disk === null || $path === '', 404);
+
+        $storage = Storage::disk($disk);
 
         return $request->boolean('download')
-            ? Storage::disk('local')->download($path)
-            : Storage::disk('local')->response($path);
+            ? $storage->download($path)
+            : $storage->response($path);
     }
 
     // -----------------------------------------------------------------------

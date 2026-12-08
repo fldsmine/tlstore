@@ -2,8 +2,9 @@
 
 ## Mailer selection
 
-Set `MAIL_MAILER` to `smtp`, `resend`, `mailgun`, or `mailjet`. Each named mailer uses an SMTP relay so the application does not need provider-specific transport packages:
+Set `MAIL_MAILER` to `brevo`, `smtp`, `resend`, `mailgun`, or `mailjet`. `brevo` is the platform default and is described in [mail-brevo.md](mail-brevo.md); the other named mailers use SMTP relays so the application does not need provider-specific transport packages:
 
+- `brevo`: `BREVO_API_KEY` (an `xkeysib-…` API key), optional `BREVO_BASE_URL`/`BREVO_TIMEOUT`. Brevo is called over HTTPS (`POST /v3/smtp/email`); no SMTP port is needed. `MAIL_FROM_ADDRESS` must be a verified sender in Brevo.
 - `smtp`: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`
 - `resend`: `RESEND_API_KEY` plus the Resend SMTP host, port, and username. The API key is used as the SMTP password.
 - `mailgun`: Mailgun SMTP host, port, username, and password. Use the matching host for the account's region.

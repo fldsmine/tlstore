@@ -14,9 +14,11 @@ use App\Features\Marketplace\Http\Controllers\Api\V1\PublicCatalogController;
 use App\Features\Marketplace\Http\Controllers\Api\V1\ListingController;
 use App\Features\Marketplace\Http\Controllers\Api\V1\AppReportController;
 use App\Features\Marketplace\Http\Controllers\Api\V1\DailyTaskController;
+use App\Features\Marketplace\Http\Controllers\Api\V1\PlatformHolidayController;
 use App\Features\Identity\Http\Controllers\Api\V1\UserSocialAccountController;
 use App\Features\AppReview\Http\Controllers\Api\V1\ReviewTaskController;
 use App\Features\Ads\Http\Controllers\Api\V1\AdShareController;
+use App\Features\SponsoredTasks\Http\Controllers\Api\V1\SponsoredTaskController;
 use App\Features\Admin\Http\Controllers\Api\V1\ModerationController;
 use App\Features\Wallets\Http\Controllers\Api\V1\WalletController;
 use App\Features\Wallets\Http\Controllers\Api\V1\PayoutProfileController;
@@ -128,6 +130,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/me/social-accounts', [UserSocialAccountController::class, 'index'])->name('api.v1.me.social-accounts');
         Route::put('/me/social-accounts/{platform}', [UserSocialAccountController::class, 'store'])->name('api.v1.me.social-accounts.store');
         Route::get('/me/daily-tasks/{type}', [DailyTaskController::class, 'index'])->whereIn('type', ['apps', 'ads'])->name('api.v1.me.daily-tasks');
+        // Whether app reviews and ad shares are closed today (a public holiday),
+        // with the message and the time tasks resume. The app asks this before
+        // it opens a task, so the dialog and the server gate agree.
+        Route::get('/platform-holiday', [PlatformHolidayController::class, 'show'])->name('api.v1.platform-holiday');
         Route::post('/me/social-handles/{socialHandle}/follow', [SocialFollowController::class, 'follow'])->name('api.v1.me.social-handles.follow');
         Route::patch('/me', [AuthController::class, 'updateProfile'])->name('api.v1.me.update');
         Route::delete('/me', [AuthController::class, 'deleteAccount'])->name('api.v1.me.delete');
@@ -152,6 +158,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/ad-share-tasks/{task}/submit', [AdShareController::class, 'submit'])->name('api.v1.ad-share-tasks.submit');
         Route::get('/me/ad-share-tasks', [AdShareController::class, 'mine'])->name('api.v1.ad-share-tasks.mine');
         Route::get('/me/ad-share-events', [AdShareController::class, 'events'])->name('api.v1.ad-share-events.mine');
+        // Platform-sponsored share tasks: open to every signed-in member, no
+        // subscription needed. The feed's own `enabled` flag answers the switch.
+        Route::get('/sponsored-tasks', [SponsoredTaskController::class, 'index'])->name('api.v1.sponsored-tasks.index');
+        Route::get('/sponsored-tasks/{sponsoredTask}', [SponsoredTaskController::class, 'show'])->name('api.v1.sponsored-tasks.show');
+        Route::post('/sponsored-tasks/{sponsoredTask}/open', [SponsoredTaskController::class, 'open'])->name('api.v1.sponsored-tasks.open');
+        Route::post('/sponsored-tasks/{sponsoredTask}/submit', [SponsoredTaskController::class, 'submit'])->name('api.v1.sponsored-tasks.submit');
         Route::get('/wallets', [WalletController::class, 'index'])->name('api.v1.wallets.index');
         Route::get('/me/account-history', [AccountHistoryController::class, 'index'])->name('api.v1.me.account-history');
         Route::get('/wallets/{wallet}/ledger', [WalletController::class, 'ledger'])->name('api.v1.wallets.ledger');
@@ -167,6 +179,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/package-addons', [PackageAddonController::class, 'index'])->name('api.v1.package-addons.index');
         Route::post('/package-addons/checkout', [PackageAddonController::class, 'checkout'])->name('api.v1.package-addons.checkout');
         Route::post('/package-addons/{addon}/purchase', [PackageAddonController::class, 'purchase'])->name('api.v1.package-addons.purchase');
+        // The one-time free-trial voucher a plan membership grants for its add-on.
+        Route::post('/package-addons/{addon}/trial', [PackageAddonController::class, 'claimTrial'])->name('api.v1.package-addons.trial');
         Route::post('/package-addons/{paymentIntent}/check', [PackageAddonController::class, 'check'])->name('api.v1.package-addons.check');
         Route::get('/me/package-addons', [PackageAddonController::class, 'mine'])->name('api.v1.package-addons.mine');
         Route::get('/review-tasks/{task}/addon-check', [PackageAddonController::class, 'reviewEligibility'])->name('api.v1.review-tasks.addon-check');

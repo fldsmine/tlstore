@@ -12,7 +12,9 @@ class UserPackageAddon extends Model
         'user_id',
         'package_addon_id',
         'payment_intent_id',
+        'trial_credit_id',
         'status',
+        'is_trial',
         'price_minor',
         'currency',
         'features',
@@ -22,6 +24,7 @@ class UserPackageAddon extends Model
 
     protected $casts = [
         'price_minor' => 'integer',
+        'is_trial' => 'boolean',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'features' => 'array',
@@ -40,6 +43,12 @@ class UserPackageAddon extends Model
     public function paymentIntent(): BelongsTo
     {
         return $this->belongsTo(PaymentIntent::class);
+    }
+
+    /** The free-trial voucher this entitlement was redeemed from, if any. */
+    public function trialCredit(): BelongsTo
+    {
+        return $this->belongsTo(UserPackageAddonCredit::class, 'trial_credit_id');
     }
 
     protected static function booted(): void

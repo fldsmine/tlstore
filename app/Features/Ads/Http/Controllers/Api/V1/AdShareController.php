@@ -3,6 +3,7 @@
 namespace App\Features\Ads\Http\Controllers\Api\V1;
 
 use App\Application\Actions\Ads\ClaimAdShareTask;
+use App\Application\Holidays\HolidayCalendar;
 use App\Application\Actions\Ads\SubmitAdShareEvidence;
 use App\Models\Ad;
 use App\Models\AdShareTask;
@@ -12,8 +13,18 @@ use Illuminate\Http\Request;
 
 final class AdShareController
 {
-    public function claim(Request $request, Ad $ad, ClaimAdShareTask $claim): JsonResponse
+    public function claim(Request $request, Ad $ad, ClaimAdShareTask $claim, HolidayCalendar $calendar): JsonResponse
     {
+        // Ad shares close with app reviews on a public holiday. See
+        // ReviewTaskController::claim() for why the gate lives at the boundary.
+        if (($holiday = $calendar->status())['active']) {
+            return response()->json([
+                'message' => $holiday['message'],
+                'code' => 'platform_holiday',
+                'holiday' => $holiday,
+            ], 423);
+        }
+
         $data = $request->validate(['idempotency_key' => ['required', 'string', 'max:100']]);
         $task = $claim->handle($request->user(), $ad, $data['idempotency_key']);
 

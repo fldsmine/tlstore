@@ -47,6 +47,16 @@ abstract final class AppRoutePaths {
   static const support = '/support';
   static const faq = '/faq';
   static const about = '/about';
+
+  /// A sponsored task page: `/sponsored-tasks/<id>`.
+  ///
+  /// The id is in the path so a reload or a shared link reopens the same task;
+  /// the screen fetches it when the list did not hand one over.
+  static const sponsoredTask = '/sponsored-tasks/:taskId';
+
+  /// The public marketing page, shown inside the app; signed-out visitors may
+  /// open it, so it is not behind the guard.
+  static const explore = '/explore';
   static const privacy = '/legal/privacy';
   static const terms = '/legal/terms';
 
@@ -76,6 +86,8 @@ abstract final class AppRoutePaths {
     support,
     faq,
     about,
+    explore,
+    sponsoredTask,
     privacy,
     terms,
   ];
@@ -117,10 +129,15 @@ String? resolveRedirect(Uri uri, {required bool isAuthenticated}) {
   // them, so the guard must not wrap them in a `next` first.
   if (path.startsWith('/ref/')) return null;
 
-  final onAuthScreen =
-      path == AppRoutePaths.login ||
-      path == AppRoutePaths.register ||
-      path == AppRoutePaths.telegram;
+  // Pages a visitor may open without a session: the tour/sign-in screens and
+  // the public landing page.
+  const publicPaths = <String>{
+    AppRoutePaths.entry,
+    AppRoutePaths.login,
+    AppRoutePaths.register,
+    AppRoutePaths.telegram,
+    AppRoutePaths.explore,
+  };
 
   if (isAuthenticated) {
     if (path == AppRoutePaths.login || path == AppRoutePaths.register) {
@@ -131,7 +148,7 @@ String? resolveRedirect(Uri uri, {required bool isAuthenticated}) {
     return null;
   }
 
-  if (onAuthScreen) return null;
+  if (publicPaths.contains(path)) return null;
 
   return loginLocationFor(uri);
 }

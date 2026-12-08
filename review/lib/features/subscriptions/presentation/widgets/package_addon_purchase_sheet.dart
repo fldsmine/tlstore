@@ -151,6 +151,11 @@ class _PackageAddonPurchaseSheetState extends State<PackageAddonPurchaseSheet> {
     final discount = double.tryParse(addon['discount']?.toString() ?? '') ?? 0;
     final selected = _selected;
     final selectedCurrency = selected?['currency']?.toString() ?? currency;
+    // Buying replaces an unused free-trial voucher, so say so before the member
+    // pays for something the voucher would have covered.
+    final trial = _map(widget.addonState['trial']);
+    final trialAvailable = trial['available'] == true;
+    final trialDays = _integer(trial['days']);
     final selectedAmount = selected == null
         ? null
         : _integer(selected['amount_minor']);
@@ -196,6 +201,46 @@ class _PackageAddonPurchaseSheetState extends State<PackageAddonPurchaseSheet> {
                 ],
               ),
             ),
+            if (trialAvailable) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF8EF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFB7E4C7)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.card_giftcard_rounded,
+                      size: 18,
+                      color: Color(0xFF078B4D),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        trialDays > 0
+                            ? 'You still have a free $trialDays-day trial. '
+                                  'Buying now replaces it — start the trial '
+                                  'first if you want it.'
+                            : 'You still have a free trial. Buying now '
+                                  'replaces it — start the trial first if you '
+                                  'want it.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: const Color(0xFF14532D),
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             Text(
               'Select a currency and gateway for secure payment',

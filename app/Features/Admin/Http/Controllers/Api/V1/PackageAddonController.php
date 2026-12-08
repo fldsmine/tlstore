@@ -21,6 +21,10 @@ final class PackageAddonController
                 'purchases as active_users_count' => fn ($query) => $query
                     ->where('status', 'active')
                     ->where(fn ($active) => $active->whereNull('ends_at')->orWhere('ends_at', '>', now())),
+                // Free-trial vouchers issued for this add-on, and how many are
+                // still unspent.
+                'trialCredits as trial_credits_count',
+                'trialCredits as available_trial_credits_count' => fn ($query) => $query->where('status', 'available'),
             ])
             ->orderBy('id')->get()]);
     }
@@ -37,6 +41,7 @@ final class PackageAddonController
             'currency' => ['required', 'in:USD'],
             'billing_interval' => ['sometimes', 'in:weekly,monthly,quarterly,yearly'],
             'duration_count' => ['sometimes', 'integer', 'min:1', 'max:120'],
+            'trial_days' => ['sometimes', 'integer', 'min:0', 'max:90'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
         $plan = SubscriptionPlan::query()->findOrFail($data['subscription_plan_id']);
@@ -66,6 +71,7 @@ final class PackageAddonController
             'features' => ['sometimes', 'required', 'array'],
             'billing_interval' => ['sometimes', 'required', 'in:weekly,monthly,quarterly,yearly'],
             'duration_count' => ['sometimes', 'required', 'integer', 'min:1', 'max:120'],
+            'trial_days' => ['sometimes', 'required', 'integer', 'min:0', 'max:90'],
             'is_active' => ['sometimes', 'required', 'boolean'],
         ]);
         $nextPlan = null;

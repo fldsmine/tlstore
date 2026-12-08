@@ -15,6 +15,8 @@ use App\Features\Admin\Http\Controllers\Web\DepositModerationController;
 use App\Features\Admin\Http\Controllers\Web\ReviewModerationController;
 use App\Features\Admin\Http\Controllers\Web\AdShareModerationController;
 use App\Features\Admin\Http\Controllers\Web\ExchangeRateAdminController;
+use App\Features\Admin\Http\Controllers\Web\AppListingGeneratorController;
+use App\Features\Admin\Http\Controllers\Web\HolidayAdminController;
 use App\Features\Admin\Http\Controllers\Web\PaymentOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalOptionAdminController;
 use App\Features\Admin\Http\Controllers\Web\WithdrawalAdminController;
@@ -46,6 +48,44 @@ $flutterWebEntry = static function () {
     return response()->file($entryPoint, [
         'Cache-Control' => 'no-cache, must-revalidate',
     ]);
+};
+
+// The bundle's own files, for web hosts whose document root is still Laravel's
+// `public` folder. `index.html` uses base `/`, so the app asks for
+// `/main.dart.js`, `/flutter_bootstrap.js`, `/assets/...` — none of which exist
+// at that path. Answering those with the app shell is a blank page (the browser
+// is handed HTML where it expects JavaScript), so serve the real file out of
+// `public/web` and let `$flutterWebEntry` handle routes. Pointing the web
+// vhost's document root at `public/web` (review/WEB_DEPLOYMENT.md) skips this.
+$flutterWebAsset = static function (Request $request): ?Symfony\Component\HttpFoundation\BinaryFileResponse {
+    static $root = null;
+    $root ??= realpath(public_path('web'));
+
+    $relative = ltrim($request->path(), '/');
+
+    if ($root === false || $relative === '') {
+        return null;
+    }
+
+    $file = realpath($root.DIRECTORY_SEPARATOR.$relative);
+
+    if ($file === false || ! is_file($file) || ! str_starts_with($file, $root.DIRECTORY_SEPARATOR)) {
+        return null;
+    }
+
+    // Only the things a Flutter build actually ships. Anything else in the
+    // folder (the service-worker template, a stray export) stays unreachable.
+    $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+
+    if (! in_array($extension, [
+        'css', 'data', 'eot', 'gif', 'html', 'ico', 'jpeg', 'jpg', 'js', 'json',
+        'map', 'mem', 'otf', 'png', 'svg', 'ttf', 'txt', 'wasm', 'webp', 'woff',
+        'woff2',
+    ], true)) {
+        return null;
+    }
+
+    return response()->file($file, ['Cache-Control' => 'no-cache, must-revalidate']);
 };
 
 // App-link verification files (ERR-28). Both 404 until configured.
@@ -117,8 +157,8 @@ Route::get('/ref/{code}', function (string $code) use ($webAppUrl) {
 
 // Modules that have a dedicated console instead of the generic module CRUD.
 $consoleResources = [
-    'apps', 'ads', 'subscription-plans', 'package-addons',
-    'review-templates', 'review-questions', 'app-versions', 'rank-levels',
+    'apps', 'ads', 'sponsored-tasks', 'sponsored-submissions', 'subscription-plans',
+    'package-addons', 'review-templates', 'review-questions', 'app-versions', 'rank-levels',
 ];
 
 // The path comes from ADMIN_PATH (config('admin.path')) so a deployment can move
@@ -188,6 +228,22 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($con
         Route::get('/withdrawals/{withdrawal}', [WithdrawalAdminController::class, 'show'])->whereNumber('withdrawal')->middleware('admin.role:withdrawals')->name('withdrawals.show');
         Route::post('/withdrawals/{withdrawal}/settle', [WithdrawalAdminController::class, 'settle'])
             ->whereNumber('withdrawal')->middleware('throttle:30,1')->middleware('admin.role:withdrawals')->name('withdrawals.settle');
+        // Batch payouts: claim a run, reject with a reason, export the payment
+        // sheet (optionally advancing the selection), and auto pay one or all.
+        Route::post('/withdrawals/bulk/processing', [WithdrawalAdminController::class, 'bulkProcessing'])
+            ->middleware('throttle:30,1')->middleware('admin.role:withdrawals')->name('withdrawals.bulk.processing');
+        Route::post('/withdrawals/bulk/reject', [WithdrawalAdminController::class, 'bulkReject'])
+            ->middleware('throttle:20,1')->middleware('admin.role:withdrawals')->name('withdrawals.bulk.reject');
+        Route::post('/withdrawals/bulk/paid', [WithdrawalAdminController::class, 'bulkPaid'])
+            ->middleware('throttle:20,1')->middleware('admin.role:withdrawals')->name('withdrawals.bulk.paid');
+        Route::post('/withdrawals/bulk/download', [WithdrawalAdminController::class, 'download'])
+            ->middleware('throttle:20,1')->middleware('admin.role:withdrawals')->name('withdrawals.bulk.download');
+        Route::post('/withdrawals/auto-pay', [WithdrawalAdminController::class, 'autoPayAll'])
+            ->middleware('throttle:10,1')->middleware('admin.role:withdrawals')->name('withdrawals.auto_pay.all');
+        Route::post('/withdrawals/{withdrawal}/auto-pay', [WithdrawalAdminController::class, 'autoPay'])
+            ->whereNumber('withdrawal')->middleware('throttle:60,1')->middleware('admin.role:withdrawals')->name('withdrawals.auto_pay');
+        Route::get('/withdrawals/{withdrawal}/payout-status', [WithdrawalAdminController::class, 'payoutStatus'])
+            ->whereNumber('withdrawal')->middleware('throttle:60,1')->middleware('admin.role:withdrawals')->name('withdrawals.payout_status');
         Route::get('/modules/withdrawal-moderation', fn () => redirect()->route('admin.withdrawals.index'))->name('modules.withdrawals');
 
         // Dedicated campaign-request workspace (replaces /admin/modules/campaign-orders).
@@ -337,6 +393,41 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($con
         Route::get('/modules/exchange-rates/{record}/edit', fn () => redirect()->route('admin.exchange-rates.index'))
             ->whereNumber('record')->name('modules.exchange-rates.edit');
 
+        // AI listing generator: every configured agent, its own count/artwork
+        // options, and a button that queues `listings:generate --agent=…`.
+        // The run is queued (a model call plus artwork outlives a request) and
+        // the page polls its row for the command's console output.
+        Route::get('/listings-generator', [AppListingGeneratorController::class, 'index'])
+            ->middleware('admin.role:listings-generator')->name('listings-generator.index');
+        Route::post('/listings-generator/run', [AppListingGeneratorController::class, 'run'])
+            ->middleware('throttle:12,1')->middleware('admin.role:listings-generator')->name('listings-generator.run');
+        Route::get('/listings-generator/runs', [AppListingGeneratorController::class, 'runs'])
+            ->middleware('throttle:60,1')->middleware('admin.role:listings-generator')->name('listings-generator.runs');
+
+        // Public holidays: the days app reviews and ad shares close. The days
+        // live in `holidays`; the message, resume time and master switch live
+        // in System settings (`holidays.*`). Writes are plain form posts.
+        Route::get('/holidays', [HolidayAdminController::class, 'index'])
+            ->middleware('admin.role:holidays')->name('holidays.index');
+        Route::get('/holidays/preview', [HolidayAdminController::class, 'preview'])
+            ->middleware('throttle:60,1')->middleware('admin.role:holidays')->name('holidays.preview');
+        Route::post('/holidays', [HolidayAdminController::class, 'store'])
+            ->middleware('throttle:60,1')->middleware('admin.role:holidays')->name('holidays.store');
+        Route::post('/holidays/import', [HolidayAdminController::class, 'import'])
+            ->middleware('throttle:12,1')->middleware('admin.role:holidays')->name('holidays.import');
+        Route::patch('/holidays/{holiday}', [HolidayAdminController::class, 'update'])
+            ->whereNumber('holiday')->middleware('throttle:60,1')->middleware('admin.role:holidays')->name('holidays.update');
+        Route::post('/holidays/{holiday}/toggle', [HolidayAdminController::class, 'toggle'])
+            ->whereNumber('holiday')->middleware('throttle:60,1')->middleware('admin.role:holidays')->name('holidays.toggle');
+        Route::delete('/holidays/{holiday}', [HolidayAdminController::class, 'destroy'])
+            ->whereNumber('holiday')->middleware('throttle:60,1')->middleware('admin.role:holidays')->name('holidays.destroy');
+
+        // Sponsored proofs live on the private disk (`storage/app/private`), so
+        // the console streams them through this audited route instead of
+        // linking at /storage/, which can never reach them.
+        Route::get('/console/sponsored-submissions/{submission}/proof', [ModuleConsoleController::class, 'sponsoredProof'])
+            ->whereNumber('submission')->middleware('admin.role:content')->name('console.sponsored-submissions.proof');
+
         // Dedicated module consoles (catalog, publishing, packages).
         // Every interaction is JSON; the index only renders the shell.
         Route::get('/console/{resource}', [ModuleConsoleController::class, 'index'])
@@ -372,12 +463,27 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($con
     });
 });
 
-// Hosted gateways return to this thin bridge, which reopens the mobile app.
+// Hosted gateways return the customer's browser to this thin bridge. It tries
+// the app's scheme, which is what a phone answers, and falls back to the web
+// app, which resumes the checkout on `/topup?intent=<id>`. A plain 302 to
+// `trustlens://` stranded desktop browsers on an error page.
 Route::get('/payments/return', function (Request $request) {
     $intentId = filter_var($request->query('intent_id'), FILTER_VALIDATE_INT);
     abort_unless($intentId !== false && $intentId > 0, 404);
 
-    return redirect()->away('trustlens://payment-return?intent_id='.$intentId);
+    $webAppUrl = rtrim((string) config('app.web_url'), '/');
+    if ($webAppUrl === '') {
+        $webAppUrl = rtrim((string) config('app.url'), '/');
+    }
+
+    return response()->view('payments.return', [
+        'intentId' => $intentId,
+        'appLink' => 'trustlens://payment-return?intent_id='.$intentId,
+        'webLink' => $webAppUrl.'/topup?intent='.$intentId,
+    ], 200, [
+        'Referrer-Policy' => 'no-referrer',
+        'Cache-Control' => 'no-store',
+    ]);
 })->name('payments.return');
 
 Route::get('/auth/telegram-widget', function (Request $request, TelegramBotUsername $telegramBot) use ($webAppUrl) {
@@ -409,18 +515,27 @@ Route::get('/firebase-messaging-sw.js', function () {
     ]);
 })->name('firebase.messaging.worker');
 
-// Local preview path while the public root displays the campaign page.
-Route::get('/web-app/{path?}', $flutterWebEntry)
-    ->where('path', '.*')
-    ->name('webapp.local');
-
-// On the web-app subdomain, send Flutter's client-side routes to the app.
-// The bundle is stored in public/web, so its generated /web/ asset base works
-// from both the subdomain root and nested routes.
-Route::get('/{path}', function (Request $request) use ($webAppUrl, $flutterWebEntry) {
+// On the web-app subdomain, send Flutter's client-side routes to the app and
+// its own files to the file. The bundle is built with base `/`, so both live at
+// the root of that host: `/login` is a route, `/main.dart.js` is a file.
+Route::get('/{path}', function (Request $request) use ($webAppUrl, $flutterWebEntry, $flutterWebAsset) {
     $webHost = parse_url($webAppUrl(), PHP_URL_HOST);
 
     abort_unless($request->getHost() === $webHost, 404);
+
+    // Dotfiles (`.last_build_id`, `.htaccess`) are build metadata, not pages.
+    abort_if(preg_match('#(^|/)\.#', $request->path()) === 1, 404);
+
+    $asset = $flutterWebAsset($request);
+
+    if ($asset !== null) {
+        return $asset;
+    }
+
+    // A path that names a file but matches nothing is a broken deployment:
+    // answer 404 rather than the app shell. `public/web/.htaccess` does the
+    // same on a web host whose document root is the bundle itself.
+    abort_if(preg_match('/\.[A-Za-z0-9]{1,5}$/', $request->path()) === 1, 404);
 
     return $flutterWebEntry();
 })->where('path', '^(?!api(?:/|$)|payments/return$|auth/telegram-widget$|firebase-messaging-sw\.js$|up$|storage(?:/|$)).*')

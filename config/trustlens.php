@@ -53,6 +53,20 @@ return [
     'payment_return_url' => env('PAYMENT_RETURN_URL', rtrim(env('APP_URL', 'http://localhost'), '/').'/payments/return'),
     'payment_webhook_base_url' => env('PAYMENT_WEBHOOK_BASE_URL', env('APP_URL', 'http://localhost')),
     'payment_gateways' => $paymentGateways,
+    // Payout providers behind the console's "Auto pay" actions. One is active
+    // at a time (`withdrawals.auto_provider` in System settings → Withdrawals);
+    // only a provider with credentials is offered, because an auto-payout
+    // released without keys would strand a member's money. `currencies` and
+    // `methods` are the rails the provider can pay today — a request outside
+    // them is skipped with a reason instead of being sent and failing.
+    'withdrawal_providers' => [
+        'bachs' => [
+            'label' => 'Bachs Pay',
+            'driver' => \App\Application\Withdrawals\Providers\BachsPayoutProvider::class,
+            'currencies' => ['NGN'],
+            'methods' => ['bank_transfer'],
+        ],
+    ],
     // Exactly one place decides whether a gateway is usable. `env()` is only
     // ever read inside this config file, which keeps `php artisan config:cache`
     // safe in production.

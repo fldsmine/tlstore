@@ -23,6 +23,8 @@ class AgentPool
     }
 
     /**
+     * Agents that can actually be called right now, in weighted random order.
+     *
      * @return array<int, array<string, mixed>>
      */
     public function candidates(?string $only = null): array
@@ -30,15 +32,7 @@ class AgentPool
         $agents = [];
 
         foreach ((array) config('ai-listings.agents', []) as $agent) {
-            if (! is_array($agent)) {
-                continue;
-            }
-
-            if (($agent['enabled'] ?? true) === false) {
-                continue;
-            }
-
-            if (blank($agent['api_key'] ?? null) || blank($agent['model'] ?? null)) {
+            if (! is_array($agent) || ! $this->isReady($agent)) {
                 continue;
             }
 
@@ -50,6 +44,100 @@ class AgentPool
         }
 
         return $this->weightedShuffle($agents);
+    }
+
+    /**
+     * Every agent in `config/ai-listings.php`, in the order it is configured.
+     *
+     * The console lists these — including the ones with no key yet — because an
+     * operator needs to see what is missing before wondering why a run skipped
+     * an agent.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function configured(): array
+    {
+        $agents = [];
+
+        foreach ((array) config('ai-listings.agents', []) as $agent) {
+            if (! is_array($agent) || blank($agent['name'] ?? null)) {
+                continue;
+            }
+
+            $agents[] = $agent;
+        }
+
+        return $agents;
+    }
+
+    /** One agent by configured name, case-insensitively. */
+    public function find(string $name): ?array
+    {
+        foreach ($this->configured() as $agent) {
+            if (strcasecmp((string) $agent['name'], $name) === 0) {
+                return $agent;
+            }
+        }
+
+        return null;
+    }
+
+    public function isReady(array $agent): bool
+    {
+        return $this->readiness($agent) === null;
+    }
+
+    /**
+     * Why an agent cannot be called, or null when it can.
+     *
+     * This is the single definition of "ready" — `candidates()` filters on it
+     * and the console prints it, so the page can never offer a button the
+     * command would refuse.
+     */
+    public function readiness(array $agent): ?string
+    {
+        if (($agent['enabled'] ?? true) === false) {
+            return 'Disabled in config/ai-listings.php.';
+        }
+
+        if (blank($agent['api_key'] ?? null)) {
+            return 'No API key. Set '.$this->keyHint($agent).' in the environment file.';
+        }
+
+        if (blank($agent['model'] ?? null)) {
+            return 'No model configured for this agent.';
+        }
+
+        return null;
+    }
+
+    /**
+     * The environment variable that usually carries an agent's key.
+     *
+     * A custom agent name wins no prize here — it falls back to a generic hint
+     * rather than pointing an operator at the wrong variable.
+     */
+    private function keyHint(array $agent): string
+    {
+        $name = strtolower((string) ($agent['name'] ?? ''));
+
+        $known = [
+            'openai' => 'OPENAI_API_KEY',
+            'anthropic' => 'ANTHROPIC_API_KEY',
+            'gemini' => 'GEMINI_API_KEY',
+            'groq' => 'GROQ_API_KEY',
+            'openrouter' => 'OPENROUTER_API_KEY',
+            'deepseek' => 'DEEPSEEK_API_KEY',
+            'mistral' => 'MISTRAL_API_KEY',
+        ];
+
+        foreach ($known as $needle => $variable) {
+            if (str_contains($name, $needle)) {
+                return $variable;
+            }
+        }
+
+        return 'the agent\'s API key';
     }
 
     /**

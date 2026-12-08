@@ -6,7 +6,7 @@
 @push('head')
     <style>
         /* ---------- hero ---------- */
-        .hero{position:relative;padding:clamp(120px,15vw,168px) 0 clamp(70px,9vw,110px);background:
+        .hero{position:relative;padding:clamp(120px,15vw,168px) 0 clamp(2px,9vw,0px);background:
             radial-gradient(1000px 620px at 78% 8%,rgba(22,185,129,.24),transparent 62%),
             radial-gradient(760px 520px at 8% 92%,rgba(201,242,106,.14),transparent 60%),
             linear-gradient(165deg,#071f17 0%,#08301f 52%,#061a13 100%);
@@ -341,12 +341,22 @@
             .ledger-row{opacity:1;animation:none}
             .device--back{animation:none}
         }
+		.pl *{box-sizing:border-box;}
+		.pl .band{background:#160B2E;color:#fff;overflow:hidden;padding:20px 0;margin:0;transform:rotate(-1.2deg);width:104%;margin-left:-2%;}
+		.pl .marq{display:flex;gap:44px;width:max-content;animation:pl-marq 32s linear infinite;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;letter-spacing:-.02em;white-space:nowrap;}
+		.pl .marq span{display:inline-flex;align-items:center;gap:44px;}
+		.pl .marq span::after{content:"";width:9px;height:9px;border-radius:50%;background:#FFB81F;}
+		@media (prefers-reduced-motion:reduce){
+		.pl *,.pl *::before,.pl *::after{animation-duration:.01s!important;animation-iteration-count:1!important;}
+		.pl .marq{animation:none;}
+		}
+		@keyframes pl-marq{to{transform:translateX(-50%);}}
     </style>
 @endpush
 
 @section('content')
 <main id="main">
-    <section class="hero" aria-labelledby="heroTitle">
+    <section class="hero pl" aria-labelledby="heroTitle">
         <div class="wrap hero-grid">
             <div class="hero-copy">
                 <span class="eyebrow eyebrow--on-dark"><i></i> Reviews · Campaigns · VTU</span>
@@ -504,6 +514,19 @@
                 </div>
             </div>
         </div>
+		<div class="band" aria-label="Networks and billers">
+			<div class="marq">
+			  <span>MTN</span><span>Airtel</span>
+			  <span>Glo</span><span>9mobile</span>
+			  <span>Airtime VTU</span><span>Smile</span>
+			  <span>Abuja Electric</span><span>DSTV</span>
+			  <span>Smile</span><span>GoTV</span><span>Startimes</span>
+			  <span>Kano Electric</span><span>Showmax</span>
+			  <span>Jamb</span><span>WAEC</span><span>NECO</span>
+			  <span>Jos Electric</span><span>Insurance</span>
+			  <span>Yola Electric</span>
+			</div>
+		  </div>
     </section>
 
     <div class="trust">

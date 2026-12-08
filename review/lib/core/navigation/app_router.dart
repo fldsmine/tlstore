@@ -27,6 +27,7 @@ import '../../screens/splash_screen.dart';
 import '../../screens/subscriptions_screen.dart';
 import '../../screens/support_ticket_screen.dart';
 import '../../screens/topup_screen.dart';
+import '../../features/sponsored_tasks/presentation/screens/sponsored_task_screen.dart';
 import '../../screens/user_ranking_screen.dart';
 import '../../screens/wallet_transfer_screen.dart';
 import '../../services/auth_api.dart';
@@ -42,13 +43,14 @@ GoRouter buildAppRouter({
   required AuthSession session,
   required bool introSeen,
   String? notice,
+  String initialLocation = AppRoutePaths.entry,
 }) {
   // The tour is a first-run screen; visiting it again after the visitor has
   // moved on (browser back from sign-in) would be a step backwards.
   final intro = _IntroGateState(seen: introSeen);
 
   return GoRouter(
-    initialLocation: AppRoutePaths.entry,
+    initialLocation: initialLocation,
     refreshListenable: session,
     redirect: (context, state) =>
         resolveRedirect(state.uri, isAuthenticated: session.isAuthenticated),
@@ -69,11 +71,7 @@ GoRouter buildAppRouter({
             },
             onExplore: () {
               intro.markSeen();
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => LandingScreen(api: session.api),
-                ),
-              );
+              context.go(AppRoutePaths.explore);
             },
           );
         },
@@ -190,8 +188,12 @@ GoRouter buildAppRouter({
         path: AppRoutePaths.topUp,
         builder: (context, state) => _signedIn(
           session,
-          (account) =>
-              TopUpScreen(api: session.api, token: account.token),
+          (account) => TopUpScreen(
+            api: session.api,
+            token: account.token,
+            // A hosted gateway returns the browser to /topup?intent=<id>.
+            intentId: state.uri.queryParameters['intent'],
+          ),
         ),
       ),
       GoRoute(
@@ -297,6 +299,29 @@ GoRouter buildAppRouter({
       GoRoute(
         path: AppRoutePaths.about,
         builder: (context, state) => AboutScreen(api: session.api),
+      ),
+      GoRoute(
+        path: AppRoutePaths.sponsoredTask,
+        builder: (context, state) => _signedIn(
+          session,
+          (account) => SponsoredTaskScreen(
+            api: session.api,
+            token: account.token,
+            taskId: state.pathParameters['taskId'] ?? '',
+            user: account.user,
+            initialTask: state.extra is Map<String, dynamic>
+                ? state.extra as Map<String, dynamic>
+                : null,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutePaths.explore,
+        builder: (context, state) => LandingScreen(
+          api: session.api,
+          isUser: session.result?.user ?? const <String, dynamic>{},
+          token: session.token,
+        ),
       ),
       GoRoute(
         path: AppRoutePaths.privacy,

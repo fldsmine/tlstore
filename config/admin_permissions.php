@@ -189,6 +189,20 @@ return [
             'group' => 'Configuration',
             'roles' => $operators,
         ],
+        // Holiday breaks close the member task boards and write the message
+        // every member reads, so they stay with the operators.
+        'holidays' => [
+            'label' => 'Public holidays (task breaks & holiday message)',
+            'group' => 'Configuration',
+            'roles' => $operators,
+        ],
+        // The AI listing generator spends provider credit and writes catalog
+        // rows, so it stays with the operators rather than the content team.
+        'listings-generator' => [
+            'label' => 'AI listing generator (runs listings:generate)',
+            'group' => 'Configuration',
+            'roles' => $operators,
+        ],
     ],
 
     /*
@@ -198,6 +212,8 @@ return [
     'modules' => [
         'apps' => 'content',
         'ads' => 'content',
+        'sponsored-tasks' => 'content',
+        'sponsored-submissions' => 'content',
         'subscription-plans' => 'content',
         'package-addons' => 'content',
         'review-questions' => 'content',

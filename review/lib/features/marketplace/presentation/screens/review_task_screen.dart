@@ -355,7 +355,21 @@ class _ReviewTaskScreenState extends State<ReviewTaskScreen>
       final offerAvailable = data['offer_available'] == true;
 
       final addonName = offer['name']?.toString() ?? 'Work permit';
+
       final planName = data['plan_name']?.toString() ?? 'review';
+
+      final addonId = (offer['id'] as num?)?.toInt();
+
+      final trial = _asMap(data['trial']);
+
+      final trialDays = (trial['days'] as num?)?.toInt() ?? 0;
+
+      final trialCredit = trial['credit_label']?.toString();
+
+      // Only offer the voucher when the server says one is waiting *and* we can
+      // point at the add-on it belongs to. Everything else stays as it was.
+      final trialAvailable =
+          trial['available'] == true && addonId != null && trialDays > 0;
 
       final units =
           data['currency_minor_units'] ?? offer['currency_minor_units'];
@@ -386,6 +400,17 @@ class _ReviewTaskScreenState extends State<ReviewTaskScreen>
           features: featured,
           reviewAction: true,
           reviewActionLabel: 'Submit review anyway',
+          trialAvailable: trialAvailable,
+          trialTitle: 'Free $trialDays-day $addonName trial',
+          trialBody: trialCredit == null || trialCredit.isEmpty
+              ? 'Start it now and nothing is charged. When the trial ends, buy '
+                    'or renew the proxy to keep submitting reviews.'
+              : 'Worth $trialCredit — start it now and nothing is charged. When '
+                    'the trial ends, buy or renew the proxy to keep submitting '
+                    'reviews.',
+          trialActionLabel: 'START FREE TRIAL',
+          trialFootnote:
+              'One free trial per add-on. It starts now and cannot be paused.',
         ),
 
         // Keep the prompt route under explicit control. The shared prompt's
@@ -410,9 +435,18 @@ class _ReviewTaskScreenState extends State<ReviewTaskScreen>
           // the add-on. This keeps the review submission on its normal path.
           await _submit();
         },
+        // The trial is claimed after the prompt closes, so a failed claim can
+        // be explained on the review screen instead of inside a dying dialog.
+        onTrial: trialAvailable
+            ? () => Navigator.of(context, rootNavigator: true).pop('trial')
+            : null,
         onReview: () =>
             Navigator.of(context, rootNavigator: true).pop('submit'),
       );
+
+      if (choice == 'trial' && addonId != null) {
+        return _claimAddonTrial(addonId);
+      }
 
       if (choice == 'submit') return true;
 
@@ -435,6 +469,33 @@ class _ReviewTaskScreenState extends State<ReviewTaskScreen>
         );
       }
 
+      return false;
+    }
+  }
+
+  /// Spend the member's one-time voucher and continue the submission.
+  ///
+  /// Returning `true` lets [_submit] carry on exactly where it left off: the
+  /// trial is now an active entitlement, so the server's add-on gate passes.
+  Future<bool> _claimAddonTrial(int addonId) async {
+    try {
+      await widget.api.claimPackageAddonTrial(
+        token: widget.token,
+        addonId: addonId,
+      );
+      return true;
+    } on AuthException catch (error) {
+      if (mounted) showAuthMessage(context, error.message);
+      return false;
+    } catch (error, stackTrace) {
+      debugPrint('Addon trial error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        showAuthMessage(
+          context,
+          'Could not start your free trial. Please try again.',
+        );
+      }
       return false;
     }
   }

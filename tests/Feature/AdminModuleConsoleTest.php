@@ -32,8 +32,8 @@ class AdminModuleConsoleTest extends TestCase
     use RefreshDatabase;
 
     private const RESOURCES = [
-        'apps', 'ads', 'subscription-plans', 'package-addons',
-        'review-templates', 'review-questions', 'app-versions', 'rank-levels',
+        'apps', 'ads', 'sponsored-tasks', 'sponsored-submissions', 'subscription-plans',
+        'package-addons', 'review-templates', 'review-questions', 'app-versions', 'rank-levels',
     ];
 
     protected function setUp(): void

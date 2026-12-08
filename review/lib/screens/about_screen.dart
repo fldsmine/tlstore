@@ -308,7 +308,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   Row(
                     children: [
                       Image.asset(
-                        'assets/logo.jpg',
+                        'assets/others/logo.png',
                         width: 58,
                         height: 58,
                         fit: BoxFit.cover,
