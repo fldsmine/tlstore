@@ -9,10 +9,9 @@
  *   POST …/listings-generator/run   one run for one agent (JSON)
  *   GET  …/listings-generator/runs  the last runs, for polling (JSON)
  *
- * Runs are queued, so the button only records the request. Everything else on
- * this page is the poll: the table is redrawn from the endpoint until no run is
- * still queued or generating, which is also how the command's console output
- * reaches the screen.
+ * Each button calls the admin endpoint, which immediately runs the matching
+ * Artisan command and saves its console output. The table is refreshed after
+ * the command returns.
  */
 (function ($) {
     'use strict';
@@ -132,7 +131,7 @@
         note.className = 'muted';
         note.textContent = run.finished
             ? (run.headline || 'Finished with no output.')
-            : 'Waiting for the worker…';
+            : 'Waiting for the command to finish…';
         cell.appendChild(note);
     }
 
@@ -242,7 +241,7 @@
         var $button = $form.find('button[type="submit"]');
         var label = $button.text();
 
-        $button.prop('disabled', true).text('Queueing…');
+        $button.prop('disabled', true).text('Generating…');
 
         ajax({
             url: cfg.endpoints.run,
@@ -255,12 +254,11 @@
             }
         })
             .done(function (payload) {
-                toast(payload.message || 'Run queued.');
+                var succeeded = payload.run && payload.run.status === 'succeeded';
+                toast(payload.message || (succeeded ? 'Generation finished.' : 'The command finished with an error.'), !succeeded);
 
-                // The fresh run is on the server now: read it back and keep
-                // watching until the worker has finished it.
+                // The command has finished: read the saved run and output.
                 poll();
-                startPolling();
             })
             .fail(function (xhr) {
                 var body = xhr.responseJSON || {};
@@ -295,8 +293,7 @@
         poll();
     });
 
-    // A page opened while a run is still queued or generating should watch it,
-    // not sit on a stale "Queued" badge.
+    // Keep tracking any earlier unfinished run while the page is open.
     if (cfg.pending > 0) {
         startPolling();
     }

@@ -6,7 +6,7 @@ namespace App\Features\Admin\Http\Controllers\Web;
 
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Features\Admin\Support\AdminPermissions;
-use App\Jobs\GenerateAppListingsJob;
+use App\Application\Actions\Marketplace\RunAppListingGeneration;
 use App\Models\Admin;
 use App\Models\ListingGenerationRun;
 use App\Services\AppListings\AgentPool;
@@ -22,13 +22,8 @@ use Illuminate\View\View;
  *
  * The page is the operator's side of `php artisan listings:generate`: it shows
  * every configured agent with what it would run, and gives each one its own
- * button. Nothing here talks to a model — the button records the request, the
- * job runs the command, and this page polls the run for the console output.
- *
- * Runs are queued rather than executed inside the request because a single
- * listing costs a model call plus artwork downloads, well past any gateway
- * timeout; the page therefore always shows the command it dispatched, so an
- * operator can reproduce or re-run it by hand.
+ * button. The button runs the matching Artisan command immediately and stores
+ * its console output for the run history.
  */
 final class AppListingGeneratorController
 {
@@ -106,14 +101,15 @@ final class AppListingGeneratorController
                 'disk' => (string) config('ai-listings.disk', 'public'),
                 'require_images' => (bool) config('ai-listings.require_images', true),
                 'timeout' => (int) config('ai-listings.timeout', 180),
-                'queue' => (string) config('queue.default'),
             ],
             'config' => [
                 'endpoints' => [
                     'run' => route('admin.listings-generator.run'),
                     'runs' => route('admin.listings-generator.runs'),
                 ],
-                'pending' => $runs->reject(static fn (ListingGenerationRun $run): bool => $run->isFinished())->count(),
+                'pending' => ListingGenerationRun::query()
+                    ->where('status', ListingGenerationRun::STATUS_RUNNING)
+                    ->count(),
                 'poll_ms' => 3000,
                 'artwork' => ListingGenerationRun::ARTWORK_LABELS,
             ],
@@ -121,13 +117,17 @@ final class AppListingGeneratorController
     }
 
     /**
-     * Queue one run for one agent.
+     * Run one listing-generation command for one agent immediately.
      *
-     * Every refusal is answered here rather than in the job: an unpublished
-     * question template or an agent with no key would otherwise cost a queue
-     * round-trip to say what the page could have said at once.
+     * Every refusal is answered before the model call: an unpublished question
+     * template or an agent with no key should not start a generation attempt.
      */
-    public function run(Request $request, AgentPool $pool, ListingRepository $repository): JsonResponse
+    public function run(
+        Request $request,
+        AgentPool $pool,
+        ListingRepository $repository,
+        RunAppListingGeneration $generation,
+    ): JsonResponse
     {
         $this->authorizeAccess();
 
@@ -162,7 +162,7 @@ final class AppListingGeneratorController
 
         $active = ListingGenerationRun::query()
             ->where('agent', (string) $agent['name'])
-            ->whereIn('status', [ListingGenerationRun::STATUS_QUEUED, ListingGenerationRun::STATUS_RUNNING])
+            ->where('status', ListingGenerationRun::STATUS_RUNNING)
             ->exists();
 
         if ($active) {
@@ -170,6 +170,18 @@ final class AppListingGeneratorController
                 'message' => $agent['name'].' is already generating a listing. Wait for it to finish — two runs at once would pay twice.',
             ], 409);
         }
+
+        // Retire requests left queued by the previous worker-based page. Their
+        // old queue jobs become harmless because the job skips finished runs.
+        ListingGenerationRun::query()
+            ->where('agent', (string) $agent['name'])
+            ->where('status', ListingGenerationRun::STATUS_QUEUED)
+            ->update([
+                'status' => ListingGenerationRun::STATUS_FAILED,
+                'message' => 'This queued run was superseded by an immediate admin run.',
+                'finished_at' => now(),
+                'updated_at' => now(),
+            ]);
 
         $artwork = (string) ($data['artwork'] ?? ListingGenerationRun::ARTWORK_DOWNLOAD);
 
@@ -183,10 +195,13 @@ final class AppListingGeneratorController
             'status' => ListingGenerationRun::STATUS_QUEUED,
         ]);
 
-        GenerateAppListingsJob::dispatch((int) $run->id);
+        // Execute the same Artisan command that an operator runs in the shell.
+        // This avoids leaving the request stranded in the database queue when
+        // production has no queue worker running.
+        $run = $generation->handle($run)->load('admin:id,full_name');
 
         app(AdminAuditLogger::class)->log(
-            'listing_generation.queued',
+            'listing_generation.executed',
             $run,
             null,
             [
@@ -197,10 +212,14 @@ final class AppListingGeneratorController
             $this->admin()->id,
         );
 
+        $message = $run->status === ListingGenerationRun::STATUS_SUCCEEDED
+            ? 'Finished '.$run->commandLine().'.'
+            : 'The command finished with an error. Expand its run below to see the output.';
+
         return response()->json([
-            'message' => 'Queued '.$run->commandLine().'. The output appears below when the worker finishes.',
-            'run' => $run->load('admin:id,full_name')->toConsolePayload(),
-        ], 201);
+            'message' => $message,
+            'run' => $run->toConsolePayload(),
+        ]);
     }
 
     /** The polling endpoint behind the run table. */
@@ -217,7 +236,7 @@ final class AppListingGeneratorController
         return response()->json([
             'runs' => $runs->map(static fn (ListingGenerationRun $run): array => $run->toConsolePayload())->all(),
             'pending' => ListingGenerationRun::query()
-                ->whereIn('status', [ListingGenerationRun::STATUS_QUEUED, ListingGenerationRun::STATUS_RUNNING])
+                ->where('status', ListingGenerationRun::STATUS_RUNNING)
                 ->count(),
             'server_time' => now()->toDateTimeString(),
         ]);

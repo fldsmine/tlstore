@@ -54,7 +54,7 @@
         <h2 class="page-title">AI listing generator</h2>
         <p class="page-subtitle" style="margin-bottom:0">
             Every agent that is <strong>configured and ready</strong>, each with its own options and its own run button.
-            A press queues <span class="mono">php artisan listings:generate</span> for that one agent and shows you exactly what it printed.
+            A press runs <span class="mono">php artisan listings:generate</span> immediately for that agent and shows you exactly what it printed.
         </p>
     </div>
     <div class="lg-hero-actions">
@@ -81,18 +81,10 @@
     </div>
 @endif
 
-@if($preflight['queue'] === 'sync')
-    <div class="lg-alert">
-        <span>ℹ</span>
-        <div>Queue connection is <strong>sync</strong>, so a run finishes inside the request and the output appears as soon as it returns.</div>
-    </div>
-@else
-    <div class="lg-alert">
-        <span>ℹ</span>
-        <div>Runs are queued on <strong>{{ $preflight['queue'] }}</strong>: the button answers at once and the output lands here when
-            <span class="mono">php artisan queue:work</span> finishes the job. A run left on “Queued” means no worker is consuming the queue.</div>
-    </div>
-@endif
+<div class="lg-alert">
+    <span>ℹ</span>
+    <div>The selected Artisan command runs as soon as you press its button. The page stays busy until generation finishes, then shows the captured console output below.</div>
+</div>
 
 <section class="card" style="margin-bottom:16px">
     <div class="section-head">
@@ -129,9 +121,9 @@
             <small>Clamped by ai-listings.max_count</small>
         </div>
         <div class="lg-fact">
-            <span>Queue</span>
-            <strong class="mono">{{ $preflight['queue'] }}</strong>
-            <small>{{ $preflight['queue'] === 'sync' ? 'Runs inline' : 'Needs a running worker' }}</small>
+            <span>Execution</span>
+            <strong>Immediate</strong>
+            <small>Runs the selected command in this request</small>
         </div>
     </div>
 </section>
@@ -234,7 +226,7 @@
                                     <pre class="lg-out">{{ $run->output ?? $run->message }}</pre>
                                 </details>
                             @else
-                                <span class="muted">Waiting for the worker…</span>
+                            <span class="muted">Waiting for command output…</span>
                             @endif
                         </td>
                     </tr>
