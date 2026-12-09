@@ -275,8 +275,32 @@ class ListingArtwork
 
     private function write(Filesystem $disk, string $path, string $body): void
     {
-        if (! $disk->put($path, $body)) {
-            throw new RuntimeException('Could not write artwork to ['.$this->diskName().']: '.$path);
+        $directory = dirname($path);
+        if ($directory !== '.' && ! $disk->exists($directory)) {
+            $disk->makeDirectory($directory);
+
+            if (! $disk->exists($directory)) {
+                throw new RuntimeException(
+                    'Could not create artwork directory ['.$this->diskName().']: '.$directory
+                    .'. Check that the configured disk root exists and is writable.'
+                );
+            }
+        }
+
+        try {
+            $written = $disk->put($path, $body);
+        } catch (\Throwable $error) {
+            throw new RuntimeException(
+                'Could not write artwork to ['.$this->diskName().']: '.$path.'. '.$error->getMessage(),
+                previous: $error,
+            );
+        }
+
+        if (! $written) {
+            throw new RuntimeException(
+                'Could not write artwork to ['.$this->diskName().']: '.$path
+                .'. Check that the configured disk root is writable.'
+            );
         }
     }
 }
