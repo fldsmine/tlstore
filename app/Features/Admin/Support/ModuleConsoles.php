@@ -929,6 +929,21 @@ final class ModuleConsoles
                 ],
             ],
             'prepare' => static fn (array $data, ?SubscriptionPlan $existing = null): array => self::prepareSubscriptionPlan($data, $existing),
+            'after_save' => static function (SubscriptionPlan $plan, array $data): void {
+                if (! array_key_exists('features', $data)) {
+                    return;
+                }
+
+                $plan->features()->delete();
+                foreach (is_array($data['features']) ? $data['features'] : [] as $key => $value) {
+                    $featureKey = is_string($key) ? $key : 'feature_'.($key + 1);
+                    $plan->features()->create([
+                        'feature_key' => $featureKey,
+                        'label' => ucwords(str_replace('_', ' ', $featureKey)),
+                        'value' => $value,
+                    ]);
+                }
+            },
         ];
     }
 

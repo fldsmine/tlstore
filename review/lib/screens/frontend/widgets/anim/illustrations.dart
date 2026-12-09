@@ -559,6 +559,195 @@ void paintAurora(Canvas c, Size s, double t) {
   }
 }
 
+/// Phone being reviewed (stars fill, submit ticks) while coins fly into a wallet.
+/// Design box: 300 x 320.
+void paintHero(Canvas c, Size s, double t) {
+  const cx = 150.0;
+  final glowR = 118 + 8 * _s(t);
+  c.drawCircle(
+    Offset(cx, 165),
+    glowR,
+    Paint()
+      ..shader = RadialGradient(
+        colors: [
+          Colors.white.withValues(alpha: .16),
+          Colors.white.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: Offset(cx, 165), radius: glowR)),
+  );
+  _dashedCircle(
+    c,
+    const Offset(cx, 165),
+    124,
+    _stroke(Colors.white.withValues(alpha: .28), 1.6),
+    rot: t * math.pi * 2,
+  );
+
+  // Phone ----------------------------------------------------------------
+  final bob = 6 * _s(t);
+  c.drawOval(
+    Rect.fromCenter(center: const Offset(cx, 296), width: 92 - bob * 2, height: 12),
+    Paint()
+      ..color = Colors.black.withValues(alpha: .25)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+  );
+  final body = Rect.fromCenter(center: Offset(cx, 166 + bob), width: 120, height: 206);
+  final bodyR = RRect.fromRectAndRadius(body, const Radius.circular(24));
+  c.drawRRect(
+    bodyR,
+    Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF3B3470), Color(0xFF1D1A38)],
+      ).createShader(body),
+  );
+  c.drawRRect(bodyR, _stroke(Colors.white.withValues(alpha: .4), 2));
+  final screen = body.deflate(8);
+  c.drawRRect(
+    RRect.fromRectAndRadius(screen, const Radius.circular(17)),
+    _fill(const Color(0xFF221E45)),
+  );
+  c.drawRRect(
+    _rr(cx - 18, body.top + 11, 36, 8, 4),
+    _fill(const Color(0xFF0F0D20)),
+  );
+
+  final sx = screen.left + 10;
+  final sy = screen.top + 28;
+  c.drawRRect(
+    RRect.fromRectAndRadius(Rect.fromLTWH(sx, sy, 26, 26), const Radius.circular(8)),
+    Paint()
+      ..shader = const LinearGradient(colors: [kViolet, kPink])
+          .createShader(Rect.fromLTWH(sx, sy, 26, 26)),
+  );
+  c.drawPath(_starPath(Offset(sx + 13, sy + 13.5), 7), _fill(Colors.white));
+  c.drawRRect(_rr(sx + 33, sy + 4, 44, 6, 3), _fill(Colors.white.withValues(alpha: .85)));
+  c.drawRRect(_rr(sx + 33, sy + 16, 30, 5, 2.5), _fill(Colors.white.withValues(alpha: .4)));
+
+  final ph = (t * 2) % 1.0;
+  final fade = 1 - _seg(ph, .9, 1.0);
+  for (var i = 0; i < 5; i++) {
+    var f = _seg(ph, .06 + i * .1, .16 + i * .1, Curves.easeOut);
+    if (i == 4) f *= .8;
+    final pop = f > 0 && f < 1 ? 1 + .3 * math.sin(math.pi * f) : 1.0;
+    _fillStar(
+      c,
+      Offset(sx + 8.5 + i * 16.5, sy + 48),
+      7 * pop,
+      f,
+      kGold.withValues(alpha: fade),
+      Colors.white.withValues(alpha: .18),
+    );
+  }
+  final hx = sx - 20 + _frac(t * 3) * 144;
+  const widths = [84.0, 70.0, 56.0];
+  for (var i = 0; i < 3; i++) {
+    final line = _rr(sx, sy + 72 + i * 14, widths[i], 6, 3);
+    c.drawRRect(line, _fill(Colors.white.withValues(alpha: .2)));
+    c.save();
+    c.clipRRect(line);
+    c.drawRect(
+      Rect.fromLTWH(hx, sy + 70 + i * 14, 18, 10),
+      _fill(Colors.white.withValues(alpha: .28)),
+    );
+    c.restore();
+  }
+  final done = _seg(ph, .55, .7, Curves.easeOut);
+  final btn = _rr(sx, screen.bottom - 40, 84, 26, 13);
+  c.drawRRect(
+    btn,
+    _fill(Color.lerp(const Color(0xFF7C6CF6), const Color(0xFF34D399), done)!),
+  );
+  final bc = Offset(sx + 42, screen.bottom - 27);
+  c.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromCenter(center: bc, width: 28, height: 5),
+      const Radius.circular(2.5),
+    ),
+    _fill(Colors.white.withValues(alpha: .85 * (1 - done))),
+  );
+  if (done > 0) {
+    final tick = Path()
+      ..moveTo(bc.dx - 7, bc.dy)
+      ..lineTo(bc.dx - 2, bc.dy + 5)
+      ..lineTo(bc.dx + 7, bc.dy - 5);
+    final m = tick.computeMetrics().first;
+    c.drawPath(m.extractPath(0, m.length * done), _stroke(Colors.white, 2.6));
+  }
+
+  for (var k = 0; k < 3; k++) {
+    final a = -t * math.pi * 2 + k * math.pi * 2 / 3;
+    final o = Offset(cx + 124 * math.cos(a), 165 + 124 * math.sin(a));
+    if (k == 0) {
+      c.drawPath(_starPath(o, 8), _fill(kGold));
+    } else {
+      c.drawCircle(o, 6, _fill((k == 1 ? kSky : kPink).withValues(alpha: .25)));
+      c.drawCircle(o, 3.5, _fill(k == 1 ? kSky : kPink));
+    }
+  }
+
+  // Review bubble ----------------------------------------------------------
+  final b2 = 5 * _s(t, 1, .5);
+  c.drawRRect(_rr(24, 50 + b2, 80, 38, 12), _fill(Colors.white.withValues(alpha: .95)));
+  c.drawPath(
+    Path()
+      ..moveTo(44, 87 + b2)
+      ..lineTo(40, 100 + b2)
+      ..lineTo(58, 87 + b2)
+      ..close(),
+    _fill(Colors.white.withValues(alpha: .95)),
+  );
+  for (var i = 0; i < 3; i++) {
+    c.drawPath(
+      _starPath(Offset(44 + i * 16.0, 69 + b2), 6),
+      _fill(kGold.withValues(alpha: .6 + .4 * _p(t, 3, i * .2))),
+    );
+  }
+
+  // Wallet + coins -----------------------------------------------------------
+  final bump = math.pow(.5 + .5 * math.cos(math.pi * 2 * 18 * t), 10).toDouble();
+  final wc = Offset(242, 70 + 3 * _s(t, 3));
+  c.save();
+  c.translate(wc.dx, wc.dy);
+  c.scale(1 + .08 * bump, 1 - .06 * bump);
+  final w = Rect.fromCenter(center: Offset.zero, width: 58, height: 44);
+  c.drawRRect(
+    RRect.fromRectAndRadius(w, const Radius.circular(11)),
+    Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [kMint, Color(0xFF1FA970)],
+      ).createShader(w),
+  );
+  c.drawRRect(_rr(-29, -22, 58, 14, 7), _fill(Colors.white.withValues(alpha: .22)));
+  c.drawCircle(const Offset(17, 4), 6, _fill(const Color(0xFF0F6E48)));
+  c.drawCircle(const Offset(17, 4), 2.4, _fill(Colors.white));
+  c.restore();
+
+  for (var i = 0; i < 6; i++) {
+    final p = (t * 3 + i / 6) % 1.0;
+    const a = Offset(190, 170);
+    const b = Offset(278, 168);
+    const e = Offset(238, 86);
+    final q = 1 - p;
+    final o = Offset(
+      q * q * a.dx + 2 * q * p * b.dx + p * p * e.dx,
+      q * q * a.dy + 2 * q * p * b.dy + p * p * e.dy,
+    );
+    final sc = p < .15 ? p / .15 : (p > .85 ? .4 + .6 * (1 - p) / .15 : 1.0);
+    final al = p < .1 ? p / .1 : (p > .88 ? (1 - p) / .12 : 1.0);
+    _coin(c, o, 9 * sc, spin: p * math.pi * 5, alpha: al);
+  }
+
+  const sp = [Offset(52, 170), Offset(262, 196), Offset(80, 264), Offset(236, 266), Offset(40, 122)];
+  for (var i = 0; i < sp.length; i++) {
+    final k = _p(t, 2, i * .21);
+    _sparkle(c, sp[i], 3 + 6 * k * k, (i.isEven ? Colors.white : kGold).withValues(alpha: .4 + .6 * k));
+  }
+}
+
 
 // ═══════════════════════════ SECTION ART ════════════════════════════════
 /// Share network: packets travel from a hub to four members. 120 x 80.

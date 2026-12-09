@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../core/utils/pulsing_info_button.dart';
@@ -314,30 +315,80 @@ class ProxyAddonsDialog extends StatelessWidget {
                     color: colors.primary.withValues(alpha: .18),
                   ),
                 ),
-                child: RichText(
-                  text: TextSpan(
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurface,
-                      height: 1.45,
-                    ),
-                    children: [
-                      TextSpan(text: plan.noticeLead),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
                       TextSpan(
-                        text: plan.noticeHighlight,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      TextSpan(text: plan.noticeBody),
-                      TextSpan(
-                        text: plan.noticeWarning,
-                        style: TextStyle(
-                          color: colors.error,
-                          fontWeight: FontWeight.w800,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurface,
+                          height: 1.45,
                         ),
+                        children: [
+                          TextSpan(text: plan.noticeLead),
+                          TextSpan(
+                            text: plan.noticeHighlight,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          TextSpan(text: plan.noticeBody),
+                          TextSpan(
+                            text: plan.noticeWarning,
+                            style: TextStyle(
+                              color: colors.error,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (plan.reviewAction == true) ...[
+                            const TextSpan(text: ' '),
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => showProxyInformation(context),
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.primary.withValues(alpha: 0.1),
+                                      border: Border.all(
+                                        color: colors.primary.withValues(alpha: 0.35),
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 14,
+                                          color: colors.primary,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Why you need a proxy?',
+                                          style: theme.textTheme.labelMedium?.copyWith(
+                                            color: colors.primary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
+
               if (plan.trialAvailable && onTrial != null) ...[
                 const SizedBox(height: 14),
                 _TrialOfferCard(
@@ -367,13 +418,6 @@ class ProxyAddonsDialog extends StatelessWidget {
                               ),
                               children: [
                                 TextSpan(text: plan.price),
-                                TextSpan(
-                                  text: plan.billingPeriod,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
                               ],
                             ),
                           ),

@@ -51,12 +51,9 @@ class _AuthBrandHeaderState extends State<AuthBrandHeader>
             ),
           ),
           child: Container(
-            width: 45,
-            height: 45,
+            width: 55,
+            height: 55,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [brandGreen, ink],
-              ),
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
               BoxShadow(
@@ -75,7 +72,7 @@ class _AuthBrandHeaderState extends State<AuthBrandHeader>
           ),
         ),
 
-        const SizedBox(width: 11),
+        const SizedBox(width: 2),
 
         GestureDetector(
           onTap: () => Navigator.of(context).push(

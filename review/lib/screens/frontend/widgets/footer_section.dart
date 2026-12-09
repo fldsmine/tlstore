@@ -105,7 +105,7 @@ class _FooterSectionState extends State<FooterSection> {
                 child: Container(
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
+                  color: Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: [
                     BoxShadow(

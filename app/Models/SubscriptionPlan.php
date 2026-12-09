@@ -18,7 +18,7 @@ class SubscriptionPlan extends Model
         'plan_key', 'product_type', 'name', 'tier_key', 'billing_interval', 'duration_count',
         'price_minor', 'currency', 'discount', 'bonus', 'is_special', 'addons', 'subscription_referral_percent', 'task_referral_percent',
         'subscription_referral_tiers', 'task_referral_tiers', 'max_review_tasks',
-        'max_ad_shares', 'subscription_group_id', 'eligible_app_store',
+        'max_ad_shares', 'subscription_group_id', 'eligible_app_store', 'hints',
         'eligible_app_category', 'minimum_withdrawal_minor', 'withdrawal_days', 'daily_revenue_minor',
         'task_reward_minor', 'daily_task_limit', 'features', 'is_active', 'status',
     ];

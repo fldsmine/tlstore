@@ -272,52 +272,12 @@ class _LegalHero extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _HeroMeta(icon: Icons.event_outlined, label: updated),
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-class _HeroMeta extends StatelessWidget {
-  const _HeroMeta({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.onPrimary.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: colors.onPrimary.withValues(alpha: .85)),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: colors.onPrimary,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.index, required this.section});

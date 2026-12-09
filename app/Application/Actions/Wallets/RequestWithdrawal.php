@@ -6,6 +6,7 @@ use App\Application\Money\CurrencyMinorUnits;
 use App\Application\Money\WithdrawalSchedule;
 use App\Application\Money\CurrencyConverter;
 use App\Models\LedgerEntry;
+use App\Models\Bank;
 use App\Models\Notification;
 use App\Models\User;
 use App\Models\Wallet;
@@ -71,6 +72,7 @@ final class RequestWithdrawal
             if (! $isReferralOrBonusWallet && ! WithdrawalSchedule::allows($withdrawalDays, now())) {
                 throw ValidationException::withMessages(['withdrawal' => 'Your package allows withdrawals on: '.WithdrawalSchedule::describe($withdrawalDays).'.']);
             }
+            $submittedBankId = $payoutDetails['bank_id'] ?? null;
             $requiredFields = $option->fields ?? [];
             $payoutDetails = array_intersect_key($payoutDetails, array_flip($requiredFields));
             $savedPayoutProfile = $user->payoutProfile()->where('withdrawal_option_id', $option->id)->first();
@@ -79,6 +81,18 @@ final class RequestWithdrawal
                     $savedPayoutProfile->details ?? [],
                     array_flip(['bank_id', 'bank_code']),
                 ));
+            } elseif ($option->option_id === 'bank_transfer' && $submittedBankId !== null) {
+                $payoutDetails['bank_id'] = (string) $submittedBankId;
+            }
+            if ($option->option_id === 'bank_transfer' && ! empty($payoutDetails['bank_id'])) {
+                $bank = Bank::query()->active()
+                    ->forCountry(strtoupper((string) $user->country_code))
+                    ->find($payoutDetails['bank_id']);
+                if (! $bank || $bank->isMobileMoney()) {
+                    throw ValidationException::withMessages(['payout_details' => 'Select a valid bank available in your profile country.']);
+                }
+                $payoutDetails['bank_name'] = $bank->name;
+                $payoutDetails['bank_code'] = $bank->code;
             }
             $missing = array_values(array_filter($requiredFields, fn ($field) => ! isset($payoutDetails[$field]) || trim((string) $payoutDetails[$field]) === ''));
             if ($missing !== []) {

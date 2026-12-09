@@ -81,21 +81,6 @@
     </div>
 @endif
 
-@if($missing !== [])
-    <div class="lg-alert is-warn">
-        <span>⚙</span>
-        <div>
-            <strong>{{ count($missing) }} of {{ $configuredCount }} configured agent(s) cannot be used yet</strong>, so they are not listed below.
-            <a href="{{ $settings_url }}">Configure them in System settings → Environment</a> to bring them onto this page.
-            <ul class="lg-missing">
-                @foreach($missing as $agent)
-                    <li><span class="mono">{{ $agent['name'] }}</span> — {{ $agent['reason'] }}</li>
-                @endforeach
-            </ul>
-        </div>
-    </div>
-@endif
-
 @if($preflight['queue'] === 'sync')
     <div class="lg-alert">
         <span>ℹ</span>
@@ -149,7 +134,6 @@
             <small>{{ $preflight['queue'] === 'sync' ? 'Runs inline' : 'Needs a running worker' }}</small>
         </div>
     </div>
-    <div class="lg-base mono">php artisan listings:generate --count={{ $defaultCount }} --agent={{ $agents->pluck('name')->first() ?? 'openai-mini' }}</div>
 </section>
 
 <div class="lg-grid">
@@ -189,7 +173,6 @@
                             @endforeach
                         </select>
                     </label>
-                    <label class="lg-check"><input type="checkbox" name="dry_run" value="1"> Dry run (print the listing, write nothing)</label>
                 </div>
 
                 <div class="lg-command" data-role="command">php artisan listings:generate --count={{ $defaultCount }} --agent={{ $agent['name'] }}</div>

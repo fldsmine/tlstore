@@ -30,26 +30,12 @@ final class FrontendController
             ->get(['setting_key', 'value'])
             ->mapWithKeys(fn (SystemSetting $setting) => [substr($setting->setting_key, 6) => $setting->value]);
 
-        $approvedReviews = ReviewSubmission::query()->where('status', 'approved')->count();
-        $approvedAdShares = AdShareEvent::query()->where('status', 'validated')->count();
-        $paidRewardCount = LedgerEntry::query()
-            ->where('direction', 'credit')
-            ->where('status', 'posted')
-            ->whereIn('entry_type', [
-                'review_reward', 'ad_share_reward', 'referral_subscription_reward',
-                'referral_task_reward', 'subscription_bonus', 'social_follow_reward',
-            ])
-            ->count();
+        $stats = $this->platformStatValues(withTestimony: true);
 
         return response()->json([
             'data' => [
                 'content' => $settings,
-                'stats' => [
-                    'members' => User::query()->where('role', 'reviewer')->where('status', 'active')->count(),
-                    'approved_tasks' => $approvedReviews + $approvedAdShares,
-                    'reward_payouts' => $paidRewardCount,
-                    'testimonials' => Testimonial::query()->where('status', 'approved')->count(),
-                ],
+                'stats' => $stats,
             ],
         ]);
     }
@@ -93,7 +79,38 @@ final class FrontendController
 
     private function getPlatformStats()
     {
+		$values = $this->platformStatValues(withCountry: true);
+		$presentation = [
+			'members' => ['label' => 'Community Members', 'icon' => 'users'],
+			'approved_tasks' => ['label' => 'Approved Tasks', 'icon' => 'image'],
+			'reward_payouts' => ['label' => 'Rewards Paid', 'icon' => 'dollar', 'prefix' => '$'],
+			'countries' => ['label' => 'Unique Countries', 'icon' => 'globe'],
+		];
 
+		$stats = [];
+		foreach ($values as $key => $value) {
+			$meta = $presentation[$key] ?? ['label' => \Illuminate\Support\Str::headline($key), 'icon' => 'chart'];
+			$formatted = number_format($value);
+			$stats[] = [
+				'key' => $key,
+				'label' => $meta['label'],
+				'value' => ($meta['prefix'] ?? '').$formatted,
+				'icon' => $meta['icon'],
+			];
+		}
+
+		return $stats;
+    }
+
+    /**
+     * Live public totals plus the editable demonstration increments stored in
+     * `platform.stats`. Numeric values for known keys are added to live totals;
+     * other valid keys are returned as additional counters.
+     *
+     * @return array<string, int>
+     */
+    private function platformStatValues(bool $withTestimony = false, bool $withCountry = false): array
+    {
         $approvedReviews = ReviewSubmission::query()->where('status', 'approved')->count();
         $approvedAdShares = AdShareEvent::query()->where('status', 'validated')->count();
         $paidRewardCount = LedgerEntry::query()
@@ -105,32 +122,41 @@ final class FrontendController
             ])
             ->count();
 
-		return [
-            [
-                'key' => 'stats_members',
-                'label' => 'Community Members',
-                'value' => number_format(User::where('status', UserStatus::Active->value)->count()),
-                'icon' => 'users',
-            ],
-            [
-                'key' => 'stats_approved',
-                'label' => 'Approved Tasks',
-                'value' => number_format($approvedReviews+$approvedAdShares),
-                'icon' => 'image',
-            ],
-            [
-                'key' => 'stats_rewards',
-                'label' => 'Rewards Paid',
-                'value' => '$' . number_format($paidRewardCount),
-                'icon' => 'dollar',
-            ],
-            [
-                'key' => 'countries',
-                'label' => 'Countries',
-                'value' => (string)User::distinct('country_code')->whereNotNull('country_code')->count(),
-                'icon' => 'globe',
-            ],
+        $actual = [
+            'members' => User::query()->where('role', 'reviewer')->where('status', UserStatus::Active->value)->count(),
+            'approved_tasks' => $approvedReviews + $approvedAdShares,
+            'reward_payouts' => $paidRewardCount,
         ];
+		
+		if($withCountry){
+            $actual['countries'] = User::query()->whereNotNull('country_code')->distinct('country_code')->count('country_code');
+		}
+		
+		if($withTestimony){
+            $actual['testimonials'] = Testimonial::query()->where('status', 'approved')->count();
+		}
+
+        $setting = SystemSetting::query()
+            ->where('setting_key', 'platform.stats')
+            ->where('is_public', true)
+            ->first();
+        $increments = is_array($setting?->value) ? $setting->value : [];
+
+        foreach ($increments as $key => $increment) {
+            if (! is_string($key) || preg_match('/^[a-z][a-z0-9_]{0,63}$/i', $key) !== 1 || ! is_numeric($increment)) {
+                continue;
+            }
+
+            // Optional counters stay omitted unless this caller explicitly
+            // requests them, including when demo increments exist in settings.
+            if (($key === 'countries' && ! $withCountry) || ($key === 'testimonials' && ! $withTestimony)) {
+                continue;
+            }
+
+            $actual[$key] = ($actual[$key] ?? 0) + max(0, (int) $increment);
+        }
+
+        return $actual;
     }
 
 	private function howItWorks(array|\Illuminate\Support\Collection $settings): array

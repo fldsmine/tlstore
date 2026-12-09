@@ -23,7 +23,6 @@ import '../core/currency/money.dart';
 import '../core/utils/helper.dart';
 import '../features/history/presentation/widgets/activity_transaction_tile.dart';
 import '../features/social_follow/presentation/social_handles_dialog.dart';
-import '../features/sponsored_tasks/presentation/screens/sponsored_task_screen.dart';
 import '../features/wallets/presentation/wallet_detail_screens.dart';
 import '../services/auth_api.dart';
 import '../services/push_notification_service.dart';

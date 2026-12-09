@@ -136,10 +136,10 @@ class _ListingsScreenState extends State<ListingsScreen> {
             height: 48,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: Colors.grey[200],
+              color: Colors.green.withValues(alpha: .15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Image.asset('assets/others/logo.png', fit: BoxFit.cover),
+            child: Image.asset('assets/others/favicon.png', fit: BoxFit.cover),
           ),
         ),
       ],

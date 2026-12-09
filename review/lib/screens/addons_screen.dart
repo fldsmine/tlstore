@@ -458,8 +458,8 @@ class _AddonsScreenState extends State<AddonsScreen> {
                 height: 48,
                 fit: BoxFit.contain,
               ),
-              foregroundColor: Colors.white,
-              backgroundColor: _AddonColors.greenDark,
+              foregroundColor: _AddonColors.greenDark,
+              backgroundColor: _AddonColors.greenLight,
               flexibleSpace: const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: _AddonColors.headerGradient,
@@ -652,7 +652,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
         : !available
         ? 'UNAVAILABLE'
         : trialAvailable
-        ? 'FREE TRIAL'
+        ? 'GET FREE TRIAL'
         : (record['status']?.toString().toLowerCase() == 'expired'
               ? 'EXPIRED'
               : 'READY TO ACTIVATE');
@@ -676,7 +676,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
       if (isActive && endsAt != null) 'Renews/ends ${_date(endsAt)}',
       if (trialAvailable)
         'Free $trialDays-day trial${trialCredit == null ? '' : ' worth $trialCredit'}',
-      if (!isActive && price != null) '$price ${getDuration(addon)}',
+      if (!isActive && price != null) '$price ',
     ].join(' · ');
     final actionLabel = isActive
         ? 'View proxy details'
@@ -798,7 +798,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
                 children: [
                   if (trialAvailable)
                     _FeaturePill(
-                      label: 'Free $trialDays-day trial',
+                      label: '+ $trialCredit Free Trial Credit Worth',
                       icon: Icons.card_giftcard_rounded,
                     ),
                   ...features
@@ -820,7 +820,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
                           ? (isActive
                                 ? 'Active coverage'
                                 : 'Pricing shown at checkout')
-                          : '$price ${isActive ? 'paid' : getDuration(addon)}',
+                          : '$price ${isActive ? 'paid' : '~ cost'}',
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: isActive
                             ? _AddonColors.greenDark
@@ -961,7 +961,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
         footerBrand: 'TLstore',
         features: featured,
         trialAvailable: trialAvailable,
-        trialTitle: 'Free $trialDays-day $addonName trial',
+        trialTitle: '$trialDays-Day Free $addonName Store Review Trial',
         trialBody: trialCredit == null
             ? 'Start it now and nothing is charged. When the trial ends, buy '
                   'or renew the proxy to keep using it.'
@@ -969,7 +969,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
                   'the trial ends, buy or renew the proxy to keep using it.',
         trialActionLabel: 'START FREE TRIAL',
         trialFootnote:
-            'One free trial per add-on. It starts now and cannot be paused.',
+            '',
       ),
       onPurchase: () => _showPaymentOptions(record),
       onTrial: trialAvailable ? () => _startTrial(record) : null,

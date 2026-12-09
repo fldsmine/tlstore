@@ -149,6 +149,7 @@ final class SystemSettingsManager
                 'lines' => ['nullable', 'string', 'max:8000'],
                 'textarea' => ['nullable', 'string', 'max:'.($field['max'] ?? 5000)],
                 'key_value' => ['nullable', 'array'],
+                'stat_addons' => ['nullable', 'array'],
                 'toggle_map' => ['nullable', 'array'],
                 'gateways' => ['nullable', 'array'],
                 'campaign_services' => ['nullable', 'array'],
@@ -196,6 +197,13 @@ final class SystemSettingsManager
                 $rules[$name.'.rows.*.platform'] = ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9_]*$/i'];
                 $rules[$name.'.rows.*.action'] = ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9_]*$/i'];
                 $rules[$name.'.rows.*.value'] = ['nullable', 'numeric', 'min:0', 'max:100000000'];
+                $rules[$name.'.rows.*.remove'] = ['nullable', 'boolean'];
+            }
+
+            if ($field['type'] === 'stat_addons') {
+                $rules[$name.'.rows'] = ['nullable', 'array'];
+                $rules[$name.'.rows.*.key'] = ['nullable', 'string', 'max:64', 'regex:/^[a-z][a-z0-9_]*$/i'];
+                $rules[$name.'.rows.*.value'] = ['nullable', 'integer', 'min:0', 'max:1000000000'];
                 $rules[$name.'.rows.*.remove'] = ['nullable', 'boolean'];
             }
 
@@ -319,6 +327,10 @@ final class SystemSettingsManager
             $field['rows'] = $this->campaignRows($field['value']);
         }
 
+        if ($field['type'] === 'stat_addons') {
+            $field['rows'] = $this->statAddonRows($field['value']);
+        }
+
         if ($field['type'] === 'json') {
             $field['json_text'] = is_array($raw) || is_object($raw)
                 ? (string) json_encode($raw, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
@@ -342,6 +354,7 @@ final class SystemSettingsManager
             'select_wrapped' => $this->unwrap($raw, (string) $field['wrap']),
             'gateways' => is_array($raw) ? $raw : [],
             'campaign_services' => is_array($raw) ? $raw : [],
+            'stat_addons' => is_array($raw) ? $raw : [],
             'json' => $raw,
             default => is_scalar($raw) ? (string) $raw : '',
         };
@@ -451,6 +464,47 @@ final class SystemSettingsManager
         return $rows;
     }
 
+    /** @return list<array{key: string, value: int}> */
+    private function statAddonRows(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $rows = [];
+        foreach ($value as $key => $amount) {
+            if (! is_string($key) || ! is_numeric($amount)) {
+                continue;
+            }
+            $rows[] = ['key' => $key, 'value' => max(0, (int) $amount)];
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, int> */
+    private function buildStatAddons(array $raw): array
+    {
+        $rows = is_array($raw['rows'] ?? null) ? $raw['rows'] : [];
+        $settings = [];
+
+        foreach ($rows as $row) {
+            if (! is_array($row) || $this->boolean($row['remove'] ?? false)) {
+                continue;
+            }
+
+            $key = strtolower(trim((string) ($row['key'] ?? '')));
+            $amount = $row['value'] ?? null;
+            if ($key === '' || preg_match('/^[a-z][a-z0-9_]{0,63}$/', $key) !== 1 || ! is_numeric($amount)) {
+                continue;
+            }
+
+            $settings[$key] = max(0, (int) $amount);
+        }
+
+        return $settings;
+    }
+
     /** Convert one submitted value into the shape stored in the database. */
     private function normalise(array $field, mixed $raw, ?SystemSetting $current): mixed
     {
@@ -470,6 +524,7 @@ final class SystemSettingsManager
             'select' => $raw === null ? '' : (string) $raw,
             'select_wrapped' => [$field['wrap'] => (string) ($raw ?? '')],
             'campaign_services' => $this->buildCampaign((array) $raw),
+            'stat_addons' => $this->buildStatAddons((array) $raw),
             'json' => $this->decodeJson($raw),
             default => $raw === null ? '' : ($field['uppercase'] ? strtoupper(trim((string) $raw)) : trim((string) $raw)),
         };

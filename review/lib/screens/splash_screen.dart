@@ -44,7 +44,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ClipRRect(
                       borderRadius: BorderRadius.circular(25),
                       child: Image.asset(
-                        'assets/others/logo.png',
+                        'assets/others/favicon.png',
                         width: 104,
                         height: 104,
                         fit: BoxFit.cover,

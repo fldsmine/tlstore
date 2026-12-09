@@ -200,6 +200,7 @@ final class SubscriptionGroupAdminController
             'group_key' => (string) $group->group_key,
             'name' => (string) $group->name,
             'description' => (string) ($group->description ?? ''),
+            'color_tag' => $this->normalizeColorTag((string) ($group->color_tag ?? '145A3D')),
             'sort_order' => (int) $group->sort_order,
             'is_active' => (bool) $group->is_active,
             'status' => $group->is_active ? 'active' : 'inactive',
@@ -363,14 +364,23 @@ final class SubscriptionGroupAdminController
             'group_key' => ['required', 'string', 'max:32', 'regex:/^[a-z0-9][a-z0-9_-]*$/', Rule::unique('subscription_groups', 'group_key')->ignore($ignoreId)],
             'name' => ['required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'color_tag' => ['required', 'string', 'regex:/^#?[0-9a-fA-F]{6}$/'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
         $data['is_active'] = (bool) ($data['is_active'] ?? true);
+        $data['color_tag'] = strtoupper(ltrim((string) $data['color_tag'], '#'));
 
         return $data;
+    }
+
+    private function normalizeColorTag(string $color): string
+    {
+        $color = ltrim(trim($color), '#');
+
+        return preg_match('/^[0-9a-fA-F]{6}$/', $color) === 1 ? strtoupper($color) : '145A3D';
     }
 
     private function authorizeAccess(): void

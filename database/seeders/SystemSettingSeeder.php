@@ -86,6 +86,14 @@ class SystemSettingSeeder extends Seeder
             'notifications.push.enabled' => [true, false],
             'notifications.sms.enabled' => [false, false],
 
+            // --- Fake platform stats counter to be added to the acutal platform stats for each state report only for public view --
+            'platform.stats' => [[
+				'members' => 1250,
+				'approved_tasks' => 3250,
+				'reward_payouts' => 4300,
+				'testimonials' => 20,
+            ], true],
+
             // VAS remains disabled until purchase and wallet settlement are deployed.
             'vas.enabled' => [true, true],
             'vas.services' => [[

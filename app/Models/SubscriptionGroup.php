@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SubscriptionGroup extends Model
 {
-    protected $fillable = ['group_key', 'name', 'description', 'sort_order', 'is_active'];
+    protected $fillable = ['group_key', 'name', 'description', 'color_tag', 'sort_order', 'is_active'];
 
     protected $casts = ['sort_order' => 'integer', 'is_active' => 'boolean'];
 

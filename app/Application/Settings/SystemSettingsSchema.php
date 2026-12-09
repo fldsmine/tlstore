@@ -101,6 +101,12 @@ final class SystemSettingsSchema
                     'about.stats_approved_label' => ['label' => 'Approved tasks label', 'section' => 'Counters', 'type' => 'text', 'max' => 60],
                     'about.stats_rewards_label' => ['label' => 'Rewards paid label', 'section' => 'Counters', 'type' => 'text', 'max' => 60],
                     'about.stats_testimonials_label' => ['label' => 'Testimonials label', 'section' => 'Counters', 'type' => 'text', 'max' => 60],
+                    'platform.stats' => [
+                        'label' => 'Platform statistics add-ons',
+                        'section' => 'Counters',
+                        'type' => 'stat_addons',
+                        'help' => 'Add a counter key and a non-negative whole-number increment. Existing keys include members, approved_tasks, reward_payouts, countries and testimonials. You can add custom keys too.',
+                    ],
 
                     'about.features' => ['label' => 'Feature chips', 'section' => 'Highlights', 'type' => 'lines', 'help' => 'One short feature per line.'],
 

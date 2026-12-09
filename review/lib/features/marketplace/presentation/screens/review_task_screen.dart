@@ -401,7 +401,7 @@ class _ReviewTaskScreenState extends State<ReviewTaskScreen>
           reviewAction: true,
           reviewActionLabel: 'Submit review anyway',
           trialAvailable: trialAvailable,
-          trialTitle: 'Free $trialDays-day $addonName trial',
+          trialTitle: '$trialDays-Day Free $addonName Store Review Trial',
           trialBody: trialCredit == null || trialCredit.isEmpty
               ? 'Start it now and nothing is charged. When the trial ends, buy '
                     'or renew the proxy to keep submitting reviews.'
@@ -409,8 +409,7 @@ class _ReviewTaskScreenState extends State<ReviewTaskScreen>
                     'the trial ends, buy or renew the proxy to keep submitting '
                     'reviews.',
           trialActionLabel: 'START FREE TRIAL',
-          trialFootnote:
-              'One free trial per add-on. It starts now and cannot be paused.',
+          trialFootnote: '',
         ),
 
         // Keep the prompt route under explicit control. The shared prompt's

@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Features\Admin\Support\AdminPermissions;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -110,7 +111,15 @@ final class ModuleConsoleController
 
         try {
             /** @var Model $model */
-            $model = $definition['model']::query()->create($data);
+            $model = DB::transaction(function () use ($definition, $data): Model {
+                /** @var Model $created */
+                $created = $definition['model']::query()->create($data);
+                if (isset($definition['after_save'])) {
+                    ($definition['after_save'])($created, $data);
+                }
+
+                return $created;
+            });
         } catch (QueryException) {
             $this->discardUploads();
 
@@ -143,7 +152,12 @@ final class ModuleConsoleController
         $before = $model->only(array_keys($data));
 
         try {
-            $model->fill($data)->save();
+            DB::transaction(function () use ($model, $data, $definition): void {
+                $model->fill($data)->save();
+                if (isset($definition['after_save'])) {
+                    ($definition['after_save'])($model, $data);
+                }
+            });
         } catch (QueryException) {
             $this->discardUploads();
 

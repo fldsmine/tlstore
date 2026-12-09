@@ -50,6 +50,9 @@
     .sg-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .sg-form-grid .field.full{grid-column:1/-1}
     .sg-form-grid .field label{font-size:11px}
+    .sg-color-field{display:flex;align-items:center;gap:10px}
+    .sg-color-field input[type=color]{width:48px;height:40px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+    .sg-color-value{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;max-width:150px}
     .sg-modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
     .sg-toast{position:fixed;right:20px;bottom:20px;z-index:60;background:#0f3b29;color:#eaf7ef;padding:11px 16px;border-radius:12px;font-size:12px;font-weight:700;box-shadow:0 14px 30px rgba(10,40,27,.28);max-width:360px}
     .sg-toast.is-error{background:#7d1d18}
@@ -120,6 +123,13 @@
             <div class="field full">
                 <label for="sgDescription">Description</label>
                 <textarea class="textarea" id="sgDescription" name="description" style="min-height:78px" placeholder="What this group is for…"></textarea>
+            </div>
+            <div class="field">
+                <label for="sgColor">Group color tag</label>
+                <div class="sg-color-field">
+                    <input id="sgColor" type="color" value="#145A3D" aria-label="Choose group color">
+                    <input class="input sg-color-value" id="sgColorValue" name="color_tag" value="145A3D" maxlength="7" pattern="#?[0-9A-Fa-f]{6}" required aria-label="Color hex value">
+                </div>
             </div>
             <div class="field">
                 <label for="sgSortOrder">Display order</label>

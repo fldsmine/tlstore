@@ -38,6 +38,8 @@
         $key = $('#sgKey'),
         $name = $('#sgName'),
         $description = $('#sgDescription'),
+        $color = $('#sgColor'),
+        $colorValue = $('#sgColorValue'),
         $sortOrder = $('#sgSortOrder'),
         $active = $('#sgActive'),
         $confirm = $('#sgConfirm'),
@@ -146,11 +148,13 @@
 
         $grid.html(rows.map(function (row) {
             var mark = (row.name || '?').substring(0, 2).toUpperCase();
+            var color = String(row.color_tag || '145A3D').replace(/^#/, '').toUpperCase();
+            if (!/^[0-9A-F]{6}$/.test(color)) color = '145A3D';
             return '<article class="card sg-card" data-id="' + esc(row.id) + '">' +
                 '<header class="sg-card-head">' +
-                '<span class="sg-mark" aria-hidden="true">' + esc(mark) + '</span>' +
+                '<span class="sg-mark" style="background:#' + color + ';color:#fff" aria-hidden="true">' + esc(mark) + '</span>' +
                 '<div><h3>' + esc(row.name) + '</h3>' +
-                '<p><code>' + esc(row.group_key) + '</code>' + (row.description ? ' · ' + esc(row.description) : '') + '</p></div>' +
+                '<p><code>' + esc(row.group_key) + '</code> · <span class="sg-color-swatch" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#' + color + '" title="#' + color + '"></span> ' + (row.description ? ' · ' + esc(row.description) : '') + '</p></div>' +
                 '<div class="sg-head-badges">' +
                 '<span class="badge ' + (row.is_active ? 'green' : '') + '">' + esc(row.status_label) + '</span>' +
                 '<span class="badge">#' + esc(row.sort_order) + '</span>' +
@@ -194,6 +198,8 @@
         $key.val('').prop('readonly', false);
         $name.val('');
         $description.val('');
+        $color.val('#145A3D');
+        $colorValue.val('145A3D');
         $sortOrder.val('0');
         $active.val('1');
         $save.text('Create group');
@@ -211,6 +217,10 @@
         $key.val(record.group_key).prop('readonly', false);
         $name.val(record.name);
         $description.val(record.description || '');
+        var colorTag = String(record.color_tag || '145A3D').replace(/^#/, '').toUpperCase();
+        if (!/^[0-9A-F]{6}$/.test(colorTag)) colorTag = '145A3D';
+        $color.val('#' + colorTag);
+        $colorValue.val(colorTag);
         $sortOrder.val(String(record.sort_order));
         $active.val(record.is_active ? '1' : '0');
         $save.text('Save changes');
@@ -243,12 +253,13 @@
             group_key: $.trim($key.val() || '').toLowerCase(),
             name: $.trim($name.val() || ''),
             description: $.trim($description.val() || '') || null,
+            color_tag: $.trim($colorValue.val() || '').replace(/^#/, '').toUpperCase(),
             sort_order: parseInt($sortOrder.val(), 10) || 0,
             is_active: $active.val() === '1'
         };
 
-        if (!payload.group_key || !payload.name) {
-            $formError.text('A group key and a name are required.').prop('hidden', false);
+        if (!payload.group_key || !payload.name || !/^[0-9A-F]{6}$/.test(payload.color_tag)) {
+            $formError.text('A group key, name, and valid six-digit color are required.').prop('hidden', false);
             return;
         }
 
@@ -347,6 +358,13 @@
 
     $refresh.on('click', load);
     $new.on('click', openCreate);
+    $color.on('input change', function () {
+        $colorValue.val(String($(this).val() || '#145A3D').replace(/^#/, '').toUpperCase());
+    });
+    $colorValue.on('input', function () {
+        var value = String($(this).val() || '').replace(/^#/, '');
+        if (/^[0-9A-Fa-f]{6}$/.test(value)) $color.val('#' + value);
+    });
     $save.on('click', save);
     $form.on('click', '[data-sg-close]', closeForm);
     $form.on('submit', function (event) {

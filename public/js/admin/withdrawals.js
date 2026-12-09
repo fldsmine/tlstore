@@ -361,7 +361,7 @@
                 + '<div class="muted">Fee ' + esc(row.fee) + '</div></td>'
                 + '<td>' + esc(row.method) + '<div class="muted">' + esc(row.wallet) + '</div></td>'
                 + '<td><span class="' + badgeClass(row.status_tone) + '">' + esc(row.status_label) + '</span>'
-                + autoTag(row) + autoBlockedNote(row) + '</td>'
+                + autoTag(row) + '</td>'
                 + '<td>' + esc(row.requested_at || '—') + '<div class="muted">' + esc(row.requested_ago || '') + '</div></td>'
                 + '<td>' + actions + '</td>'
                 + '</tr>';

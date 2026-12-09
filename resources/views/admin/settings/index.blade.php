@@ -142,11 +142,29 @@
             body.appendChild(clone);
         }
 
+        function addStatRow(button) {
+            var field = button.closest('.field');
+            var body = field ? field.querySelector('[data-stat-rows]') : null;
+            if (!body) { return; }
+            var blank = body.querySelector('tr:last-child');
+            if (!blank) { return; }
+            var clone = blank.cloneNode(true);
+            var index = 'stat' + Date.now() + Math.floor(Math.random() * 1000);
+            clone.querySelectorAll('input').forEach(function (input) {
+                input.value = '';
+                input.checked = false;
+                input.name = input.name.replace(/\[rows\]\[[^\]]+\]/, '[rows][' + index + ']');
+            });
+            body.appendChild(clone);
+        }
+
         document.addEventListener('click', function (event) {
             var kvAdd = event.target.closest('[data-kv-add]');
             if (kvAdd) { addKvRow(kvAdd); return; }
             var campaignAdd = event.target.closest('[data-campaign-add]');
             if (campaignAdd) { addCampaignRow(campaignAdd); return; }
+            var statAdd = event.target.closest('[data-stat-add]');
+            if (statAdd) { addStatRow(statAdd); return; }
             var kvRemove = event.target.closest('[data-kv-remove]');
             if (kvRemove) {
                 var row = kvRemove.closest('.kv-row');

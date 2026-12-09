@@ -5,8 +5,8 @@
     $publicName = 'public['.$field['form_key'].']';
     $type = $field['type'];
     $value = $field['value'];
-    $wide = in_array($type, ['textarea', 'lines', 'key_value', 'toggle_map', 'gateways', 'campaign_services', 'json'], true);
-    $labelled = ! in_array($type, ['toggle', 'toggle_map', 'gateways', 'campaign_services', 'key_value'], true);
+    $wide = in_array($type, ['textarea', 'lines', 'key_value', 'toggle_map', 'gateways', 'campaign_services', 'stat_addons', 'json'], true);
+    $labelled = ! in_array($type, ['toggle', 'toggle_map', 'gateways', 'campaign_services', 'stat_addons', 'key_value'], true);
 @endphp
 <div class="field {{ $wide ? 'full' : '' }}">
     <div class="field-head">
@@ -184,6 +184,38 @@
                 </table>
             </div>
             <div><button type="button" class="button secondary small" data-campaign-add>Add row</button></div>
+            @break
+
+        @case('stat_addons')
+            <div class="matrix-wrap">
+                <table class="matrix">
+                    <thead>
+                    <tr>
+                        <th>Stat key</th>
+                        <th>Add-on amount</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody data-stat-rows>
+                    @foreach($field['rows'] as $index => $row)
+                        <tr>
+                            <td><input class="input" name="{{ $name }}[rows][{{ $index }}][key]" value="{{ $row['key'] }}" placeholder="members" aria-label="Stat key"></td>
+                            <td><input class="input" type="number" step="1" min="0" name="{{ $name }}[rows][{{ $index }}][value]" value="{{ $row['value'] }}" aria-label="Add-on amount"></td>
+                            <td><label class="field-help" style="display:flex;gap:5px;align-items:center"><input type="checkbox" name="{{ $name }}[rows][{{ $index }}][remove]" value="1"> Remove</label></td>
+                        </tr>
+                    @endforeach
+                    @for($i = 0; $i < max(1, 2 - count($field['rows'])); $i++)
+                        @php $blank = 'new'.$i; @endphp
+                        <tr>
+                            <td><input class="input" name="{{ $name }}[rows][{{ $blank }}][key]" value="" placeholder="custom_stat" aria-label="Stat key"></td>
+                            <td><input class="input" type="number" step="1" min="0" name="{{ $name }}[rows][{{ $blank }}][value]" value="" aria-label="Add-on amount"></td>
+                            <td><label class="field-help" style="display:flex;gap:5px;align-items:center"><input type="checkbox" name="{{ $name }}[rows][{{ $blank }}][remove]" value="1"> Remove</label></td>
+                        </tr>
+                    @endfor
+                    </tbody>
+                </table>
+            </div>
+            <div><button type="button" class="button secondary small" data-stat-add>Add stat</button></div>
             @break
 
         @case('json')

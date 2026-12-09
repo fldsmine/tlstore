@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:review/core/links/referral_link.dart';
 import 'package:share_plus/share_plus.dart';
@@ -111,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _shareReferralLink() async {
     await SharePlus.instance.share(
-      ShareParams(text: ReferralLink.shareMessage(referralCode), subject: 'Join Trust Lens Store'),
+      ShareParams(text: ReferralLink.shareMessage(referralCode), subject: 'Join TrustLens Store'),
     );
   }
 
@@ -549,6 +550,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Scaffold(
         appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Return to Dashboard',
+            onPressed: () => context.push('/dashboard'),
+          ),
           title: Text(
             _editing ? 'Edit profile' : 'My profile',
             style: const TextStyle(
@@ -3054,14 +3060,6 @@ class _ActiveSubscriptionCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (durationLabel != null)
-                  Text(
-                    'Term · $durationLabel',
-                    style: TextStyle(
-                      color: colors.onSurfaceVariant,
-                      fontSize: 10,
-                    ),
-                  ),
               ],
             ),
           ],
