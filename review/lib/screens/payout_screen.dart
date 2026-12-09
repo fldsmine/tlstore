@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/currency/money.dart';
+import '../core/utils/helper.dart';
 import '../services/auth_api.dart';
 import '../utils/receipt_delivery.dart';
 import '../widgets/auth_components.dart';
@@ -614,7 +615,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
         receiptData['option'] = receiptData['option'] is Map
             ? Map<String, dynamic>.from(receiptData['option'] as Map)
             : Map<String, dynamic>.from(option);
-        receiptData['wallet_name'] = wallet['label']?.toString() ?? 'Wallet';
+        receiptData['wallet_name'] = walletDisplayLabel(wallet['type']);
         receiptData['wallet'] = <String, dynamic>{
           'wallet_type': wallet['type']?.toString(),
         };
@@ -1315,8 +1316,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
   Widget _balanceCard(ColorScheme colors) {
     final wallet = _wallet;
     final name =
-        wallet?['label']?.toString() ??
-        _pretty(wallet?['type']?.toString() ?? 'Earnings wallet');
+        walletDisplayLabel(wallet?['type']?.toString());
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -1473,7 +1473,9 @@ class _PayoutScreenState extends State<PayoutScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _wallet?['label']?.toString() ?? 'Choose a wallet',
+                      _wallet == null
+                          ? 'Choose a wallet'
+                          : walletDisplayLabel(_wallet?['type']),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ],
@@ -1535,7 +1537,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
                       ),
                       leading: _bubble(Icons.account_balance_wallet_outlined),
                       title: Text(
-                        wallet['label']?.toString() ?? 'Earnings wallet',
+                        walletDisplayLabel(wallet['type']),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(_displayMoney(balance, currency)),
@@ -1740,7 +1742,9 @@ class _PayoutScreenState extends State<PayoutScreen> {
             const SizedBox(height: 20),
             _feeLine(
               'From wallet',
-              _wallet?['label']?.toString() ?? 'Earnings wallet',
+              _wallet == null
+                  ? 'Earnings wallet'
+                  : walletDisplayLabel(_wallet?['type']),
             ),
             _feeLine('Payout method', _option?['name']?.toString() ?? '—'),
             ..._fields.map(

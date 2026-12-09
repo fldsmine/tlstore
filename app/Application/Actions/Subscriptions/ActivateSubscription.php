@@ -113,13 +113,27 @@ final class ActivateSubscription
                 $plan,
             );
 
+            $activationBody = match ($plan->group?->group_key) {
+                'group_b', 'group_c' => "🎉 You're Officially Cleared to Start Reviewing Apps!\n\n"
+                    ."Your {$plan->name} Product Tester package is now active on TLstore!\n\n"
+                    .'You now have access to eligible app-testing and review assignments, where you can explore applications, share genuine feedback, complete assigned tasks and earn rewards for your contributions.' . "\n\n"
+                    .'Your next opportunity could be just one review away!' . "\n\n"
+                    ."Welcome aboard. Let's get to work!",
+                'group_a' => "🎉 You're Officially Cleared to Start Sharing Ads!\n\n"
+                    ."Your {$plan->name} Ads Sharing package is now active on TLstore!\n\n"
+                    .'You now have access to eligible sponsored ads and sharing assignments, where you can discover campaigns, share them publicly, complete assigned tasks and earn rewards for your contributions.' . "\n\n"
+                    .'Your next opportunity could be just one share away!' . "\n\n"
+                    ."Welcome aboard. Let's get to work!",
+                default => 'Your '.$plan->name.' package is active. Welcome aboard. Let\'s get to work!',
+            };
+
             Notification::query()->firstOrCreate(
                 ['notification_key' => 'subscription-activated-'.$subscription->id],
                 [
                     'user_id' => $user->id,
                     'type' => 'subscription_activated',
-                    'title' => 'Package activated: '.$plan->name,
-                    'body' => 'Your '.$plan->name.' package is active until '.$endsAt->toDateString().'.',
+                    'title' => $plan->name . ' is activated',
+                    'body' => $activationBody,
                     'data' => ['user_subscription_id' => $subscription->id, 'subscription_plan_id' => $plan->id, 'plan_name' => $plan->name, 'group_key' => $plan->group?->group_key, 'ends_at' => $endsAt->toDateString()],
                 ],
             );

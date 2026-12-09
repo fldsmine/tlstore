@@ -2250,6 +2250,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 cross_file
 cupertino_ui
+go_router
 google_sign_in_android
 google_sign_in_ios
 google_sign_in_web

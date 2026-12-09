@@ -140,13 +140,12 @@
     $wallet = is_object($wallet) ? (array) $wallet : (is_array($wallet) ? $wallet : []);
     $walletType = (string) ($wallet['wallet_type'] ?? $wallet['type'] ?? '');
     $walletLabels = [
-        'share' => 'Share Wallet',
-        'review' => 'Review Wallet',
-        'review_group_b' => 'Review Wallet',
-        'review_group_c' => 'Apple Store',
-        'referral' => 'Referral Wallet',
-        'bonus' => 'Bonus Wallet',
-        'topup_fund' => 'Top-up Wallet',
+		'share' => 'Micro Worker Wallet',
+		'review_group_b' => 'Android Review Wallet',
+		'review_group_c' => 'Apple Review Wallet',
+		'referral' => 'Referral Wallet',
+		'bonus' => 'Bonus Wallet',
+		'topup_fund' => 'Top-up Wallet',
     ];
     $withdrawnFrom = $receipt['withdrawn_from']
         ?? ($receipt['wallet_name'] ?? null)
@@ -163,7 +162,6 @@
         'iban' => 'IBAN',
         'swift' => 'SWIFT',
         'sort_code' => 'Sort code',
-        'bank_code' => 'Bank code',
         'address' => 'Address',
         'country' => 'Country',
     ];
@@ -214,6 +212,14 @@
         $rows[] = ['label' => 'Date', 'value' => $dateText, 'tone' => null];
         $rows[] = ['label' => 'Status', 'value' => $statusLabel, 'tone' => $tone];
     }
+
+    // Bank identifiers are internal payout metadata, not receipt details.
+    $rows = array_values(array_filter($rows, static function (array $row): bool {
+        $label = strtolower((string) ($row['label'] ?? ''));
+        $normalisedLabel = preg_replace('/[^a-z0-9]/', '', $label) ?? $label;
+
+        return ! in_array($normalisedLabel, ['bankid', 'bankcode'], true);
+    }));
 
     $defaultNote = $tone === 'green'
         ? 'Your withdrawal has been completed. Thank you for using '.$brand['name'].'.'

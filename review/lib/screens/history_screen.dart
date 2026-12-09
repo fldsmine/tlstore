@@ -477,10 +477,6 @@ class _HistoryScreenState extends State<HistoryScreen>
             fontWeight: FontWeight.w800,
           ),
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.push('/dashboard'),
-        ),
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,

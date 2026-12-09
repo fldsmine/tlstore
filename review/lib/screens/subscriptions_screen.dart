@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/currency/money.dart';
@@ -514,7 +513,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     final features = [..._planFeatures(plan, widget.api), ?dailyAdEarnings];
     final needsSetup = !_questionnaireComplete(groupKey);
     final name = _subscriptionName(subscription);
-    final groupName = _groupName(groupKey);
+    final groupName = groupDisplayLabel(groupKey);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -714,10 +713,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           backgroundColor: colors.surface,
           scrolledUnderElevation: 0,
           leading: _selectedGroupKey == null
-              ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => context.push('/dashboard'),
-              )
+              ? null
               : IconButton(
                   tooltip: 'All package groups',
                   onPressed: () => setState(() => _selectedGroupKey = null),
@@ -809,7 +805,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                 );
                                 return _ActiveTile(
                                   name: _subscriptionName(subscription),
-                                  groupName: _groupName(groupKey),
+                                  groupName: groupDisplayLabel(groupKey),
                                   icon: _groupIcon(groupKey),
                                   accent: _groupAccent(
                                     colors,
@@ -1867,7 +1863,7 @@ class _GroupCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      group['name']?.toString() ?? 'Package group',
+                      groupDisplayLabel(group['group_key']?.toString()),
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w900,
                         letterSpacing: -.3,

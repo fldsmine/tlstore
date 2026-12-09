@@ -3,6 +3,55 @@ import 'package:flutter/material.dart';
 import 'package:review/widgets/proxy_prompt_dialog.dart';
 import '../theme/app_colors.dart';
 
+/// Returns the customer-facing name for a wallet type key.
+///
+/// Keep wallet naming consistent anywhere wallet types are shown, including
+/// withdrawal selectors, balances, and transaction details.
+String walletDisplayLabel(Object? walletKey) {
+  const labels = <String, String>{
+    'share': 'Micro Worker Wallet',
+    'review_group_b': 'Android Review Wallet',
+    'review_group_c': 'Apple Review Wallet',
+    'referral': 'Referral Wallet',
+    'bonus': 'Bonus Wallet',
+    'topup_fund': 'Top-up Wallet',
+  };
+
+  final key = walletKey?.toString().trim().toLowerCase() ?? '';
+  final known = labels[key];
+  if (known != null) return known;
+  if (key.isEmpty) return 'Wallet';
+
+  final words = key
+      .split(RegExp(r'[_\s]+'))
+      .where((word) => word.isNotEmpty)
+      .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+      .join(' ');
+
+  return words.toLowerCase().endsWith('wallet') ? words : '$words Wallet';
+}
+
+String groupDisplayLabel(Object? walletKey) {
+  const labels = <String, String>{
+    'group_a': 'MICRO WORKER',
+    'group_b': 'PRODUCT TESTER',
+    'group_c': 'ADVANCE TESTER',
+  };
+
+  final key = walletKey?.toString().trim().toLowerCase() ?? '';
+  final known = labels[key];
+  if (known != null) return known;
+  if (key.isEmpty) return 'MICRO WORKER';
+
+  final words = key
+      .split(RegExp(r'[_\s]+'))
+      .where((word) => word.isNotEmpty)
+      .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+      .join(' ');
+
+  return words;
+}
+
 class CurrencyOption {
   const CurrencyOption({
     required this.code,

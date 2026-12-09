@@ -144,13 +144,12 @@ final class TelegramNotifier
         $type = $type instanceof \BackedEnum ? (string) $type->value : (string) ($type ?? 'wallet');
 
         return match ($type) {
-            'share' => 'Share wallet',
-            'review_group_b' => 'Play Store review wallet',
-            'review_group_c' => 'App Store review wallet',
-            'referral' => 'Referral wallet',
-            'bonus' => 'Bonus wallet',
-            'review' => 'Review wallet',
-            'topup_fund' => 'Top-up fund wallet',
+            'share' => 'Micro Worker Wallet',
+            'review_group_b' => 'Android Review Wallet',
+            'review_group_c' => 'Apple Review Wallet',
+            'referral' => 'Referral Wallet',
+            'bonus' => 'Bonus Wallet',
+            'topup_fund' => 'Top-up Wallet',
             default => ucfirst(str_replace('_', ' ', $type)).' wallet',
         };
     }

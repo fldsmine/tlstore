@@ -550,11 +550,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'Return to Dashboard',
-            onPressed: () => context.push('/dashboard'),
-          ),
           title: Text(
             _editing ? 'Edit profile' : 'My profile',
             style: const TextStyle(
@@ -2926,6 +2921,7 @@ class _ActiveSubscriptionCard extends StatelessWidget {
         : '$durationCount $intervalUnit${durationCount == 1 ? '' : 's'}';
     final endsAt = formatDate(subscription['ends_at']?.toString());
     final startsAt = formatDate(subscription['starts_at']?.toString());
+    final featureKeys = _subscriptionFeatureKeys(source['features']);
 
     return Container(
       width: double.infinity,
@@ -3071,50 +3067,80 @@ class _ActiveSubscriptionCard extends StatelessWidget {
                 context,
                 planName,
                 [
-                  if (startsAt.isNotEmpty)
-                    const MapEntry(
-                      Icons.play_circle_outline_rounded,
-                      'Started',
+                  if (price is num)
+                    MapEntry(
+                      Icons.payments_outlined,
+                      'Package amount: ${moneyConverted(api, price, sourceCurrency, source['currency_minor_units'], preferredCurrency, isMinor: true)}',
                     ),
-                  if (endsAt.isNotEmpty)
-                    const MapEntry(
-                      Icons.event_available_outlined,
-                      'Valid until',
-                    ),
-                  if (source['max_review_tasks'] is num &&
+                  ..._subscriptionFeatureEntries(
+                    source,
+                    api,
+                    preferredCurrency,
+                  ),
+                  if (!featureKeys.contains('max_review_tasks') &&
+                      source['max_review_tasks'] is num &&
                       (source['max_review_tasks'] as num).toInt() > 0)
                     MapEntry(
                       Icons.rate_review_outlined,
                       '${source['max_review_tasks']} reviews',
                     ),
-                  if (source['max_ad_shares'] is num &&
+                  if (!featureKeys.contains('max_ad_shares') &&
+                      source['max_ad_shares'] is num &&
                       (source['max_ad_shares'] as num).toInt() > 0)
                     MapEntry(
                       Icons.campaign_outlined,
                       '${source['max_ad_shares']} ad shares',
                     ),
-                  if (source['daily_task_limit'] is num &&
+                  if (!featureKeys.contains('daily_task_limit') &&
+                      source['daily_task_limit'] is num &&
                       (source['daily_task_limit'] as num).toInt() > 0)
                     MapEntry(
                       Icons.today_outlined,
                       '${source['daily_task_limit']} tasks daily',
                     ),
-                  if (source['daily_revenue_minor'] is num &&
+                  if (!featureKeys.contains('daily_revenue') &&
+                      source['daily_revenue_minor'] is num &&
                       (source['daily_revenue_minor'] as num).toInt() > 0)
                     MapEntry(
                       Icons.trending_up_rounded,
                       'Daily earning limit: ${moneyConverted(api, source['daily_revenue_minor'], sourceCurrency, source['currency_minor_units'], preferredCurrency, isMinor: true)}',
                     ),
-                  if (source['minimum_withdrawal_minor'] is num &&
+                  if (!featureKeys.contains('minimum_withdrawal') &&
+                      source['minimum_withdrawal_minor'] is num &&
                       (source['minimum_withdrawal_minor'] as num).toInt() > 0)
                     MapEntry(
                       Icons.account_balance_wallet_outlined,
                       'Minimum withdrawal: ${moneyConverted(api, source['minimum_withdrawal_minor'], sourceCurrency, source['currency_minor_units'], preferredCurrency, isMinor: true)}',
                     ),
-                  if (withdrawalDays.isNotEmpty)
+                  if (!featureKeys.contains('withdrawal_days') &&
+                      withdrawalDays.isNotEmpty)
                     MapEntry(
                       Icons.calendar_month_outlined,
                       'Withdrawal days: ${withdrawalDays.join(' & ')}',
+                    ),
+                  if (!featureKeys.contains('task_reward') &&
+                      source['task_reward_minor'] is num &&
+                      (source['task_reward_minor'] as num).toInt() > 0)
+                    MapEntry(
+                      Icons.monetization_on_outlined,
+                      'Per review: ${moneyConverted(api, source['task_reward_minor'], sourceCurrency, source['currency_minor_units'], preferredCurrency, isMinor: true)}',
+                    ),
+                  if (!featureKeys.contains('subscription_referral_percent') &&
+                      source['subscription_referral_percent'] is num)
+                    MapEntry(
+                      Icons.people_alt_outlined,
+                      'Subscription referral reward: ${source['subscription_referral_percent']}%',
+                    ),
+                  if (!featureKeys.contains('task_referral_percent') &&
+                      source['task_referral_percent'] is num)
+                    MapEntry(
+                      Icons.group_add_outlined,
+                      'Task referral reward: ${source['task_referral_percent']}%',
+                    ),
+                  if (source['addons'] == true || source['addons'] == 1)
+                    const MapEntry(
+                      Icons.extension_outlined,
+                      'Package add-on available',
                     ),
                 ],
                 startedAt: startsAt,
@@ -3130,6 +3156,93 @@ class _ActiveSubscriptionCard extends StatelessWidget {
   }
 }
 
+Set<String> _subscriptionFeatureKeys(Object? value) {
+  if (value is! List) return const {};
+  return value
+      .whereType<Map>()
+      .map((feature) => feature['feature_key']?.toString() ?? '')
+      .where((key) => key.isNotEmpty)
+      .toSet();
+}
+
+List<MapEntry<IconData, String>> _subscriptionFeatureEntries(
+  Map<String, dynamic> plan,
+  AuthApi api,
+  String preferredCurrency,
+) {
+  final rawFeatures = plan['features'];
+  if (rawFeatures is! List) return const [];
+
+  final currency = plan['currency']?.toString() ?? 'USD';
+  final digits = plan['currency_minor_units'];
+  const moneyKeys = <String>{
+    'amount',
+    'minimum_withdrawal',
+    'daily_revenue',
+    'per_survey',
+    'task_reward',
+    'referral_bonus',
+    'welcome_bonus',
+  };
+  const icons = <String, IconData>{
+    'amount': Icons.payments_outlined,
+    'minimum_withdrawal': Icons.account_balance_wallet_outlined,
+    'daily_revenue': Icons.trending_up_rounded,
+    'daily_task_limit': Icons.today_outlined,
+    'per_survey': Icons.rate_review_outlined,
+    'task_reward': Icons.monetization_on_outlined,
+    'max_review_tasks': Icons.rate_review_outlined,
+    'max_ad_shares': Icons.campaign_outlined,
+    'withdrawal_days': Icons.calendar_month_outlined,
+    'eligible_app_store': Icons.storefront_outlined,
+    'eligible_app_category': Icons.category_outlined,
+    'subscription_referral_percent': Icons.people_alt_outlined,
+    'task_referral_percent': Icons.group_add_outlined,
+    'welcome_bonus': Icons.card_giftcard_outlined,
+  };
+
+  final result = <MapEntry<IconData, String>>[];
+  for (final feature in rawFeatures.whereType<Map>()) {
+    final key = feature['feature_key']?.toString() ?? '';
+    final rawLabel =
+        feature['label']?.toString() ??
+        key.replaceAll('_', ' ').replaceAllMapped(
+          RegExp(r'(?<=[a-z])(?=[A-Z])'),
+          (_) => ' ',
+        );
+    final label = rawLabel.trim();
+    final value = feature['value'];
+    if (label.isEmpty) continue;
+
+    var text = label;
+    if (value != null) {
+      if (moneyKeys.contains(key) && value is num) {
+        text = '$label: ${moneyConverted(api, value, currency, digits, preferredCurrency, isMinor: false)}';
+      } else if ((key.contains('percent') || key.endsWith('_rate')) &&
+          value is num) {
+        text = '$label: $value%';
+      } else if (value is bool) {
+        text = '$label: ${value ? 'Included' : 'Not included'}';
+      } else if (value is List) {
+        text = '$label: ${value.join(', ')}';
+      } else if (value is Map) {
+        final entries = value.entries
+            .map((entry) => '${entry.key}: ${entry.value}')
+            .join(', ');
+        if (entries.isNotEmpty) text = '$label: $entries';
+      } else {
+        text = '$label: $value';
+      }
+    }
+
+    result.add(
+      MapEntry(icons[key] ?? Icons.check_circle_outline_rounded, text),
+    );
+  }
+
+  return result;
+}
+
 void _showSubscriptionFeatures(
   BuildContext context,
   String planName,
@@ -3139,10 +3252,6 @@ void _showSubscriptionFeatures(
 }) {
   final colors = Theme.of(context).colorScheme;
   final items = <MapEntry<IconData, String>>[
-    if (startedAt.isNotEmpty)
-      MapEntry(Icons.play_circle_outline_rounded, 'Started: $startedAt'),
-    if (validUntil.isNotEmpty)
-      MapEntry(Icons.event_available_outlined, 'Valid until: $validUntil'),
     ...features.where(
       (item) =>
           item.key != Icons.play_circle_outline_rounded &&

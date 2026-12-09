@@ -706,16 +706,23 @@ class _PdfReceiptImage extends StatelessWidget {
       'bank_name',
       'bank',
       'account_number',
+      'bank_id',
+      'bank_code',
     };
     for (final entry in details.entries) {
-      if (hidden.contains(entry.key)) continue;
+      final normalisedKey = entry.key
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (hidden.contains(entry.key) ||
+          const {'bankid', 'bankcode'}.contains(normalisedKey)) {
+        continue;
+      }
       final label = switch (entry.key) {
         'phone_number' => 'Phone number',
         'provider' => 'Network',
         'wallet_address' || 'crypto_address' => 'Wallet address',
         'network' => 'Network',
         'sort_code' => 'Sort code',
-        'bank_code' => 'Bank code',
         _ =>
           entry.key
               .replaceAll('_', ' ')

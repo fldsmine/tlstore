@@ -45,9 +45,9 @@ final class WithdrawalReceiptPdf
             ? (string) $walletType->value
             : (string) ($walletType ?? 'wallet');
         $walletName = match ($walletType) {
-            'share' => 'Share Wallet',
-            'review_group_b' => 'Review Wallet',
-            'review_group_c' => 'Apple Store',
+            'share' => 'Micro Worker Wallet',
+            'review_group_b' => 'Android Review Wallet',
+            'review_group_c' => 'Apple Review Wallet',
             'referral' => 'Referral Wallet',
             'bonus' => 'Bonus Wallet',
             'topup_fund' => 'Top-up Wallet',

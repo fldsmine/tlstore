@@ -67,6 +67,8 @@ class _TrustLensAppState extends State<TrustLensApp> {
   Uri? _pendingLink;
   String? _lastHandledLink;
   bool _routeMemoryAttached = false;
+  bool _restoredRoutePushScheduled = false;
+  String? _restoredRouteToPush;
 
   @override
   void initState() {
@@ -225,13 +227,47 @@ class _TrustLensAppState extends State<TrustLensApp> {
             );
           }
 
-          final router = _router ??= buildAppRouter(
-            session: _session,
-            introSeen: boot.introSeen,
-            notice: boot.notice,
-            initialLocation: boot.startLocation,
-          );
-          _attachRouteMemory(router);
+          if (_router == null) {
+            final restoreAboveDashboard = !kIsWeb &&
+                _session.isAuthenticated &&
+                boot.startLocation != AppRoutePaths.entry &&
+                boot.startLocation != AppRoutePaths.dashboard;
+
+            _router = buildAppRouter(
+              session: _session,
+              introSeen: boot.introSeen,
+              notice: boot.notice,
+              // A restored page needs the dashboard underneath it so its
+              // leading/back action can return somewhere useful after a cold
+              // start. Web routes continue to come from the browser URL.
+              initialLocation: restoreAboveDashboard
+                  ? AppRoutePaths.dashboard
+                  : boot.startLocation,
+            );
+
+            if (restoreAboveDashboard) {
+              _restoredRouteToPush = boot.startLocation;
+            }
+          }
+
+          final router = _router!;
+
+          final restoredLocation = _restoredRouteToPush;
+          if (restoredLocation != null) {
+            if (!_restoredRoutePushScheduled) {
+              _restoredRoutePushScheduled = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted || !identical(_router, router)) return;
+
+                _restoredRouteToPush = null;
+                router.push<void>(restoredLocation);
+                _attachRouteMemory(router);
+                _rememberRoute();
+              });
+            }
+          } else {
+            _attachRouteMemory(router);
+          }
           if (_pendingLink != null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) _flushLink();
