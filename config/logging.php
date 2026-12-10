@@ -87,7 +87,7 @@ return [
 		
 		'sponsored' => [
             'driver' => 'single',
-			'path' => storage_path('logs/sponsored-tasks.log'),
+			'path' => storage_path('logs/sponsored.log'),
 			'level' => 'info',
 		],
 

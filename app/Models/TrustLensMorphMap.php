@@ -39,6 +39,8 @@ trait TrustLensMorphMap
             'withdrawal_request' => WithdrawalRequest::class,
             'notification' => Notification::class,
             'user_social_follow' => UserSocialFollow::class,
+            'sponsored_task' => SponsoredTask::class,
+            'sponsored_task_submission' => SponsoredTaskSubmission::class,
             'vtu_order' => VtuOrder::class,
         ]);
     }
