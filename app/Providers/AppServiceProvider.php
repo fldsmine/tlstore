@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Application\Mail\BrevoTransport;
 use App\Application\Mail\MailjetTransport;
+use App\Application\Mail\ResendTransport;
 use App\Application\Settings\EnvironmentFile;
 use App\Application\Withdrawals\Providers\BachsPayoutProvider;
 use App\Application\Withdrawals\WithdrawalProviders;
@@ -69,6 +70,11 @@ class AppServiceProvider extends ServiceProvider
             (string) ($config['api_key'] ?? ''),
             (string) ($config['secret_key'] ?? ''),
             (string) ($config['base_url'] ?? 'https://api.mailjet.com'),
+            (int) ($config['timeout'] ?? 15),
+        ));
+        Mail::extend('resend', static fn (array $config): TransportInterface => new ResendTransport(
+            (string) ($config['api_key'] ?? ''),
+            (string) ($config['base_url'] ?? 'https://api.resend.com'),
             (int) ($config['timeout'] ?? 15),
         ));
 

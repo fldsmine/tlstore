@@ -230,7 +230,7 @@ final class SystemSettingsSchema
                     'notifications.email.mailer' => ['label' => 'Mail transport', 'section' => 'Sender identity', 'type' => 'select', 'required' => true, 'options' => [
                         'smtp' => 'SMTP',
                         'brevo' => 'Brevo',
-                        'resend' => 'Resend',
+                        'resend' => 'Resend API',
                         'mailgun' => 'Mailgun',
                         'mailjet' => 'Mailjet API',
                     ], 'help' => 'Provider credentials stay in the server environment.'],

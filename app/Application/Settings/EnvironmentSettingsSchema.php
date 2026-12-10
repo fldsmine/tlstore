@@ -150,7 +150,7 @@ final class EnvironmentSettingsSchema
                         'docs' => 'https://resend.com/api-keys',
                         'required' => ['RESEND_API_KEY'],
                         'keys' => [
-                            'RESEND_API_KEY' => ['label' => 'API key', 'type' => 'secret', 'help' => 'Used as the SMTP password (re_…).'],
+                            'RESEND_API_KEY' => ['label' => 'API key', 'type' => 'secret', 'help' => 'Used to authenticate requests to the Resend email API (re_…).'],
                         ],
                     ],
                     'mailgun' => [

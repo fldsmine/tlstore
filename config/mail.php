@@ -32,7 +32,7 @@ return [
     | Supported: "smtp", "sendmail", "ses", "ses-v2", "postmark", "log", "array",
     |            "failover", "roundrobin"
     |
-    | Mailgun and Resend use SMTP relays. Brevo and Mailjet use custom API
+    | Mailgun uses its SMTP relay. Resend, Brevo, and Mailjet use custom API
     | transports that post transactional messages over HTTPS.
     |
     */
@@ -83,14 +83,10 @@ return [
         ],
 
         'resend' => [
-            // Resend's SMTP relay avoids a separate transport package.
-            'transport' => 'smtp',
-            'scheme' => env('RESEND_SCHEME', 'smtps'),
-            'host' => env('RESEND_SMTP_HOST', 'smtp.resend.com'),
-            'port' => env('RESEND_SMTP_PORT', 465),
-            'username' => env('RESEND_SMTP_USERNAME', 'resend'),
-            'password' => env('RESEND_API_KEY'),
-            'timeout' => null,
+            'transport' => 'resend',
+            'api_key' => env('RESEND_API_KEY'),
+            'base_url' => env('RESEND_BASE_URL', 'https://api.resend.com'),
+            'timeout' => (int) env('RESEND_TIMEOUT', 15),
         ],
 
         // Brevo (ex-Sendinblue) is called over HTTPS: the dashboard key

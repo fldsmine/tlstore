@@ -173,7 +173,7 @@ final class NotificationTemplateAdminController
                 'smtp' => ! empty($config['host']) && $config['host'] !== '127.0.0.1' && ! empty($config['username']) && ! empty($config['password']),
                 // Brevo's transport authenticates with the API key alone.
                 'brevo' => ! empty($config['api_key']),
-                'resend' => ! empty($config['password']),
+                'resend' => ! empty($config['api_key']),
                 'mailgun' => ! empty($config['username']) && ! empty($config['password']),
                 'mailjet' => ! empty($config['api_key']) && ! empty($config['secret_key']),
             };
