@@ -33,6 +33,7 @@ final class AuthController
             'country_code' => ['required', 'string', 'size:2', 'exists:countries,code'],
             'preferred_currency' => ['nullable', 'string', 'size:3'],
             'referral_code' => ['nullable', 'string', 'max:64'],
+            'notifications_consent' => ['sometimes', 'boolean'],
             'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 

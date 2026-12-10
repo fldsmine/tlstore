@@ -53,6 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   CountryOption? _selectedCountry;
   bool _loadingCountries = true;
   bool _submitting = false;
+  bool _notificationsConsent = false;
   bool _hidePassword = true;
   String? _loadingProvider;
 
@@ -138,6 +139,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: _password.text,
         countryCode: country.code,
         referralCode: _referral.text,
+        notificationsConsent: _notificationsConsent,
       );
       if (!mounted) return;
       // The router owns the stack: adopting the session swaps the auth screens
@@ -522,6 +524,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   : null,
               textInputAction: TextInputAction.done,
             ),
+            const SizedBox(height: 12),
+            _notificationConsentCard(),
             const SizedBox(height: 22),
             AuthPrimaryButton(
               label: 'Create account',
@@ -600,4 +604,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     ),
   );
+
+  Widget _notificationConsentCard() {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: CheckboxListTile(
+        value: _notificationsConsent,
+        onChanged: _submitting
+            ? null
+            : (value) => setState(() => _notificationsConsent = value ?? false),
+        controlAffinity: ListTileControlAffinity.leading,
+        activeColor: colors.primary,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        title: Text(
+          'I agree to receive email and push notifications (optional)',
+          style: TextStyle(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
+        subtitle: Text(
+          'Receive updates about tasks, payments, rewards, and platform news. You can change this anytime in Notification Settings. Essential account and security messages may still be sent.',
+          style: TextStyle(
+            color: colors.onSurfaceVariant,
+            fontSize: 11,
+            height: 1.45,
+          ),
+        ),
+      ),
+    );
+  }
 }

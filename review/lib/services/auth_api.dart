@@ -1595,6 +1595,7 @@ class AuthApi {
     required String email,
     required String password,
     required String countryCode,
+    bool notificationsConsent = false,
     String? phone,
     String? referralCode,
   }) async {
@@ -1605,6 +1606,7 @@ class AuthApi {
       'password': password,
       'password_confirmation': password,
       'country_code': countryCode,
+      'notifications_consent': notificationsConsent,
       if (referralCode != null && referralCode.trim().isNotEmpty)
         'referral_code': referralCode.trim().toUpperCase(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
