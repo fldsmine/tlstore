@@ -32,9 +32,8 @@ return [
     | Supported: "smtp", "sendmail", "ses", "ses-v2", "postmark", "log", "array",
     |            "failover", "roundrobin"
     |
-    | The configured "mailgun", "resend" and "mailjet" entries use SMTP relays.
-    | "brevo" is a custom transport (App\Application\Mail\BrevoTransport) that
-    | posts to Brevo's transactional API over HTTPS; see docs/mail-brevo.md.
+    | Mailgun and Resend use SMTP relays. Brevo and Mailjet use custom API
+    | transports that post transactional messages over HTTPS.
     |
     */
 
@@ -62,15 +61,13 @@ return [
             'timeout' => null,
         ],
 
-        // Mailjet's SMTP relay uses the API key as the username and secret key as password.
+        // Mailjet transactional email API (HTTP Basic auth with API key/secret).
         'mailjet' => [
-            'transport' => 'smtp',
-            'scheme' => env('MAILJET_SCHEME', 'smtp'),
-            'host' => env('MAILJET_SMTP_HOST', 'in-v3.mailjet.com'),
-            'port' => env('MAILJET_SMTP_PORT', 587),
-            'username' => env('MAILJET_API_KEY'),
-            'password' => env('MAILJET_SECRET_KEY'),
-            'timeout' => null,
+            'transport' => 'mailjet',
+            'api_key' => env('MAILJET_API_KEY'),
+            'secret_key' => env('MAILJET_SECRET_KEY'),
+            'base_url' => env('MAILJET_BASE_URL', 'https://api.mailjet.com'),
+            'timeout' => (int) env('MAILJET_TIMEOUT', 15),
         ],
 
         'ses' => [

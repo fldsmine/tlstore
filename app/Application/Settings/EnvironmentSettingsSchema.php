@@ -167,8 +167,8 @@ final class EnvironmentSettingsSchema
                         'docs' => 'https://app.mailjet.com/account/apikeys',
                         'required' => ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY'],
                         'keys' => [
-                            'MAILJET_API_KEY' => ['label' => 'API key', 'type' => 'text', 'help' => 'Mailjet uses the API key as the SMTP username.'],
-                            'MAILJET_SECRET_KEY' => ['label' => 'Secret key', 'type' => 'secret'],
+                            'MAILJET_API_KEY' => ['label' => 'API key', 'type' => 'text', 'help' => 'Mailjet API key used for HTTP Basic authentication.'],
+                            'MAILJET_SECRET_KEY' => ['label' => 'Secret key', 'type' => 'secret', 'help' => 'Mailjet API secret paired with the API key.'],
                         ],
                     ],
                 ],

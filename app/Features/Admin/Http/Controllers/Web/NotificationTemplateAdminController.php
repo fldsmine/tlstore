@@ -175,7 +175,7 @@ final class NotificationTemplateAdminController
                 'brevo' => ! empty($config['api_key']),
                 'resend' => ! empty($config['password']),
                 'mailgun' => ! empty($config['username']) && ! empty($config['password']),
-                'mailjet' => ! empty($config['username']) && ! empty($config['password']),
+                'mailjet' => ! empty($config['api_key']) && ! empty($config['secret_key']),
             };
             $status[$mailer] = $ready ? 'Configured' : 'Needs server credentials';
         }

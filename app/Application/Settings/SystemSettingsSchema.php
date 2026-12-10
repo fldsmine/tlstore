@@ -232,7 +232,7 @@ final class SystemSettingsSchema
                         'brevo' => 'Brevo',
                         'resend' => 'Resend',
                         'mailgun' => 'Mailgun',
-                        'mailjet' => 'Mailjet',
+                        'mailjet' => 'Mailjet API',
                     ], 'help' => 'Provider credentials stay in the server environment.'],
                     'notifications.email.from_address' => ['label' => 'From address', 'section' => 'Sender identity', 'type' => 'email'],
                     'notifications.email.from_name' => ['label' => 'From name', 'section' => 'Sender identity', 'type' => 'text', 'max' => 120],
