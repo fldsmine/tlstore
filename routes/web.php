@@ -39,6 +39,15 @@ $webAppUrl = static fn (): string => rtrim(config('app.web_url'), '/');
 $flutterWebEntry = static function () {
     $entryPoint = public_path('web/index.html');
     abort_unless(is_file($entryPoint), 404, 'Flutter web build is missing.');
+
+    // `no-cache` revalidates on every load but still lets the browser keep the
+    // document in its back/forward cache. `no-store` (what this used to send)
+    // opts out of that cache, so returning from an external tab — a social
+    // follow, a gateway checkout — reloaded the app and lost the page the user
+    // was on. The bundle files keep their no-store headers.
+    return response()->file($entryPoint, [
+        'Cache-Control' => 'no-cache, must-revalidate',
+    ]);
 };
 
 // The bundle's own files, for web hosts whose document root is still Laravel's
@@ -76,7 +85,7 @@ $flutterWebAsset = static function (Request $request): ?Symfony\Component\HttpFo
         return null;
     }
 
-    return response()->file($file);
+    return response()->file($file, ['Cache-Control' => 'no-cache, must-revalidate']);
 };
 
 // App-link verification files (ERR-28). Both 404 until configured.
