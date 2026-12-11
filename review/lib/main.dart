@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 
+import 'config/api_config.dart';
 import 'core/links/referral_link.dart';
 import 'core/navigation/app_router.dart';
 import 'core/navigation/app_routes.dart';
@@ -23,6 +24,9 @@ import 'utils/impersonation_handoff.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Told to the API with every request, so the console's App usage report can
+  // name the build a member is running (see ApiConfig.clientHeaders).
+  ApiConfig.appVersion = '$appVersionName+$appBuildNumber';
   // Install clean web paths before the first route is read, so the browser
   // address matches the screen from the very first frame.
   configureUrlStrategy();

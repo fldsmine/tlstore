@@ -6,6 +6,7 @@ use App\Application\Actions\SponsoredTasks\OpenSponsoredTask;
 use App\Application\Actions\SponsoredTasks\SubmitSponsoredTask;
 use App\Features\SponsoredTasks\Application\SponsoredTaskFeed;
 use App\Features\SponsoredTasks\Application\SponsoredTaskSettings;
+use App\Models\User;
 use App\Models\SponsoredTask;
 use App\Models\SponsoredTaskSubmission;
 use Illuminate\Http\JsonResponse;

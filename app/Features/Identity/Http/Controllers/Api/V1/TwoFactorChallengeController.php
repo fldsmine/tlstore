@@ -3,6 +3,7 @@
 namespace App\Features\Identity\Http\Controllers\Api\V1;
 
 use App\Application\Security\TotpAuthenticator;
+use App\Features\AppUsage\Application\RecordLoginEvent;
 use App\Features\Identity\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -11,7 +12,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 final class TwoFactorChallengeController
 {
-    public function verify(Request $request, TotpAuthenticator $totp): JsonResponse
+    public function verify(Request $request, TotpAuthenticator $totp, RecordLoginEvent $logins): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'min:6', 'max:20']]);
         /** @var User $user */
@@ -32,6 +33,8 @@ final class TwoFactorChallengeController
 
         $challenge->delete();
         $token = $user->createToken('api', ['*', 'two_factor_verified'])->plainTextToken;
+        // The sign-in is complete now, not when the password was accepted.
+        $logins->handle($user, $request, 'two_factor');
 
         return response()->json([
             'data' => new UserResource($user->fresh()),

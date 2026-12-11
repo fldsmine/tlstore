@@ -1299,7 +1299,11 @@ class AuthApi {
       final response = await http
           .get(
             ApiConfig.endpoint(path),
-            headers: {'Accept': '*/*', 'Authorization': 'Bearer $token'},
+            headers: {
+              'Accept': '*/*',
+              'Authorization': 'Bearer $token',
+              ...ApiConfig.clientHeaders,
+            },
           )
           .timeout(const Duration(seconds: 45));
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -1350,6 +1354,7 @@ class AuthApi {
       final request = http.MultipartRequest(method, ApiConfig.endpoint(path))
         ..headers['Accept'] = 'application/json'
         ..headers['Authorization'] = 'Bearer $token'
+        ..headers.addAll(ApiConfig.clientHeaders)
         ..fields.addAll(fields)
         ..files.add(
           http.MultipartFile.fromBytes(
@@ -1683,7 +1688,8 @@ class AuthApi {
     try {
       final request = http.Request(method, ApiConfig.endpoint(path))
         ..headers['Accept'] = 'application/json'
-        ..headers['Content-Type'] = 'application/json';
+        ..headers['Content-Type'] = 'application/json'
+        ..headers.addAll(ApiConfig.clientHeaders);
       if (token != null) request.headers['Authorization'] = 'Bearer $token';
       if (body != null) request.body = jsonEncode(body);
 

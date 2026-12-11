@@ -83,6 +83,7 @@ class AdminRolePermissionsTest extends TestCase
             'admin.settings.index' => 'settings',
             'admin.gateway-balances.index' => 'gateway-balances',
             'admin.users.impersonate' => 'users.impersonate',
+            'admin.app-usage.index' => 'app-usage',
         ];
 
         foreach ($expectations as $name => $area) {

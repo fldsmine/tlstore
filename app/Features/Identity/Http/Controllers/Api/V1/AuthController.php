@@ -9,6 +9,7 @@ use App\Application\Security\SecurityPinHasher;
 use App\Application\Security\TotpAuthenticator;
 use App\Enums\UserStatus;
 use App\Exceptions\AccountUnavailable;
+use App\Features\AppUsage\Application\RecordLoginEvent;
 use App\Features\Identity\Http\Resources\UserResource;
 use App\Models\Country;
 use App\Models\User;
@@ -23,7 +24,7 @@ use Illuminate\Validation\Rules\Password;
 
 final class AuthController
 {
-    public function register(Request $request, RegisterUser $registerUser): JsonResponse
+    public function register(Request $request, RegisterUser $registerUser, RecordLoginEvent $logins): JsonResponse
     {
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:180'],
@@ -43,6 +44,8 @@ final class AuthController
 
         $user = $registerUser->handle($data);
         $token = $user->createToken('api')->plainTextToken;
+        // A registration is the member's first sign-in; the console counts it.
+        $logins->handle($user, $request, 'register');
 
         return response()->json([
             'data' => new UserResource($user),
@@ -51,7 +54,7 @@ final class AuthController
         ], 201);
     }
 
-    public function login(Request $request): JsonResponse
+    public function login(Request $request, RecordLoginEvent $logins): JsonResponse
     {
         $credentials = $request->validate([
             'identifier' => ['required_without:email', 'nullable', 'string', 'max:191'],
@@ -88,10 +91,15 @@ final class AuthController
             ], 403);
         }
 
-        return $this->authenticatedResponse($user);
+        return $this->authenticatedResponse($request, $user, 'password', $logins);
     }
 
-    public function social(Request $request, string $provider, SocialLogin $socialLogin): JsonResponse
+    public function social(
+        Request $request,
+        string $provider,
+        SocialLogin $socialLogin,
+        RecordLoginEvent $logins,
+    ): JsonResponse
     {
         abort_unless(in_array($provider, ['google', 'facebook', 'telegram'], true), 404);
         $rules = [
@@ -127,7 +135,7 @@ final class AuthController
             ], 403);
         }
 
-        return $this->authenticatedResponse($user);
+        return $this->authenticatedResponse($request, $user, 'social:'.$provider, $logins);
     }
 
     public function socialConfig(Request $request, TelegramBotUsername $telegramBot): JsonResponse
@@ -372,7 +380,18 @@ final class AuthController
         ]);
     }
 
-    private function authenticatedResponse(User $user): JsonResponse
+    /**
+     * Issues the member's token, or asks for the authenticator code first.
+     *
+     * The sign-in is recorded only when a real token is minted: a two-factor
+     * login is counted when the challenge is cleared, not when it is issued.
+     */
+    private function authenticatedResponse(
+        Request $request,
+        User $user,
+        string $method = 'password',
+        ?RecordLoginEvent $logins = null,
+    ): JsonResponse
     {
         if ($user->two_factor) {
             return response()->json([
@@ -382,6 +401,8 @@ final class AuthController
                 'expires_in_seconds' => 600,
             ], 202);
         }
+
+        $logins?->handle($user, $request, $method);
 
         return response()->json([
             'data' => new UserResource($user),

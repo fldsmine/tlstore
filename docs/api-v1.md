@@ -2,6 +2,8 @@
 
 All API routes use `/api/v1`. JSON validation errors use Laravel's standard `422` response. User routes require a user Sanctum token; `/admin/*` routes require an active token belonging to an `Admin` record. Admin tokens cannot call user routes, and user tokens cannot call admin routes.
 
+The app identifies itself with `X-App-Platform` (`android`, `ios`, `web`, `desktop`) and, when it has one, `X-App-Version` on every request. Both are optional — the server falls back to the user agent — but they are what makes the console's App usage report exact; see `docs/app-usage.md`.
+
 ## Public and account routes
 
 | Method | Path | Purpose |
@@ -80,7 +82,7 @@ second one.
 | `POST` | `/ad-share-tasks/{task}/submit` | Submit public-post URL and optional screenshot |
 | `GET` | `/me/ad-share-tasks`, `/me/ad-share-events` | View share claims and manual verification status |
 | `GET` | `/platform-holiday` | Whether app reviews and ad shares are closed today (a public holiday) and the composed message members see. `active: false` on a working day — see `docs/public-holidays.md` |
-| `GET` | `/sponsored-tasks` | Today's platform-sponsored share tasks this member has not done. Answers `enabled: false` with an empty list when the feature is switched off |
+| `GET` | `/sponsored-tasks` | Today's platform-sponsored share tasks this member has not finished. A task leaves the list only once a proof is uploaded for it — opening it keeps the card, which taps back into the upload form. Answers `enabled: false` with an empty list when the feature is switched off |
 | `GET` | `/sponsored-tasks/{task}` | One sponsored task plus whether it is still available and this member's submission (`can_submit_proof` reopens the upload form for a task that was opened but never finished) |
 | `GET` | `/me/sponsored-task-submissions` | This member's sponsored task history, newest first: proofs still owed, proofs awaiting a verdict, and the decided ones with `decision_code`, `decision_reason`, the reward and what was paid. `meta.counts` totals them by state |
 | `POST` | `/sponsored-tasks/{task}/open` | Starts the server-side clock for the time-on-task rule |
