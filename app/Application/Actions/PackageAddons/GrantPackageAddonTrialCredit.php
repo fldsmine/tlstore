@@ -60,9 +60,17 @@ final class GrantPackageAddonTrialCredit
                 'user_id' => $user->id,
                 'type' => 'package_addon_trial_credit',
                 'title' => 'Free trial unlocked: '.$addon->name,
-                'body' => 'Your '.$plan->name.' package came with a one-time '.$credit->trial_days
-                    .'-day free trial for the '.$addon->name.' proxy, worth '.$credit->valueLabel()
-                    .'. Start it from the add-ons page. Once it ends, buy or renew the proxy to keep submitting reviews.',
+                'body' => <<<BODY
+                    Congratulations! 🥳 Your {$plan->name} review package includes a one-time {$credit->trial_days}-day free trial of our {$addon->name}, valued at {$credit->valueLabel()}.
+
+                    To get started, navigate to your dashboard and locate the Proxy icon at the top-right corner of your dashboard. Click the icon to access the Proxy page and activate your free {$credit->trial_days}-day trial.
+
+                    ⌛ Once your free trial expires, you will need to purchase or renew your Proxy subscription to continue submitting app reviews without interruption.
+
+                    Happy Reviewing!
+
+                    Team TLstore
+                    BODY,
                 'data' => [
                     'package_addon_id' => $addon->id,
                     'package_addon_name' => $addon->name,
