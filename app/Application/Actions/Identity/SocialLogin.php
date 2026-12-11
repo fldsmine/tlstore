@@ -17,8 +17,10 @@ use Illuminate\Validation\ValidationException;
 
 final class SocialLogin
 {
-    public function __construct(private readonly SocialIdentityVerifier $verifier)
-    {
+    public function __construct(
+        private readonly SocialIdentityVerifier $verifier,
+        private readonly NotifyNewRegistration $notifications,
+    ) {
     }
 
     public function handle(string $provider, array $credentials, ?string $countryCode, ?string $preferredCurrency): User
@@ -83,6 +85,10 @@ final class SocialLogin
                 ReferralCode::query()->create([
                     'user_id' => $user->id, 'code' => Str::upper(Str::random(5)), 'status' => 'active',
                 ]);
+
+                // A social signup is a registration too: the member gets the
+                // same welcome email. There is no referral code on this path.
+                $this->notifications->handle($user);
             }
 
             SocialIdentity::query()->create([

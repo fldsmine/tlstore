@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 
 final class RegisterUser
 {
+    public function __construct(private readonly NotifyNewRegistration $notifications) {}
+
     public function handle(array $data): User
     {
         return DB::transaction(function () use ($data): User {
@@ -62,7 +64,7 @@ final class RegisterUser
                 ]);
             }
 
-            ReferralCode::query()->create([
+            $ownCode = ReferralCode::query()->create([
                 'user_id' => $user->id,
                 'code' => Str::upper(Str::random(5)),
                 'status' => 'active',
@@ -77,6 +79,13 @@ final class RegisterUser
                     'attributed_at' => now(),
                 ]);
             }
+
+            // Welcome mail for the new member, and the referral notice for the
+            // member whose code was used. Both are notification rows: the
+            // observer owns channel selection, template switches and delivery
+            // records, and it fences its own failures so registration succeeds
+            // even when the mail provider is down.
+            $this->notifications->handle($user, $referrerCode, $ownCode);
 
             return $user;
         });

@@ -18,6 +18,11 @@ class NotificationTemplateSeeder extends Seeder
     private function templates(): array
     {
         $rows = [
+            // Onboarding: the first two emails a new member sees. `email_body`
+            // is the designed HTML, `firebase_body` doubles as the plain-text
+            // push copy.
+            ['welcome', 'Welcome message', 'Welcome to {{site_name}}, {{fullname}}', $this->welcomeBody(), 'Welcome to {{site_name}}, {{fullname}}! Your account is ready: review apps, share sponsored posts and invite friends with your code {{referral_code}} to start earning.'],
+            ['referral_signup', 'Referral signup', '{{referred_username}} joined with your referral code', $this->referralBody(), '{{referred_username}} just joined {{site_name}} with your referral code {{referral_code}}. Open the app to see your referrals.'],
             ['review_decision', 'App review decision', 'Review update · {{app_name}}', 'Hello {{fullname}},\n\n{{message}}\n\nThanks,\n{{site_name}}', 'App review update: {{app_name}} — {{status}}. {{message}}'],
             ['ad_share_decision', 'Ad share decision', 'Ad share update · {{ad_title}}', 'Hello {{fullname}},\n\n{{message}}\n\nThanks,\n{{site_name}}', 'Ad share update: {{ad_title}} — {{status}}. {{message}}'],
             ['manual_deposit_decision', 'Manual top-up decision', 'Top-up update · {{status}}', 'Hello {{fullname}},\n\n{{message}}\n\nThanks,\n{{site_name}}', 'Top-up update: {{message}}'],
@@ -59,5 +64,88 @@ class NotificationTemplateSeeder extends Seeder
                 'firebase_body' => $push,
             ];
         }, $rows);
+    }
+
+    /**
+     * Welcome email body. The shared layout supplies the header, platform prompt
+     * and footer, so this is the card the member reads first: three ways to earn,
+     * one button, and their own referral code.
+     *
+     * Table-based with inline styles only — the sanitizer keeps exactly these
+     * tags and declarations, and email clients drop anything cleverer.
+     */
+    private function welcomeBody(): string
+    {
+        return <<<'HTML'
+<h2 style="margin:0 0 12px;color:#0b3d2c;font-size:22px;line-height:1.3">Welcome to {{site_name}}, {{fullname}} 👋</h2>
+<p style="margin:0 0 18px;color:#132d23;font-size:15px;line-height:1.65">Your account is ready. {{site_name}} pays members to review apps, share sponsored posts and bring friends along — here is where to start.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid #dce6df;border-radius:12px">
+<tbody>
+<tr>
+<td width="34%" valign="top" style="padding:18px 14px 18px 18px">
+<div style="margin:0 0 6px;color:#08734f;font-size:15px;font-weight:700">1. Review apps</div>
+<p style="margin:0;color:#4b5f55;font-size:13px;line-height:1.6">Pick a task from the store, review the app, and the reward lands in your wallet once our team approves it.</p>
+</td>
+<td width="33%" valign="top" style="padding:18px 14px">
+<div style="margin:0 0 6px;color:#08734f;font-size:15px;font-weight:700">2. Share sponsored posts</div>
+<p style="margin:0;color:#4b5f55;font-size:13px;line-height:1.6">Post the ad on your channel, upload your proof, and get paid per verified share.</p>
+</td>
+<td width="33%" valign="top" style="padding:18px 18px 18px 14px">
+<div style="margin:0 0 6px;color:#08734f;font-size:15px;font-weight:700">3. Invite friends</div>
+<p style="margin:0;color:#4b5f55;font-size:13px;line-height:1.6">Share your referral code and earn when the people you invite subscribe or complete their first task.</p>
+</td>
+</tr>
+</tbody>
+</table>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px">
+<tr><td style="background-color:#21a976;border-radius:8px;padding:14px 26px"><a href="{{site_url}}" style="color:#ffffff;font-size:15px;font-weight:700;text-decoration:none">Open {{site_name}}</a></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background-color:#f4faf6;border-radius:10px">
+<tr><td style="padding:16px 18px">
+<div style="margin:0 0 4px;color:#0b3d2c;font-size:13px;font-weight:700">Your referral code</div>
+<div style="margin:0 0 6px;color:#08734f;font-size:20px;font-weight:700">{{referral_code}}</div>
+<p style="margin:0;color:#4b5f55;font-size:13px;line-height:1.6">Every friend who joins with this code is tracked to your account. Watch your referrals from the Referrals page in the app.</p>
+</td></tr>
+</table>
+<p style="margin:0;color:#4b5f55;font-size:13px;line-height:1.6">Questions? Reply to this email or reach our support team from the app — we are happy to help you earn your first reward.</p>
+HTML;
+    }
+
+    /**
+     * Referral signup body, sent to the member whose code was used. It carries
+     * only the new member's public identity (name, username, join date) and the
+     * code itself, so the referrer can place the signup without an extra lookup.
+     */
+    private function referralBody(): string
+    {
+        return <<<'HTML'
+<h2 style="margin:0 0 12px;color:#0b3d2c;font-size:22px;line-height:1.3">Good news, {{fullname}} 🎉</h2>
+<p style="margin:0 0 18px;color:#132d23;font-size:15px;line-height:1.65">Someone just created a {{site_name}} account with your referral code. They are on their way — and you are credited for the signup.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background-color:#f4faf6;border:1px solid #dce6df;border-radius:12px">
+<tbody>
+<tr>
+<td valign="top" style="padding:18px 16px 18px 18px">
+<div style="margin:0 0 4px;color:#7b8c83;font-size:12px;font-weight:700">NEW SIGNUP</div>
+<div style="margin:0 0 4px;color:#132d23;font-size:17px;font-weight:700">{{referred_name}}</div>
+<div style="margin:0;color:#4b5f55;font-size:13px">@{{referred_username}} &middot; joined {{joined_at}}</div>
+</td>
+<td valign="top" align="right" style="padding:18px 18px 18px 16px;text-align:right">
+<div style="margin:0 0 4px;color:#7b8c83;font-size:12px;font-weight:700">YOUR CODE</div>
+<div style="margin:0;color:#08734f;font-size:17px;font-weight:700">{{referral_code}}</div>
+</td>
+</tr>
+</tbody>
+</table>
+<div style="margin:0 0 10px;color:#0b3d2c;font-size:15px;font-weight:700">What happens next</div>
+<ul style="margin:0 0 20px;padding-left:18px;color:#4b5f55;font-size:14px;line-height:1.7">
+<li style="margin:0 0 6px">You earn a referral bonus when they subscribe to a package or complete their first task, depending on the plan you are on.</li>
+<li style="margin:0 0 6px">Rewards are credited to your Referral wallet and appear in your transaction history.</li>
+<li style="margin:0">Keep sharing your code — every signup that uses it counts.</li>
+</ul>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px">
+<tr><td style="background-color:#21a976;border-radius:8px;padding:14px 26px"><a href="{{site_url}}" style="color:#ffffff;font-size:15px;font-weight:700;text-decoration:none">See your referrals</a></td></tr>
+</table>
+<p style="margin:0;color:#4b5f55;font-size:13px;line-height:1.6">You receive this email because referral updates are switched on for your account. You can change that any time in the app's notification settings.</p>
+HTML;
     }
 }
