@@ -48,7 +48,7 @@ Admin decisions for app reviews, ad shares, manual deposits, withdrawals, campai
 
 Push follows the member's per-category preference, with one exception: `welcome` is onboarding and ignores the preference rows, so a member who registered without consent still receives it. Its template's `firebase_status` switch (and the global push switch) remain the way to silence it.
 
-Every notification pushes even when its event has no template row yet: the inbox title and body are used as the push copy. A template adds per-event wording and a per-event switch.
+Every notification pushes even when its event has no template row yet: the inbox title and body are used as the push copy. A template adds per-event wording and a per-event switch. Seeded `firebase_body` values are plain text with the facts of the event — the app or campaign name, the amount and currency, the decision and its reason, the ticket number — plus the next step, so a tray notification is useful on its own; the HTML version of each message goes out by email (see [notification-templates.md](notification-templates.md)).
 
 ## Checking a deployment
 

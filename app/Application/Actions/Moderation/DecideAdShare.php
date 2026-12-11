@@ -68,6 +68,8 @@ final class DecideAdShare
                         'ad_id' => $ad->id,
                         'ad_title' => $ad->title,
                         'status' => $decision === 'approved' ? 'validated' : 'rejected',
+                        'reason' => $decision === 'rejected' ? $reason : null,
+                        'decided_at' => $now->toFormattedDateString(),
                     ],
                 ],
             );

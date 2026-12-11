@@ -2,6 +2,7 @@
 
 namespace App\Application\Actions\Moderation;
 
+use App\Application\Money\CurrencyMinorUnits;
 use App\Models\Admin;
 use App\Models\AuditLog;
 use App\Models\LedgerEntry;
@@ -42,6 +43,11 @@ final class DecideManualDeposit
                 'updated_at' => $now,
             ]);
 
+            $currency = strtoupper((string) $deposit->currency);
+            $amount = number_format(
+                CurrencyMinorUnits::fromMinor((int) $deposit->amount_minor, $currency),
+                CurrencyMinorUnits::precision($currency),
+            );
             Notification::query()->firstOrCreate(
                 ['notification_key' => 'manual-deposit-decision-'.$deposit->id],
                 [
@@ -49,9 +55,18 @@ final class DecideManualDeposit
                     'type' => 'manual_deposit_decision',
                     'title' => $decision === 'approved' ? 'Top-up approved' : 'Top-up not approved',
                     'body' => $decision === 'approved'
-                        ? 'Your bank deposit was approved and your top-up funds are available.'
-                        : 'Your bank deposit was not approved. '.($reason ?? 'Please review the payment details.'),
-                    'data' => ['manual_deposit_id' => $deposit->id, 'status' => $decision],
+                        ? 'Your bank deposit of '.$amount.' '.$currency.' was approved and your Top-up Funds wallet has been credited.'
+                        : 'Your bank deposit of '.$amount.' '.$currency.' was not approved. '.($reason ?? 'Please review the payment details and send support your receipt.'),
+                    'data' => [
+                        'manual_deposit_id' => $deposit->id,
+                        'payment_intent_id' => $deposit->payment_intent_id,
+                        'amount_minor' => (int) $deposit->amount_minor,
+                        'amount' => $amount,
+                        'currency' => $currency,
+                        'reference' => (string) ($deposit->bank_reference ?: $deposit->payment_intent_id),
+                        'reason' => $reason,
+                        'status' => $decision,
+                    ],
                 ],
             );
 

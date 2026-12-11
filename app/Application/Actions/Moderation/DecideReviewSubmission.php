@@ -71,6 +71,7 @@ final class DecideReviewSubmission
                         'app_name' => $appName,
                         'status' => $decision,
                         'reason' => $decision === 'rejected' ? $reason : null,
+                        'decided_at' => $now->toFormattedDateString(),
                     ],
                 ],
             );

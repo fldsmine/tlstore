@@ -2,6 +2,7 @@
 
 namespace App\Application\Actions\Moderation;
 
+use App\Application\Money\CurrencyMinorUnits;
 use App\Enums\WithdrawalRequestStatus;
 use App\Models\Admin;
 use App\Models\AuditLog;
@@ -70,6 +71,12 @@ final class SettleWithdrawal
                 'failure_reason' => $decision === 'rejected' ? $reason : null,
                 'processed_at' => $now,
             ]);
+            $currency = strtoupper((string) ($withdrawal->currency ?: 'NGN'));
+            $amount = number_format(
+                CurrencyMinorUnits::fromMinor((int) $withdrawal->amount_minor, $currency),
+                CurrencyMinorUnits::precision($currency),
+            );
+            $walletType = $withdrawal->wallet?->wallet_type;
             Notification::query()->firstOrCreate(
                 ['notification_key' => 'withdrawal-decision-'.$withdrawal->id],
                 [
@@ -77,9 +84,20 @@ final class SettleWithdrawal
                     'type' => 'withdrawal_decision',
                     'title' => $decision === 'paid' ? 'Withdrawal processed' : 'Withdrawal not approved',
                     'body' => $decision === 'paid'
-                        ? 'Your withdrawal has been marked as paid.'
-                        : 'Your withdrawal was not approved. '.($reason ?? 'Please contact support for more information.'),
-                    'data' => ['withdrawal_id' => $withdrawal->id, 'status' => $decision],
+                        ? 'Your withdrawal of '.$amount.' '.$currency.' has been marked as paid'.($providerReference ? ' (reference '.$providerReference.')' : '').'.'
+                        : 'Your withdrawal of '.$amount.' '.$currency.' was not approved and the reserved funds are back in your wallet. '.($reason ?? 'Please contact support for more information.'),
+                    'data' => [
+                        'withdrawal_id' => $withdrawal->id,
+                        'amount_minor' => (int) $withdrawal->amount_minor,
+                        'amount' => $amount,
+                        'currency' => $currency,
+                        'reference' => (string) ($providerReference ?: $withdrawal->id),
+                        'wallet_type' => $walletType?->value,
+                        'wallet' => $walletType?->label() ?? 'Wallet',
+                        'reason' => $reason,
+                        'processed_at' => $now->toFormattedDateString(),
+                        'status' => $decision,
+                    ],
                 ],
             );
             AuditLog::query()->create([

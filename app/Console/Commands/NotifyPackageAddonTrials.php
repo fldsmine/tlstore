@@ -150,10 +150,12 @@ class NotifyPackageAddonTrials extends Command
                 'body' => $body,
                 'data' => [
                     'package_addon_id' => $entitlement->package_addon_id,
+                    'package_addon_name' => (string) ($entitlement->addon?->name ?: 'proxy'),
                     'entitlement_id' => $entitlement->id,
                     'trial_credit_id' => $entitlement->trial_credit_id,
                     'is_trial' => true,
                     'ends_at' => $entitlement->ends_at?->toIso8601String(),
+                    'ends_on' => $entitlement->ends_at?->toFormattedDateString(),
                 ],
             ],
         );

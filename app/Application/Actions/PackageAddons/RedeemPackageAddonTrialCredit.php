@@ -112,9 +112,12 @@ final class RedeemPackageAddonTrialCredit
                         .'. When it ends, buy or renew the proxy to keep submitting app reviews.',
                     'data' => [
                         'package_addon_id' => $addon->id,
+                        'package_addon_name' => $addon->name,
                         'entitlement_id' => $entitlement->id,
                         'trial_credit_id' => $credit->id,
+                        'trial_days' => (int) $credit->trial_days,
                         'ends_at' => $entitlement->ends_at?->toIso8601String(),
+                        'ends_on' => $entitlement->ends_at?->toFormattedDateString(),
                     ],
                 ],
             );
