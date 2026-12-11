@@ -2,6 +2,8 @@
 
 All API routes use `/api/v1`. JSON validation errors use Laravel's standard `422` response. User routes require a user Sanctum token; `/admin/*` routes require an active token belonging to an `Admin` record. Admin tokens cannot call user routes, and user tokens cannot call admin routes.
 
+The app identifies itself with `X-App-Platform` (`android`, `ios`, `web`, `desktop`) and, when it has one, `X-App-Version` on every request. Both are optional — the server falls back to the user agent — but they are what makes the console's App usage report exact; see `docs/app-usage.md`.
+
 ## Public and account routes
 
 | Method | Path | Purpose |

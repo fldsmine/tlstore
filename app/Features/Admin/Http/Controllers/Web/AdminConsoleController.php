@@ -5,6 +5,7 @@ namespace App\Features\Admin\Http\Controllers\Web;
 use App\Features\Admin\Support\AdminAuditLogger;
 use App\Models\AdShareEvent;
 use App\Features\Admin\Support\AdminPermissions;
+use App\Features\AppUsage\Application\AppUsageReport;
 use App\Models\Admin;
 use App\Models\AppReport;
 use App\Models\AuditLog;
@@ -174,6 +175,28 @@ final class AdminConsoleController
             $metrics[] = ['label' => 'Open app reports', 'value' => AppReport::query()->whereIn('status', ['pending', 'open', 'new'])->count(), 'icon' => 'reports'];
         }
 
+        // Reach at a glance: the dashboard is where an operator asks "are people
+        // actually using this?", so the 30-day app-users tile and a link to the
+        // full report sit here rather than two clicks away.
+        $appUsage = null;
+        if ($can('app-usage')) {
+            $usage = AppUsageReport::make(30)->summary();
+            $metrics[] = [
+                'label' => 'App users (30d)',
+                'value' => $usage['app_users'],
+                'icon' => 'usage',
+                'url' => route('admin.app-usage.index'),
+            ];
+            $appUsage = [
+                'url' => route('admin.app-usage.index'),
+                'mobile' => $usage['mobile_users'],
+                'web' => $usage['web_users'],
+                'today' => $usage['app_users_today'],
+                'logins' => $usage['logins'],
+                'members' => $usage['members'],
+            ];
+        }
+
         $canViewAudit = $can('operations');
         $recentAudit = $canViewAudit
             ? AuditLog::query()->with('adminActor:id,full_name,email')->latest()->limit(12)->get()
@@ -203,6 +226,7 @@ final class AdminConsoleController
             'title' => 'Overview',
             'admin' => $admin,
             'metrics' => $metrics,
+            'appUsage' => $appUsage,
             'recentAudit' => $recentAudit,
             'pendingModules' => $pendingModules,
             'canViewAudit' => $canViewAudit,

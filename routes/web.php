@@ -5,6 +5,7 @@ use App\Features\System\Http\Controllers\Web\LandingPageController;
 use App\Features\System\Http\Controllers\Web\LegalDocumentPageController;
 use App\Features\System\Http\Controllers\Web\WellKnownController;
 use App\Features\Admin\Http\Controllers\Web\AdminConsoleController;
+use App\Features\Admin\Http\Controllers\Web\AppUsageAdminController;
 use App\Features\Admin\Http\Controllers\Web\ModuleConsoleController;
 use App\Features\Admin\Http\Controllers\Web\CampaignOrderAdminController;
 use App\Features\Admin\Http\Controllers\Web\AdminAccountAdminController;
@@ -170,6 +171,11 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () use ($con
     Route::middleware(EnsureAdminWebAccount::class)->group(function () use ($consoleResources): void {
         Route::post('/logout', [AdminConsoleController::class, 'logout'])->name('logout');
         Route::get('/', [AdminConsoleController::class, 'dashboard'])->name('dashboard');
+        // App usage: mobile vs web, active members, sign-ins, devices. Read-only,
+        // filtered by `?days=` and `?platform=` so it can be linked from the
+        // overview and bookmarked.
+        Route::get('/app-usage', [AppUsageAdminController::class, 'index'])
+            ->middleware('admin.role:app-usage')->name('app-usage.index');
         Route::get('/gateway-payments', [GatewayPaymentAdminController::class, 'index'])->middleware('admin.role:gateway-payments')->name('gateway-payments.index');
         Route::get('/gateway-payments/{intent}', [GatewayPaymentAdminController::class, 'show'])->whereNumber('intent')->middleware('admin.role:gateway-payments')->name('gateway-payments.show');
         Route::post('/gateway-payments/{intent}/revalidate', [GatewayPaymentAdminController::class, 'revalidate'])->whereNumber('intent')->middleware('throttle:30,1')->middleware('admin.role:gateway-payments')->name('gateway-payments.revalidate');

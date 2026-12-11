@@ -50,7 +50,7 @@
         @php
             $role = (string) ($admin->role ?? '');
             $groups = [
-                'Workspace' => ['admin.dashboard' => 'Overview', 'admin.users.index' => 'Users', 'admin.admins.index' => 'Admin accounts', 'admin.holidays.index' => 'Public holidays'],
+                'Workspace' => ['admin.dashboard' => 'Overview', 'admin.users.index' => 'Users', 'admin.app-usage.index' => 'App usage', 'admin.admins.index' => 'Admin accounts', 'admin.holidays.index' => 'Public holidays'],
                 'Marketplace' => [
                     'apps' => 'App catalog',
                     'admin.review-campaigns.index' => 'Review campaigns',
@@ -71,6 +71,7 @@
             $navAreas = [
                 'admin.dashboard' => 'dashboard',
                 'admin.users.index' => 'users',
+                'admin.app-usage.index' => 'app-usage',
                 'admin.admins.index' => 'admins',
                 'admin.holidays.index' => 'holidays',
                 'apps' => 'content',
@@ -131,6 +132,8 @@
                             <a class="nav-link {{ request()->routeIs('admin.telegram.*') ? 'active' : '' }}" href="{{ route('admin.telegram.index') }}"><span class="nav-icon">➤</span>{{ $label }}</a>
                         @elseif($key === 'admin.users.index')
                             <a class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}"><span class="nav-icon">♙</span>{{ $label }}</a>
+                        @elseif($key === 'admin.app-usage.index')
+                            <a class="nav-link {{ request()->routeIs('admin.app-usage.*') ? 'active' : '' }}" href="{{ route('admin.app-usage.index') }}"><span class="nav-icon">◱</span>{{ $label }}</a>
                         @elseif($key === 'admin.admins.index')
                             <a class="nav-link {{ request()->routeIs('admin.admins.*') ? 'active' : '' }}" href="{{ route('admin.admins.index') }}"><span class="nav-icon">♙</span>{{ $label }}</a>
                         @elseif($key === 'admin.holidays.index')

@@ -34,6 +34,13 @@ return [
             'group' => 'Workspace',
             'roles' => $all,
         ],
+        // Who is using the product and on what: mobile app vs web app, daily
+        // active members, sign-ins and registered devices. Read-only reporting.
+        'app-usage' => [
+            'label' => 'App usage & sign-in analytics',
+            'group' => 'Workspace',
+            'roles' => $operators,
+        ],
         'users' => [
             'label' => 'Users & account pages',
             'group' => 'Workspace',

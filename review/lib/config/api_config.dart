@@ -1,5 +1,36 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConfig {
   ApiConfig._();
+
+  /// The build string reported to the API, so the console can show which
+  /// version members are running. Set once at startup from the app's own
+  /// version constants; empty means "do not report one".
+  static String appVersion = '';
+
+  /// Which client this is, on every request.
+  ///
+  /// The phone build and the web build share one API, so the server cannot tell
+  /// them apart on its own — and reading the user agent only gets as far as
+  /// "some Dart client". These two headers make the console's App usage report
+  /// exact: android, ios, web or desktop, plus the build when one is set.
+  static Map<String, String> get clientHeaders {
+    final platform = kIsWeb
+        ? 'web'
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.android => 'android',
+            TargetPlatform.iOS => 'ios',
+            TargetPlatform.macOS ||
+            TargetPlatform.windows ||
+            TargetPlatform.linux => 'desktop',
+            _ => 'mobile',
+          };
+
+    return <String, String>{
+      'X-App-Platform': platform,
+      if (appVersion.trim().isNotEmpty) 'X-App-Version': appVersion.trim(),
+    };
+  }
 
   static const String websiteBaseUrl = String.fromEnvironment(
     'BASE_URL',

@@ -129,6 +129,24 @@ class User extends Authenticatable
         return $this->hasMany(UserNotificationPreference::class);
     }
 
+    /** Which clients this member has used, and when they were last seen on each. */
+    public function appSessions(): HasMany
+    {
+        return $this->hasMany(UserAppSession::class);
+    }
+
+    /** One row per day per client, which the App usage report counts from. */
+    public function appActivity(): HasMany
+    {
+        return $this->hasMany(UserAppDaily::class);
+    }
+
+    /** Every sign-in, with the method and the client it came from. */
+    public function loginEvents(): HasMany
+    {
+        return $this->hasMany(UserLoginEvent::class);
+    }
+
     public function paymentIntents(): HasMany
     {
         return $this->hasMany(PaymentIntent::class);

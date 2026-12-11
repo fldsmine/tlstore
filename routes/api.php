@@ -97,7 +97,10 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/auth/impersonation', [ImpersonationController::class, 'redeem'])
         ->middleware('throttle:20,1')->name('api.v1.auth.impersonation');
 
-    Route::middleware(['auth:sanctum', 'user.account', 'user.two-factor'])->group(function (): void {
+    // `app.usage` records the client behind each request for the console's App
+    // usage report. It runs last, so a request that is refused (banned account,
+    // pending two-factor) is never counted as usage.
+    Route::middleware(['auth:sanctum', 'user.account', 'user.two-factor', 'app.usage'])->group(function (): void {
         Route::get('/support-tickets', [SupportTicketController::class, 'index'])->name('api.v1.support-tickets.index');
         Route::post('/support-tickets', [SupportTicketController::class, 'store'])->middleware('throttle:10,1')->name('api.v1.support-tickets.store');
         Route::get('/support-tickets/{ticket}', [SupportTicketController::class, 'show'])->name('api.v1.support-tickets.show');
