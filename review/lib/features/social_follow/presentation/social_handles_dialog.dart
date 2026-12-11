@@ -103,7 +103,7 @@ class _SocialHandlesDialogState extends State<SocialHandlesDialog> {
       _showMessage(
         alreadyCompleted
             ? 'This social follow reward was already claimed.'
-            : '${moneyConverted(widget.api, handle['reward_amount'], handle['currency']?.toString() ?? 'USD', handle['currency_minor_units'], widget.api.preferredCurrency, isMinor: false)} added to your bonus wallet.',
+            : '${moneyConverted(widget.api, handle['reward_amount'], handle['currency']?.toString() ?? 'USD', handle['currency_minor_units'], widget.api.preferredCurrency, isMinor: false)} added to your bonus/sponsored wallet.',
       );
     } on AuthException catch (error) {
       if (!mounted) return;

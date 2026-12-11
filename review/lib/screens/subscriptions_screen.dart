@@ -1872,33 +1872,43 @@ class _GroupCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '${group['description'] ?? ''}',
-                      maxLines: 3,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                         height: 1.4,
                       ),
                     ),
-                    if (joined) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Icon(Icons.check_circle_rounded, size: 16, color: accent),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'You are on $activeName',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: accent,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                      if (joined) ...[
+                        Icon(Icons.check_circle_rounded, size: 16, color: accent),
+                        const SizedBox(width: 6),
+                        Text(
+                          'You are on $activeName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w800,
                           ),
-                        ],
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                        'With ${group['hints'] ?? ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        ),
                       ),
-                    ],
+                      ],
+                    ),
                     const SizedBox(height: 14),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,

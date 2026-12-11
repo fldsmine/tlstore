@@ -144,7 +144,7 @@
 		'review_group_b' => 'Android Review Wallet',
 		'review_group_c' => 'Apple Review Wallet',
 		'referral' => 'Referral Wallet',
-		'bonus' => 'Bonus Wallet',
+		'bonus' => 'Sponsored Wallet',
 		'topup_fund' => 'Top-up Wallet',
     ];
     $withdrawnFrom = $receipt['withdrawn_from']

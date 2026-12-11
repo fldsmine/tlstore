@@ -10,7 +10,7 @@
         </a>
         <nav class="nav-links" aria-label="Primary">
             <a href="{{ url('/') }}#features">Features</a>
-            <a href="{{ url('/') }}#app-tour">The app</a>
+            <a href="{{ url('/') }}#download">The app</a>
             <a href="{{ url('/') }}#how">How it works</a>
             <a href="{{ url('/') }}#wallet">Rewards</a>
             <a href="{{ url('/') }}#faq">FAQ</a>
@@ -25,7 +25,6 @@
     </div>
     <div class="mobile-menu" id="mobileMenu">
         <a href="{{ url('/') }}#features">Features</a>
-        <a href="{{ url('/') }}#app-tour">The app</a>
         <a href="{{ url('/') }}#how">How it works</a>
         <a href="{{ url('/') }}#wallet">Rewards</a>
         <a href="{{ url('/') }}#download">Download</a>

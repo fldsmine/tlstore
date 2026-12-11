@@ -100,8 +100,8 @@ class BonusWalletScreen extends StatelessWidget {
     api: api,
     token: token,
     wallet: wallet,
-    title: 'Bonus wallet',
-    subtitle: 'Welcome bonuses and social follow rewards are collected here.',
+    title: 'Sponsored wallet',
+    subtitle: 'Welcome bonuses, sponsored tasks, and social follow rewards are collected here.',
     icon: Icons.card_giftcard_rounded,
   );
 }

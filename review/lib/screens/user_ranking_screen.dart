@@ -256,7 +256,7 @@ class _UserRankingScreenState extends State<UserRankingScreen> {
               const SizedBox(height: 9),
               Text(
                 enabled
-                    ? 'Grow your referrals, meet your targets and earn monthly bonus wallet rewards.'
+                    ? 'Grow your referrals, meet your targets and earn monthly bonus rewards.'
                     : 'The ranking rewards program is currently paused.',
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.82),
@@ -1054,7 +1054,7 @@ class _UserRankingScreenState extends State<UserRankingScreen> {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Meet all the requirements of a ranking level to qualify for its monthly bonus wallet rewards. Your progress updates as your referral activity grows.',
+              'Meet all the requirements of a ranking level to qualify for its monthly bonus rewards. Your progress updates as your referral activity grows.',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onPrimaryContainer,
                 fontSize: 11,

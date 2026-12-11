@@ -1232,7 +1232,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
         const Text(
           'Your Next Reward Starts Here.',
           style: TextStyle(
-            fontSize: 26,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
             letterSpacing: -.8,
           ),

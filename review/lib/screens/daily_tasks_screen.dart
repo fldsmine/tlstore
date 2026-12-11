@@ -896,9 +896,7 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
             ],
           ),
           const SizedBox(height: 12),
-          if (_holiday != null)
-            _holidayNotice(type)
-          else if (activeTasks.isEmpty &&
+          if (activeTasks.isEmpty &&
               type == 'apps' &&
               visibleRows.isEmpty &&
               meta['reason'] == 'subscription_questionnaire_required' &&
@@ -983,6 +981,18 @@ class _DailyTasksScreenState extends State<DailyTasksScreen>
               actionLabel: 'Explore more packages',
               onPressed: _openPackages,
             )
+          else if (_holiday != null)...[
+            if(meta['has_sub'] == 1 )
+            _holidayNotice(type)
+            else
+            _taskEmptyPromotion(
+              title: 'Choose a package to get started',
+              message: '\nYou currently do not have an active package eligible to do any tasks. \n\nJoin a package to unlock users task and to access earning options from the platform.\n',
+              icon: Icons.lock_open_rounded,
+              actionLabel: 'Explore packages',
+              onPressed: _openPackages,
+            )
+          ]
           else if (visibleRows.isEmpty && activeTasks.isEmpty)
             _taskEmptyPromotion(
               title:

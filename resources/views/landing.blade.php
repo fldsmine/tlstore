@@ -852,7 +852,7 @@
                                 </span>
                             @endif
                             <a class="btn btn--ghost" href="{{ $webAppUrl }}">
-                                <svg aria-hidden="true"><use href="#i-globe"/></svg> Open the web app
+                                <svg aria-hidden="true"><use href="#i-globe"/></svg> Open web app
                             </a>
                         </div>
                         @if (! $androidUrl || ! $iosUrl)

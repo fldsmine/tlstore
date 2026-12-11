@@ -24,7 +24,6 @@ database/database.sqlite
 /storage/*.key
 /storage/pail
 /vendor
-/nextel
 Homestead.json
 Homestead.yaml
 Thumbs.db

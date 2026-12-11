@@ -32,14 +32,6 @@ final class DailyTaskController
         // reason carries the message and the time to come back.
         $holiday = $calendar->status();
 
-        if ($holiday['active']) {
-            return response()->json(['data' => [], 'meta' => [
-                'type' => $type,
-                'reason' => 'platform_holiday',
-                'holiday' => $holiday,
-            ]]);
-        }
-
         $activeSubscriptions = $eligibility->activeMarketplaceSubscriptions($user);
         $taskSubscriptions = $activeSubscriptions
             ->filter(fn ($item): bool => $type === 'apps'
@@ -47,6 +39,16 @@ final class DailyTaskController
                 : ($item->plan?->max_ad_shares ?? 0) > 0)
             ->sortByDesc('starts_at')
             ->values();
+
+        if ($holiday['active']) {
+            return response()->json(['data' => [], 'meta' => [
+                'type' => $type,
+                'reason' => 'platform_holiday',
+                'holiday' => $holiday,
+                'has_sub' => $taskSubscriptions->isNotEmpty() ? 1 : 0,
+            ]]);
+        }
+
         $subscription = $taskSubscriptions->first();
         $plan = $subscription?->plan;
         $isAdSharePackage = $type === 'ads' && $plan?->group?->group_key === 'group_a';

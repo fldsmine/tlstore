@@ -408,7 +408,7 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Your proof is checked automatically. The reward is paid into your bonus wallet once it is approved, and a post that was made before the task page had your attention for long enough is not accepted.',
+          'Your proof is checked automatically. The reward is paid into your sponsored wallet once it is approved, and a post that was made before the task page had your attention for long enough is not accepted.',
           style: const TextStyle(color: mutedInk, fontSize: 11.5, height: 1.45),
           textAlign: TextAlign.center,
         ),
@@ -467,7 +467,7 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
             ),
             _chip(
               icon: Icons.savings_outlined,
-              label: 'Bonus wallet',
+              label: 'Sponsored wallet',
               tone: const Color(0xFFF1F4F0),
               foreground: ink,
             ),
@@ -635,7 +635,7 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
         ? 'Not approved'
         : 'Proof received';
     final body = approved
-        ? 'The reward was added to your bonus wallet${awarded is num ? ' (${_symbolFor(currency)}${(awarded / 100).toStringAsFixed(2)})' : ''}.'
+        ? 'The reward was added to your sponsored wallet ${awarded is num ? ' (${_symbolFor(currency)}${(awarded / 100).toStringAsFixed(2)})' : ''}.'
         : rejected
         ? (reason.isEmpty
               ? 'This proof was not accepted. Each sponsored task can only be done once.'

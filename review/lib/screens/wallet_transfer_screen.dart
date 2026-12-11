@@ -27,11 +27,11 @@ class _WalletTransferScreenState extends State<WalletTransferScreen> {
   Map<String, dynamic>? _source;
   String _target = 'review_group_b';
   static const _targets = {
-    'review_group_b': 'Play Store & Galaxy review wallet',
-    'review_group_c': 'Apple Store review wallet',
-    'share': 'Share wallet',
-    'referral': 'Referral wallet',
-    'bonus': 'Bonus wallet',
+    'share': 'Micro Worker Wallet',
+    'review_group_b': 'Android Review Wallet',
+    'review_group_c': 'Apple Review Wallet',
+    'referral': 'Referral Wallet',
+    'bonus': 'Sponsored wallet',
   };
 
   @override

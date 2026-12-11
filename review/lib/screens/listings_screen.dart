@@ -583,16 +583,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   }
 
   Future<void> _claim() async {
+    final access = _item['task_access_status']?.toString();
+    if (access != null && access != 'eligible') {
+      await _showAccessPrompt(access);
+      return;
+    }
+
     final holiday = await _holidayBreak();
     if (!mounted) return;
     if (holiday != null) {
       await showPlatformHolidayDialog(context, holiday);
-      return;
-    }
-
-    final access = _item['task_access_status']?.toString();
-    if (access != null && access != 'eligible') {
-      await _showAccessPrompt(access);
       return;
     }
 

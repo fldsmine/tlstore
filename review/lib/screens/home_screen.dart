@@ -2151,7 +2151,7 @@ class _HomeScreenState extends State<HomeScreen>
         Icons.group_add_rounded,
         Color(0xFF16A34A),
       ),
-      'bonus': ('Bonus wallet', Icons.card_giftcard_rounded, Color(0xFF16A34A)),
+      'bonus': ('Sponsored wallet', Icons.card_giftcard_rounded, Color(0xFF16A34A)),
       'topup_fund': (
         'Top-up fund',
         Icons.account_balance_wallet_rounded,
