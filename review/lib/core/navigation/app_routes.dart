@@ -48,6 +48,10 @@ abstract final class AppRoutePaths {
   static const faq = '/faq';
   static const about = '/about';
 
+  /// The member's sponsored task history: proofs still owed, proofs waiting for
+  /// a verdict, and the decided ones. Reached from the dashboard strip.
+  static const mySponsoredTasks = '/my-sponsored-tasks';
+
   /// A sponsored task page: `/sponsored-tasks/<id>`.
   ///
   /// The id is in the path so a reload or a shared link reopens the same task;
@@ -87,6 +91,7 @@ abstract final class AppRoutePaths {
     faq,
     about,
     explore,
+    mySponsoredTasks,
     sponsoredTask,
     privacy,
     terms,

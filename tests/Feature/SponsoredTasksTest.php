@@ -171,6 +171,184 @@ class SponsoredTasksTest extends TestCase
             ->assertJsonValidationErrors('proof');
     }
 
+    public function test_the_history_lists_every_submission_with_its_outcome(): void
+    {
+        $user = $this->user();
+        $other = $this->user();
+
+        // Decided, pending, and opened-but-never-finished: the three states the
+        // history page has to tell apart.
+        $approved = $this->task(['title' => 'Approved move']);
+        SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $approved->id,
+            'user_id' => $user->id,
+            'status' => SponsoredTaskSubmission::STATUS_APPROVED,
+            'opened_at' => now()->subHours(3),
+            'proof_uploaded_at' => now()->subHours(3)->addMinutes(6),
+            'spent_seconds' => 360,
+            'proof_path' => 'sponsored-task-proofs/'.$user->id.'/approved.jpg',
+            'reward_minor' => 200,
+            'reward_currency' => 'USD',
+            'awarded_minor' => 300000,
+            'awarded_currency' => 'NGN',
+            'decision_code' => 'app_auto_approved',
+            'decided_at' => now()->subHours(2),
+        ]);
+
+        $rejected = $this->task(['title' => 'Rejected move']);
+        SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $rejected->id,
+            'user_id' => $user->id,
+            'status' => SponsoredTaskSubmission::STATUS_REJECTED,
+            'opened_at' => now()->subHours(2),
+            'proof_uploaded_at' => now()->subHours(2)->addSeconds(40),
+            'spent_seconds' => 40,
+            'proof_path' => 'sponsored-task-proofs/'.$user->id.'/rejected.jpg',
+            'reward_minor' => 200,
+            'reward_currency' => 'USD',
+            'decision_code' => 'insufficient_time',
+            'decision_reason' => 'The proof was uploaded too soon after opening the task.',
+            'decided_at' => now()->subHour(),
+        ]);
+
+        $awaiting = $this->task([
+            'title' => 'Awaiting proof',
+            'share_image' => 'sponsored-tasks/poster.jpg',
+        ]);
+        SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $awaiting->id,
+            'user_id' => $user->id,
+            'status' => SponsoredTaskSubmission::STATUS_OPENED,
+            'opened_at' => now()->subMinutes(20),
+            'reward_minor' => 200,
+            'reward_currency' => 'USD',
+        ]);
+
+        // Another member's work must never appear in this history.
+        SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $this->task(['title' => 'Someone else'])->id,
+            'user_id' => $other->id,
+            'status' => SponsoredTaskSubmission::STATUS_PENDING,
+            'opened_at' => now()->subMinutes(5),
+            'proof_uploaded_at' => now()->subMinutes(4),
+            'spent_seconds' => 60,
+            'proof_path' => 'sponsored-task-proofs/'.$other->id.'/proof.jpg',
+            'reward_minor' => 200,
+            'reward_currency' => 'USD',
+        ]);
+
+        $response = $this->withToken($this->token($user))
+            ->getJson('/api/v1/me/sponsored-task-submissions')
+            ->assertOk()
+            ->assertJsonPath('enabled', true)
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.counts.awaiting_proof', 1)
+            ->assertJsonPath('meta.counts.pending', 0)
+            ->assertJsonPath('meta.counts.approved', 1)
+            ->assertJsonPath('meta.counts.rejected', 1)
+            ->assertJsonPath('meta.counts.total', 3);
+
+        // Newest first: the task that still owes a proof is at the top, with the
+        // form reopened for it.
+        $response
+            ->assertJsonPath('data.0.task.title', 'Awaiting proof')
+            ->assertJsonPath('data.0.status', SponsoredTaskSubmission::STATUS_OPENED)
+            ->assertJsonPath('data.0.status_label', 'Opened')
+            ->assertJsonPath('data.0.status_tone', 'muted')
+            ->assertJsonPath('data.0.can_submit_proof', true)
+            ->assertJsonPath('data.0.proof_uploaded_at', null)
+            ->assertJsonPath('data.0.reward_label', '2.00 USD')
+            ->assertJsonPath('data.0.spent_label', '—');
+
+        $this->assertStringContainsString(
+            'storage/sponsored-tasks/poster.jpg',
+            (string) $response->json('data.0.task.share_image'),
+        );
+
+        // The rejection carries the code, the reason and no money.
+        $response
+            ->assertJsonPath('data.1.status', SponsoredTaskSubmission::STATUS_REJECTED)
+            ->assertJsonPath('data.1.status_label', 'Rejected')
+            ->assertJsonPath('data.1.status_tone', 'red')
+            ->assertJsonPath('data.1.can_submit_proof', false)
+            ->assertJsonPath('data.1.decision_code', 'insufficient_time')
+            ->assertJsonPath('data.1.decision_reason', 'The proof was uploaded too soon after opening the task.')
+            ->assertJsonPath('data.1.awarded_label', '—')
+            ->assertJsonPath('data.1.spent_label', '40s');
+
+        // The approval shows what the bonus wallet actually received.
+        $response
+            ->assertJsonPath('data.2.status', SponsoredTaskSubmission::STATUS_APPROVED)
+            ->assertJsonPath('data.2.status_tone', 'green')
+            ->assertJsonPath('data.2.awarded_label', '3,000.00 NGN')
+            ->assertJsonPath('data.2.spent_label', '6m 0s')
+            ->assertJsonPath('data.2.decision_code', 'app_auto_approved');
+    }
+
+    public function test_a_late_proof_is_offered_only_while_the_task_is_still_open(): void
+    {
+        $user = $this->user();
+
+        $today = $this->task(['title' => 'Finish me']);
+        $missed = $this->task([
+            'title' => 'Missed yesterday',
+            'publish_date' => now()->subDay()->toDateString(),
+        ]);
+
+        $resumable = SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $today->id,
+            'user_id' => $user->id,
+            'status' => SponsoredTaskSubmission::STATUS_OPENED,
+            'opened_at' => now()->subMinutes(5),
+            'reward_minor' => $today->rewardMinor(),
+            'reward_currency' => $today->currency,
+        ]);
+
+        $closed = SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $missed->id,
+            'user_id' => $user->id,
+            'status' => SponsoredTaskSubmission::STATUS_OPENED,
+            'opened_at' => now()->subDay(),
+            'reward_minor' => $missed->rewardMinor(),
+            'reward_currency' => $missed->currency,
+        ]);
+
+        $rows = collect($this->withToken($this->token($user))
+            ->getJson('/api/v1/me/sponsored-task-submissions')
+            ->assertOk()
+            ->json('data'))->keyBy('id');
+
+        $this->assertTrue((bool) $rows[$resumable->id]['can_submit_proof']);
+        $this->assertFalse((bool) $rows[$closed->id]['can_submit_proof']);
+
+        // The task page gets the same answer, so it reopens the upload form
+        // instead of claiming a proof was received.
+        $this->withToken($this->token($user))
+            ->getJson('/api/v1/sponsored-tasks/'.$today->id)
+            ->assertOk()
+            ->assertJsonPath('data.can_submit_proof', true)
+            ->assertJsonPath('data.available', false)
+            ->assertJsonPath('data.submission.status', SponsoredTaskSubmission::STATUS_OPENED);
+
+        // The late proof fills in the row the member already had — it does not
+        // create a second attempt.
+        $this->withToken($this->token($user))
+            ->post('/api/v1/sponsored-tasks/'.$today->id.'/submit', [
+                'proof' => UploadedFile::fake()->image('proof.jpg', 600, 600),
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.submission_id', $resumable->id)
+            ->assertJsonPath('data.status', SponsoredTaskSubmission::STATUS_PENDING);
+
+        // Yesterday's task is closed for good: the same upload is refused.
+        $this->withToken($this->token($user))
+            ->post('/api/v1/sponsored-tasks/'.$missed->id.'/submit', [
+                'proof' => UploadedFile::fake()->image('proof.jpg', 600, 600),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('task');
+    }
+
     public function test_the_auto_approver_pays_the_bonus_wallet_in_the_wallet_currency(): void
     {
         $user = $this->user(['wallet_currency' => 'NGN', 'preferred_currency' => 'NGN']);

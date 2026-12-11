@@ -27,6 +27,7 @@ import '../../screens/splash_screen.dart';
 import '../../screens/subscriptions_screen.dart';
 import '../../screens/support_ticket_screen.dart';
 import '../../screens/topup_screen.dart';
+import '../../features/sponsored_tasks/presentation/screens/my_sponsored_tasks_screen.dart';
 import '../../features/sponsored_tasks/presentation/screens/sponsored_task_screen.dart';
 import '../../screens/user_ranking_screen.dart';
 import '../../screens/wallet_transfer_screen.dart';
@@ -299,6 +300,17 @@ GoRouter buildAppRouter({
       GoRoute(
         path: AppRoutePaths.about,
         builder: (context, state) => AboutScreen(api: session.api),
+      ),
+      GoRoute(
+        path: AppRoutePaths.mySponsoredTasks,
+        builder: (context, state) => _signedIn(
+          session,
+          (account) => MySponsoredTasksScreen(
+            api: session.api,
+            token: account.token,
+            user: account.user,
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutePaths.sponsoredTask,

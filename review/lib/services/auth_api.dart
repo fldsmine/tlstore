@@ -775,6 +775,16 @@ class AuthApi {
   Future<Map<String, dynamic>> sponsoredTasks(String token) =>
       get('sponsored-tasks', token);
 
+  /// This member's sponsored task submissions, newest first.
+  ///
+  /// The list is what the "My sponsored tasks" page reads: proofs still owed,
+  /// proofs waiting for a verdict, and the decided ones with their reason and
+  /// award. `meta.counts` totals them for the page summary.
+  Future<Map<String, dynamic>> sponsoredTaskSubmissions(
+    String token, {
+    int page = 1,
+  }) => get('me/sponsored-task-submissions?page=$page', token);
+
   /// One sponsored task, for a deep link or a reload of its page.
   Future<Map<String, dynamic>> sponsoredTask(String token, Object taskId) =>
       get('sponsored-tasks/${Uri.encodeComponent(taskId.toString())}', token);

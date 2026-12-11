@@ -113,6 +113,8 @@ void main() {
         AppRoutePaths.history,
         AppRoutePaths.vas,
         AppRoutePaths.settings,
+        AppRoutePaths.mySponsoredTasks,
+        AppRoutePaths.sponsoredTask,
       ]) {
         expect(
           resolveRedirect(Uri.parse(path), isAuthenticated: false),

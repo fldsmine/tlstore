@@ -25,6 +25,25 @@ A member sees a task until they submit a proof, then it is gone from their strip
 for good — `sponsored_task_submissions` has a unique `(sponsored_task_id,
 user_id)` index, so "once" is enforced by the database, not by the UI.
 
+Because the strip also drops a task the moment it is *opened*, the member needs a
+second place to find it: **My sponsored tasks** (`/my-sponsored-tasks`, linked
+from the strip header as *My submissions*, which stays visible — with a paused
+note — even while the switch is off, so history is never locked away) lists every
+submission grouped as still to finish (`opened`, no proof yet), waiting for a
+decision (`pending`) and decided (`approved`/`rejected`). Each card opens a sheet
+with the full record —
+opened/proof/decision timestamps, time on task, the reward offered, what the
+bonus wallet received, the decision code and its reason — and an `opened` row
+whose task is still live on its publish day carries a **Complete task** button
+that reopens the task page with the upload form.
+
+`GET /api/v1/me/sponsored-task-submissions` backs the page and answers
+`can_submit_proof` per row with the same rules `SubmitSponsoredTask` enforces
+(feature on, task live, published today), so the button is never offered for a
+door the server would close. `GET /api/v1/sponsored-tasks/{task}` returns the
+same flag for the task page itself, which is what stops an unfinished task from
+being reported as "proof received".
+
 ## Data
 
 | Table | What it holds |
