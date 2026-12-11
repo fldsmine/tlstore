@@ -24,8 +24,10 @@ The app sells airtime, data bundles, cable TV, electricity and education pins
 
 `GET /api/v1/vas/catalog` reports `provider`, `provider_label`,
 `provider_ready` and the selectable `available_providers`, and it hides billers the active
-provider does not sell (for example Smile and Spectranet data are VTpass-only, so
-VTU.ng installations see MTN/Glo/Airtel/9mobile data only).
+provider does not sell (for example Spectranet data and Showmax are VTpass-only, so a
+VTU.ng installation shows MTN/Glo/Airtel/9mobile/Smile data and DStv/GOtv/StarTimes TV).
+The catalogue speaks its own ids (`9mobile`, `etisalat-data`, `ikeja-electric`,
+`waec-registration`); each provider maps them to whatever the upstream calls them.
 
 If the saved provider loses its credentials later, traffic falls back to the
 first configured provider instead of turning the VAS store off. Pending orders
@@ -56,8 +58,8 @@ Layout:
   per provider.
 - `VtuNgClient` / `VtpassClient` — HTTP only. `VtuNgProvider::PROVIDER_IDS`
   maps the app's catalogue ids (`mtn-data`, `etisalat-data`, `dstv`,
-  `ikeja-electric`, …) to VTU.ng slugs (`mtn`, `9mobile`, …); unmapped ids are
-  reported as unsupported and hidden from the catalogue.
+  `ikeja-electric`, …) to VTU.ng slugs (`mtn`, `t2mobile`, `ikedc`, …); unmapped
+  ids are reported as unsupported and hidden from the catalogue.
 - `App\Features\Vas\Application\VasProviderRegistry` — resolves the configured
   providers and the active one from the `vas.provider` system setting.
 
@@ -91,30 +93,84 @@ Layout:
 Both controllers treat the payload as a lookup hint only and re-query the
 provider before touching an order.
 
-## Field names worth a one-time check
+## VTU.ng request contract
 
-`sandbox.vtu.ng` is fully simulated, so the first sandbox purchase is the
-cheapest way to confirm the request shapes below against the account's copy of
-the reference (the interactive schemas on developer.vtu.ng are client-rendered
-and were not machine-readable when this was written):
+These are the shapes the API reference documents and the shapes this code sends.
+A live key answers a wrong field name with a 422 that names the field, which is
+how the `disco_slug` bug surfaced — **Verify Recipient** on the electricity
+screen failed with *"The disco slug field is required"* because the request sent
+`provider`.
 
 | Service | Endpoint | Body sent |
 | --- | --- | --- |
-| Airtime | `POST /v1/bills/airtime` | `network`, `phone`, `amount` (the shape shown on vtu.ng) |
-| Data | `POST /v1/bills/data` | `network`, `phone`, `<VTU_NG_PLAN_FIELD>` (plan code from `/v1/bills/data-plans`) |
-| Cable TV | `POST /v1/bills/cable-tv` | `provider`, `smartcard_number`, `<VTU_NG_PLAN_FIELD>`, `subscription_type` |
-| Electricity | `POST /v1/bills/electricity` | `provider`, `meter_number`, `meter_type`, `amount` |
-| Education | `POST /v1/bills/education` | `provider`, `profile_id`, `phone`, `<VTU_NG_PLAN_FIELD>` |
+| Airtime | `POST /v1/bills/airtime` | `network` (`mtn,glo,airtel,t2mobile`), `phone`, `amount` |
+| Data | `POST /v1/bills/data` | `network`, `phone`, `<VTU_NG_PLAN_FIELD>` (code from `/v1/bills/data-plans`); no `amount` |
+| Cable TV | `POST /v1/bills/cable-tv` | `provider` (`dstv,gotv,startimes`), `smartcard_number`, `<VTU_NG_PLAN_FIELD>`, `subscription_type` (`renew|change`), `amount`, `quantity` (1–3) |
+| Electricity | `POST /v1/bills/electricity` | **`disco_slug`**, `meter_number`, `meter_type` (`prepaid|postpaid`), `amount` |
+| Education | `POST /v1/bills/education` | `provider` (`waec|jamb`), `service_type` (`result_checker|registration|jamb`), `<VTU_NG_PLAN_FIELD>`, `amount`, and `profile_id` for JAMB / `phone` for WAEC |
 
-Everything is built in one method per provider
-(`VtuNgProvider::payload()` / `VtpassProvider::payload()`), and the plan-code
-field name is configurable, so a rename is a two-line change rather than a
-refactor. Verification endpoints: `verify-meter` (`provider`,
-`meter_number`, `meter_type`), `verify-smartcard` (`provider`,
-`smartcard_number`), `verify-jamb` (`provider`, `profile_id`).
+Verification bodies (nothing is charged for these):
 
-Sandbox plan codes come back with a `sbx_` prefix; live codes will not match the
-sandbox rows, which is expected.
+| Service | Endpoint | Body sent |
+| --- | --- | --- |
+| Electricity | `POST /v1/bills/electricity/verify-meter` | **`disco_slug`**, `meter_number`, `meter_type` |
+| Cable TV | `POST /v1/bills/cable-tv/verify-smartcard` | `provider`, `smartcard_number` |
+| Education (JAMB) | `POST /v1/bills/education/verify-jamb` | `profile_id`, `variation_code` (the JAMB item being bought), `provider` |
+
+A successful purchase answers `{"message": …, "transaction": {…}}`, and what the
+member paid for is *inside* it: a prepaid meter's token in
+`transaction.metadata.electricity_token` (with `electricity_units`), and exam
+PINs in `transaction.education_exam_pins.pins[]` (`{serial, pin}`). Both are
+lifted into the order's `token` field by `VtuNgClient::fulfilmentToken()`, so the
+purchase receipt shows the token / PINs instead of an empty box.
+
+Plan lists: `GET /v1/bills/data-plans?network=…`,
+`GET /v1/bills/cable-packages?provider=…`,
+`GET /v1/bills/education-plans?provider=…&service_type=…`. A successful
+verification answers `{"message": …, "verification": {"customer_name": …}}`, which
+is where the app reads the account name from.
+
+### Slugs the catalogue must map
+
+`VtuNgProvider::PROVIDER_IDS` is the single place these live; the app never sees
+them.
+
+| Catalogue id | VTU.ng slug |
+| --- | --- |
+| `9mobile` (airtime), `etisalat-data` | `t2mobile` |
+| `smile-direct` | `smile` |
+| `ikeja-electric` | `ikedc` |
+| `eko-electric` | `ekedc` |
+| `abuja-electric` | `aedc` |
+| `kano-electric` | `kedco` |
+| `kaduna-electric` | `kaedco` |
+| `portharcourt-electric` | `phed` |
+| `jos-electric` | `jed` |
+| `ibadan-electric` | `ibedc` |
+| `enugu-electric` | `eedc` |
+| `benin-electric` | `bedc` |
+| `waec` / `waec-registration` | `waec` (+ `service_type` `result_checker` / `registration`) |
+| `jamb` | `jamb` (+ `service_type` `jamb`) |
+
+Showmax, Spectranet and any other biller missing from the map are hidden from the
+catalogue while VTU.ng is active rather than sent as a request that cannot work.
+
+## Checking a live configuration
+
+`php artisan vas:check` walks every visible biller of every service against the
+active provider and prints a table. It only calls read-only endpoints (plan lists
+and recipient verification), so it is safe on production and moves no money:
+
+```bash
+php artisan vas:check                                   # plan lists only
+php artisan vas:check --service=electricity --meter=12345671234
+php artisan vas:check --meter=12345671234 --smartcard=10001234 --profile=12341234
+```
+
+Verification needs a real meter / smartcard / JAMB profile, so those checks are
+opt-in and reported as `SKIP` until the matching option is passed. Airtime has no
+read-only endpoint; it is proven by a real top-up. The command exits non-zero if
+any check fails, which makes it usable from a deploy script.
 
 ## Environment notes
 
@@ -130,3 +186,9 @@ sandbox rows, which is expected.
 - `VTU_NG_PLAN_FIELD` (default `variation_code`) is the request field that
   carries the data/TV/education plan code. It exists so a field rename on
   VTU.ng's side is an `.env` change rather than a deploy.
+- Sandbox plan codes come back with an `sbx_` prefix, so codes cached from a
+  sandbox key will not match live rows — expected after swapping the key.
+- Rejections reach the member verbatim: a 422's `error.message`, or the first
+  entry of its `errors` map, is what the app shows under the field. "The disco
+  slug field is required" on the electricity screen is therefore an upstream
+  contract complaint, not a client bug.

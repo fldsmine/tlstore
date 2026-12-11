@@ -77,7 +77,9 @@ class VasProviderSwitchTest extends TestCase
         $ids = array_column($data['providers'], 'id');
 
         $this->assertContains('mtn-data', $ids);
-        $this->assertNotContains('smile-direct', $ids);
+        // VTU.ng sells Smile under its own `smile` network, so it stays; there
+        // is no Spectranet network upstream, so that biller is hidden.
+        $this->assertContains('smile-direct', $ids);
         $this->assertNotContains('spectranet', $ids);
     }
 

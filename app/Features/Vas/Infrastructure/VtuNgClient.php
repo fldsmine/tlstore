@@ -50,7 +50,7 @@ final class VtuNgClient
     /**
      * @return array{ok:bool,variations:list<array{code:string,name:string,amount_minor:int,fixed_price:bool}>,message:string}
      */
-    public function variations(string $service, string $providerId): array
+    public function variations(string $service, string $providerId, ?string $serviceType = null): array
     {
         $path = self::PLAN_PATHS[$service] ?? null;
         if ($path === null) {
@@ -58,7 +58,12 @@ final class VtuNgClient
         }
 
         try {
-            $query = $service === 'data' ? ['network' => $providerId] : ['provider' => $providerId];
+            // Data is listed per network; cable TV and education per provider,
+            // and education needs `service_type` to split WAEC's result-checker
+            // PINs from its registration fees.
+            $query = $service === 'data'
+                ? ['network' => $providerId]
+                : array_filter(['provider' => $providerId, 'service_type' => $serviceType], static fn ($value): bool => $value !== null && $value !== '');
             $response = $this->client()->get($path, $query);
             $rows = $this->rows($response);
 
@@ -105,12 +110,21 @@ final class VtuNgClient
         }
     }
 
-    /** @return array{ok:bool,customer_name:?string,message:string} */
+    /**
+     * Verify a recipient before a purchase.
+     *
+     * Electricity is the odd one out: VTU.ng addresses a DisCo by `disco_slug`
+     * (`ikedc`, `ekedc`, …) and rejects `provider` with "The disco slug field is
+     * required". Cable TV verifies by smartcard number and JAMB by profile id
+     * *plus* the item (`variation_code`) the customer is buying.
+     *
+     * @return array{ok:bool,customer_name:?string,message:string}
+     */
     public function verify(string $service, string $providerId, string $customerId, ?string $type = null): array
     {
         [$path, $body] = match ($service) {
             'electricity' => ['bills/electricity/verify-meter', [
-                'provider' => $providerId,
+                'disco_slug' => $providerId,
                 'meter_number' => $customerId,
                 'meter_type' => $type ?: 'prepaid',
             ]],
@@ -118,10 +132,11 @@ final class VtuNgClient
                 'provider' => $providerId,
                 'smartcard_number' => $customerId,
             ]],
-            'education' => ['bills/education/verify-jamb', [
+            'education' => ['bills/education/verify-jamb', array_filter([
                 'provider' => $providerId,
                 'profile_id' => $customerId,
-            ]],
+                'variation_code' => $type,
+            ], static fn ($value): bool => $value !== null && $value !== '')],
             default => [null, []],
         };
 
@@ -132,7 +147,14 @@ final class VtuNgClient
         try {
             $response = $this->client()->post($path, $body);
             $json = (array) $response->json();
-            $data = (array) (data_get($json, 'data') ?? data_get($json, 'transaction') ?? []);
+            // Success: {"message": "...", "verification": {...}}. Older payloads
+            // carried the recipient under `data`/`transaction`, so keep both.
+            $data = (array) (
+                data_get($json, 'verification')
+                ?? data_get($json, 'data')
+                ?? data_get($json, 'transaction')
+                ?? []
+            );
             $name = trim((string) (
                 data_get($data, 'customer_name')
                 ?? data_get($data, 'customerName')
@@ -318,11 +340,7 @@ final class VtuNgClient
         };
 
         $externalId = $transaction['reference'] ?? $transaction['id'] ?? null;
-        $token = $transaction['token']
-            ?? $transaction['units']
-            ?? data_get($transaction, 'meta.token')
-            ?? data_get($transaction, 'metadata.token')
-            ?? data_get($json, 'token');
+        $token = $this->fulfilmentToken($transaction, $json);
 
         return $this->outcome(
             true,
@@ -332,6 +350,68 @@ final class VtuNgClient
             $code,
             mb_substr($message !== '' ? $message : ucfirst($providerStatus), 0, 240),
         );
+    }
+
+    /**
+     * What the member actually bought: an electricity token (prepaid meters
+     * return it in `metadata`, with the units), education PINs, or a plain
+     * `token`/`units` field. Without this the purchase is delivered but the
+     * receipt is empty.
+     *
+     * @param  array<string,mixed>  $transaction
+     * @param  array<string,mixed>  $json
+     */
+    private function fulfilmentToken(array $transaction, array $json): ?string
+    {
+        $token = $transaction['token']
+            ?? $transaction['units']
+            ?? data_get($transaction, 'meta.token')
+            ?? data_get($transaction, 'metadata.token')
+            ?? data_get($transaction, 'metadata.electricity_token')
+            ?? data_get($transaction, 'metadata.meter_token')
+            ?? data_get($json, 'token');
+
+        $token = is_scalar($token) ? trim((string) $token) : '';
+
+        if ($token === '') {
+            $token = $this->examPins($transaction);
+        }
+
+        // Prepaid electricity: "1234 5678 … (45.0 units)" reads better on the
+        // receipt than the bare token.
+        $units = data_get($transaction, 'metadata.electricity_units') ?? data_get($transaction, 'metadata.units');
+        $units = is_scalar($units) ? trim((string) $units) : '';
+        if ($token !== '' && $units !== '' && ! str_contains($token, $units)) {
+            $token .= " ({$units} units)";
+        }
+
+        return $token !== '' ? $token : null;
+    }
+
+    /** @param array<string,mixed> $transaction */
+    private function examPins(array $transaction): string
+    {
+        $pins = data_get($transaction, 'education_exam_pins.pins');
+        if (! is_array($pins)) {
+            return '';
+        }
+
+        $lines = [];
+        foreach ($pins as $pin) {
+            if (! is_array($pin)) {
+                continue;
+            }
+
+            $code = trim((string) ($pin['pin'] ?? ''));
+            $serial = trim((string) ($pin['serial'] ?? ''));
+            if ($code === '') {
+                continue;
+            }
+
+            $lines[] = $serial !== '' ? "PIN {$code} (serial {$serial})" : "PIN {$code}";
+        }
+
+        return implode("\n", $lines);
     }
 
     /** @return array{reached:bool,status:string,external_id:?string,token:?string,code:?string,message:string} */
@@ -356,9 +436,26 @@ final class VtuNgClient
 
     private function errorMessage(array $json, string $fallback): string
     {
-        $message = data_get($json, 'error.message') ?? data_get($json, 'message') ?? '';
+        // Structured errors first, then the field map: a validation rejection
+        // ("The disco slug field is required") says more in `errors.*` than the
+        // generic "The given data was invalid." Laravel puts in `message`.
+        $message = trim((string) (data_get($json, 'error.message') ?? ''));
 
-        return trim((string) ($message !== '' ? $message : $fallback));
+        if ($message === '') {
+            foreach ((array) data_get($json, 'errors', []) as $messages) {
+                $first = is_array($messages) ? reset($messages) : $messages;
+                if (is_string($first) && trim($first) !== '') {
+                    $message = trim($first);
+                    break;
+                }
+            }
+        }
+
+        if ($message === '') {
+            $message = trim((string) (data_get($json, 'message') ?? ''));
+        }
+
+        return $message !== '' ? $message : $fallback;
     }
 
     private function minorFrom(mixed $value): ?int

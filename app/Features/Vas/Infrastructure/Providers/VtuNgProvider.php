@@ -10,15 +10,20 @@ use App\Models\VtuOrder;
  * VTU.ng Partner API behind the shared VAS contract.
  *
  * The app's catalog ids are VTpass-shaped (`mtn-data`, `etisalat-data`, …) while
- * VTU.ng addresses billers by network/provider slug (`mtn`, `9mobile`, …), so
+ * VTU.ng addresses billers by its own slug (`mtn`, `t2mobile`, `ikedc`, …), so
  * every id goes through {@see self::PROVIDER_IDS}. Providers missing from the
  * map are reported as unsupported and hidden from the catalog while VTU.ng is
  * the active provider, instead of being sent as a request that cannot succeed.
+ *
+ * The slugs are VTU.ng's, not display names: 9mobile is `t2mobile`, Showmax is
+ * not sold at all, and electricity is addressed by disco slug (`ikedc`,
+ * `ekedc`, …) in a `disco_slug` field — sending `provider` there is rejected
+ * with "The disco slug field is required".
  */
 final class VtuNgProvider implements VasProvider
 {
     /**
-     * Canonical catalog id => VTU.ng provider slug.
+     * Canonical catalog id => VTU.ng slug.
      *
      * @var array<string, array<string, string>>
      */
@@ -27,37 +32,50 @@ final class VtuNgProvider implements VasProvider
             'mtn' => 'mtn',
             'glo' => 'glo',
             'airtel' => 'airtel',
-            '9mobile' => '9mobile',
+            '9mobile' => 't2mobile',
         ],
         'data' => [
             'mtn-data' => 'mtn',
             'glo-data' => 'glo',
             'airtel-data' => 'airtel',
-            'etisalat-data' => '9mobile',
+            'etisalat-data' => 't2mobile',
+            'smile-direct' => 'smile',
         ],
         'tv' => [
             'dstv' => 'dstv',
             'gotv' => 'gotv',
             'startimes' => 'startimes',
-            'showmax' => 'showmax',
         ],
         'electricity' => [
-            'ikeja-electric' => 'ikeja-electric',
-            'eko-electric' => 'eko-electric',
-            'abuja-electric' => 'abuja-electric',
-            'kano-electric' => 'kano-electric',
-            'portharcourt-electric' => 'portharcourt-electric',
-            'jos-electric' => 'jos-electric',
-            'ibadan-electric' => 'ibadan-electric',
-            'kaduna-electric' => 'kaduna-electric',
-            'enugu-electric' => 'enugu-electric',
-            'benin-electric' => 'benin-electric',
+            'ikeja-electric' => 'ikedc',
+            'eko-electric' => 'ekedc',
+            'abuja-electric' => 'aedc',
+            'kano-electric' => 'kedco',
+            'portharcourt-electric' => 'phed',
+            'jos-electric' => 'jed',
+            'ibadan-electric' => 'ibedc',
+            'kaduna-electric' => 'kaedco',
+            'enugu-electric' => 'eedc',
+            'benin-electric' => 'bedc',
         ],
         'education' => [
             'jamb' => 'jamb',
             'waec' => 'waec',
             'waec-registration' => 'waec',
         ],
+    ];
+
+    /**
+     * Catalog id => VTU.ng `service_type` for education. A single upstream
+     * provider (`waec`) sells both the result-checker PIN and the registration,
+     * so only this extra field tells them apart.
+     *
+     * @var array<string, string>
+     */
+    private const EDUCATION_SERVICE_TYPES = [
+        'waec' => 'result_checker',
+        'waec-registration' => 'registration',
+        'jamb' => 'jamb',
     ];
 
     public function __construct(private readonly VtuNgClient $client) {}
@@ -89,7 +107,13 @@ final class VtuNgProvider implements VasProvider
             return ['ok' => false, 'variations' => [], 'message' => 'VTU.ng does not sell this provider.'];
         }
 
-        return $this->client->variations($service, $providerId);
+        return $this->client->variations($service, $providerId, $this->educationServiceType($service, $serviceId));
+    }
+
+    /** VTU.ng `service_type` for education ids, null for every other service. */
+    public function educationServiceType(string $service, string $serviceId): ?string
+    {
+        return $service === 'education' ? (self::EDUCATION_SERVICE_TYPES[$serviceId] ?? null) : null;
     }
 
     public function verify(string $service, string $serviceId, string $customerId, ?string $type = null): array
@@ -162,19 +186,26 @@ final class VtuNgProvider implements VasProvider
                 'provider' => $providerId,
                 'smartcard_number' => $order->customer_id,
                 $planField => $variationCode,
-                'subscription_type' => $context['subscription_action'] ?? null,
+                'subscription_type' => $context['subscription_action'] ?? 'change',
+                'amount' => $amount,
+                'quantity' => max(1, min(3, (int) ($context['quantity'] ?? 1))),
             ], static fn ($value): bool => $value !== null && $value !== ''),
             'electricity' => array_filter([
-                'provider' => $providerId,
+                'disco_slug' => $providerId,
                 'meter_number' => $order->customer_id,
-                'meter_type' => $context['meter_type'] ?? null,
+                'meter_type' => $context['meter_type'] ?? 'prepaid',
                 'amount' => $amount,
             ], static fn ($value): bool => $value !== null && $value !== ''),
             'education' => array_filter([
                 'provider' => $providerId,
-                'profile_id' => $order->customer_id,
-                'phone' => $phone,
+                'service_type' => $this->educationServiceType($order->service, (string) $order->service_id),
+                // JAMB is bought against the candidate's profile id; WAEC pins
+                // are delivered to the buyer's phone number.
+                ($order->service_id === 'jamb' ? 'profile_id' : 'phone') => $order->service_id === 'jamb'
+                    ? $order->customer_id
+                    : ($order->customer_id ?: $phone),
                 $planField => $variationCode,
+                'amount' => $amount,
             ], static fn ($value): bool => $value !== null && $value !== ''),
             default => [],
         };
