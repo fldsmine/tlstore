@@ -53,6 +53,12 @@ is always safe and never overwrites wording an administrator has edited.
 | --- | --- |
 | `subject` | `Welcome to {{site_name}}, {{fullname}}` / `{{referred_username}} joined with your referral code` |
 | `email_body` | Designed HTML: heading, a three-column "how you earn" card (welcome) or a signup card (referral), a call-to-action button and a closing note. Table-based, inline styles only — the same markup rules the template editor enforces. |
+
+Both bodies follow the shared email design used by every other event template —
+status chip, detail card, "what happens next" list and a promotional block — so
+the welcome and referral mail look like the rest of the platform's mail. The
+full set of templates, their shortcodes and the palette is documented in
+[notification-templates.md](notification-templates.md).
 | `firebase_body` | The plain-text copy: one or two sentences with the same tokens. It is the push body and the plain-text version of the mail. |
 | `email_status` / `firebase_status` | On for both, so a fresh deployment delivers them. |
 | `sms_body` / `sms_status` | Empty / off, like every other template (no SMS provider) |

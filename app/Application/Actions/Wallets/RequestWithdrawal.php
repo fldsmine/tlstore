@@ -5,6 +5,7 @@ namespace App\Application\Actions\Wallets;
 use App\Application\Money\CurrencyMinorUnits;
 use App\Application\Money\WithdrawalSchedule;
 use App\Application\Money\CurrencyConverter;
+use App\Enums\WalletType;
 use App\Models\LedgerEntry;
 use App\Models\Bank;
 use App\Models\Notification;
@@ -166,6 +167,8 @@ final class RequestWithdrawal
                         'currency' => $wallet->currency,
                         'reference' => (string) $withdrawal->id,
                         'wallet_type' => $walletType,
+                        'wallet' => WalletType::tryFrom((string) $walletType)?->label()
+                            ?? ucfirst(str_replace('_', ' ', (string) $walletType)),
                         'status' => 'pending',
                     ],
                 ],

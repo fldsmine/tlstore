@@ -122,6 +122,8 @@ final class DecideCampaignOrder
                             .'The campaign budget was returned to your top-up wallet; the service fee is non-refundable.',
                     'data' => [
                         'campaign_order_id' => $order->id,
+                        'campaign_name' => $order->campaign_name,
+                        'platform' => ucfirst((string) $order->platform),
                         'status' => $decision,
                         'refund_minor' => $refund['refund_minor'] ?? 0,
                         'retained_service_fee_minor' => $refund['retained_minor'] ?? 0,

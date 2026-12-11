@@ -65,7 +65,9 @@ final class GrantPackageAddonTrialCredit
                     .'. Start it from the add-ons page. Once it ends, buy or renew the proxy to keep submitting reviews.',
                 'data' => [
                     'package_addon_id' => $addon->id,
+                    'package_addon_name' => $addon->name,
                     'trial_credit_id' => $credit->id,
+                    'credit_label' => $credit->valueLabel(),
                     'trial_days' => (int) $credit->trial_days,
                     'credit_minor' => (int) $credit->amount_minor,
                     'credit_currency' => (string) $credit->currency,

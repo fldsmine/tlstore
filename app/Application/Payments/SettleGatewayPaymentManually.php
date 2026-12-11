@@ -170,11 +170,13 @@ final class SettleGatewayPaymentManually
                     : 'We could not verify your payment of '.$amount.' '.$intent->currency.' ('.$reference.').'.($note ? ' '.$note : ' Contact support with your receipt.'),
                 'data' => [
                     'payment_intent_id' => $intent->id,
-                    'provider' => $intent->provider,
+                    'provider' => (string) $intent->provider,
                     'status' => $intent->status->value,
                     'amount_minor' => $intent->amount_minor,
+                    'amount' => $amount,
                     'currency' => $intent->currency,
-                    'reference' => $intent->provider_reference,
+                    'reference' => $reference,
+                    'note' => $note,
                 ],
             ],
         );
