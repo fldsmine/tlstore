@@ -8,6 +8,7 @@ use App\Features\SponsoredTasks\Application\SponsoredTaskFeed;
 use App\Features\SponsoredTasks\Application\SponsoredTaskSettings;
 use App\Models\SponsoredTask;
 use App\Models\SponsoredTaskSubmission;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
