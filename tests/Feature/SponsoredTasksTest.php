@@ -92,6 +92,81 @@ class SponsoredTasksTest extends TestCase
             ->assertJsonPath('data.0.reward_minor', 200);
     }
 
+    public function test_the_feed_keeps_a_task_the_member_opened_but_never_finished(): void
+    {
+        $user = $this->user();
+
+        $opened = $this->task(['title' => 'Opened, never finished']);
+        $submitted = $this->task(['title' => 'Proof submitted']);
+        $untouched = $this->task(['title' => 'Untouched']);
+
+        // Opened and walked away: no proof, so the card must stay.
+        SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $opened->id,
+            'user_id' => $user->id,
+            'status' => SponsoredTaskSubmission::STATUS_OPENED,
+            'opened_at' => now()->subMinutes(30),
+            'reward_minor' => $opened->rewardMinor(),
+            'reward_currency' => $opened->currency,
+        ]);
+
+        // Proof uploaded: this one is done and leaves the strip.
+        SponsoredTaskSubmission::query()->create([
+            'sponsored_task_id' => $submitted->id,
+            'user_id' => $user->id,
+            'status' => SponsoredTaskSubmission::STATUS_PENDING,
+            'opened_at' => now()->subMinutes(20),
+            'proof_uploaded_at' => now()->subMinutes(19),
+            'spent_seconds' => 600,
+            'proof_path' => 'sponsored-task-proofs/'.$user->id.'/proof.jpg',
+            'reward_minor' => $submitted->rewardMinor(),
+            'reward_currency' => $submitted->currency,
+        ]);
+
+        $titles = collect($this->withToken($this->token($user))
+            ->getJson('/api/v1/sponsored-tasks')
+            ->assertOk()
+            ->json('data'))->pluck('title')->all();
+
+        $this->assertEqualsCanonicalizing(
+            ['Opened, never finished', 'Untouched'],
+            $titles,
+            'Only an uploaded proof takes a task off the dashboard.'
+        );
+
+        // And the task page offers it back instead of turning the member away.
+        $this->withToken($this->token($user))
+            ->getJson('/api/v1/sponsored-tasks/'.$opened->id)
+            ->assertOk()
+            ->assertJsonPath('data.available', true)
+            ->assertJsonPath('data.can_submit_proof', true)
+            ->assertJsonPath('data.submission.status', SponsoredTaskSubmission::STATUS_OPENED);
+
+        // Reopening keeps the first timestamp, so the time-on-task rule cannot
+        // be reset by closing the page and coming back.
+        $original = SponsoredTaskSubmission::query()
+            ->where('sponsored_task_id', $opened->id)
+            ->firstOrFail()
+            ->opened_at;
+
+        $this->withToken($this->token($user))
+            ->postJson('/api/v1/sponsored-tasks/'.$opened->id.'/open')
+            ->assertOk()
+            ->assertJsonPath('data.status', SponsoredTaskSubmission::STATUS_OPENED);
+
+        $this->assertSame(
+            1,
+            SponsoredTaskSubmission::query()->where('sponsored_task_id', $opened->id)->count(),
+        );
+        $this->assertEquals(
+            $original,
+            SponsoredTaskSubmission::query()
+                ->where('sponsored_task_id', $opened->id)
+                ->firstOrFail()
+                ->opened_at,
+        );
+    }
+
     public function test_the_feed_is_empty_and_the_actions_refuse_when_the_feature_is_off(): void
     {
         $user = $this->user();
@@ -327,7 +402,7 @@ class SponsoredTasksTest extends TestCase
             ->getJson('/api/v1/sponsored-tasks/'.$today->id)
             ->assertOk()
             ->assertJsonPath('data.can_submit_proof', true)
-            ->assertJsonPath('data.available', false)
+            ->assertJsonPath('data.available', true)
             ->assertJsonPath('data.submission.status', SponsoredTaskSubmission::STATUS_OPENED);
 
         // The late proof fills in the row the member already had — it does not

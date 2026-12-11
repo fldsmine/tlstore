@@ -21,14 +21,22 @@ A task is offered on its `publish_date`, and the feed only answers with tasks
 published **today** (`SponsoredTask::scopePublishedOn()`). Yesterday's task stops
 matching on its own, so nothing has to expire it and no scheduler has to tidy up.
 
-A member sees a task until they submit a proof, then it is gone from their strip
-for good — `sponsored_task_submissions` has a unique `(sponsored_task_id,
-user_id)` index, so "once" is enforced by the database, not by the UI.
+A task leaves a member's strip only when **a proof has been uploaded** for it:
+`SponsoredTaskFeed::forUser()` excludes tasks whose submission has a
+`proof_uploaded_at`, and nothing else. Opening a task is not finishing it — a
+member who tapped a card and walked away still has it in front of them, and the
+card taps straight back into the page with the upload form open. That matters
+because `sponsored_task_submissions` has a unique `(sponsored_task_id, user_id)`
+index: once a row exists the task can never be started again, so hiding it on
+`opened` would strand the member with a task they can no longer reach. (The
+predicate also excludes a row that moved past `opened` some other way, so a
+missing-proof rejection cannot reappear as if untouched.) `open` stays
+idempotent — a second visit keeps the first `opened_at`, so the time-on-task
+rule cannot be reset by leaving and coming back.
 
-Because the strip also drops a task the moment it is *opened*, the member needs a
-second place to find it: **My sponsored tasks** (`/my-sponsored-tasks`, linked
-from the strip header as *My submissions*, which stays visible — with a paused
-note — even while the switch is off, so history is never locked away) lists every
+**My sponsored tasks** (`/my-sponsored-tasks`, linked from the strip header as
+*My submissions*, which stays visible — with a paused note — even while the
+switch is off, so history is never locked away) is the other half: it lists every
 submission grouped as still to finish (`opened`, no proof yet), waiting for a
 decision (`pending`) and decided (`approved`/`rejected`). Each card opens a sheet
 with the full record —
@@ -96,10 +104,11 @@ Everything is written to `storage/logs/sponsored-tasks.log`, one report per run.
 | `app.auto_approve_sponsor_task.delay_minutes` | 30 | System settings → **Automation** → Auto-approval |
 | `app.auto_approve_sponsor_task.spent_time` | 60 seconds | System settings → **Automation** → Sponsored tasks |
 
-With the switch off, the dashboard strip disappears (the feed answers
-`enabled: false`) and `/sponsored-tasks/<id>` says the feature is not available.
-The approval command keeps running: proofs submitted while the feature was on
-are still owed their decision.
+With the switch off, the feed answers `enabled: false` with an empty list, so the
+dashboard shows no cards — the strip header stays with a paused note so the
+*My submissions* link is not lost — and `/sponsored-tasks/<id>` says the feature
+is not available. The approval command keeps running: proofs submitted while the
+feature was on are still owed their decision.
 
 ## Admin consoles
 
