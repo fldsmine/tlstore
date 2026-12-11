@@ -98,7 +98,7 @@ final class DecideReviewSubmission
                 app(CreditReferralReward::class)->handle(
                     $submission->reviewer, (int) $submission->task->reserved_reward_minor, $rewardCurrency, 'task',
                     'review_submission', $submission->id, 'referral-review:'.$submission->id,
-                    'Referral reward for approved app review', $referralPlan, $submission->task->claimed_at,
+                    'Team Review Reward for approved app review', $referralPlan, $submission->task->claimed_at,
                 );
             }
 
