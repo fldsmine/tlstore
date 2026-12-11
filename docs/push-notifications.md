@@ -44,7 +44,9 @@ Add `FIREBASE_STORAGE_BUCKET` if it is present in the Firebase app options. The 
 
 ## Events that send notifications
 
-Admin decisions for app reviews, ad shares, manual deposits, withdrawals, campaign orders and manually settled gateway payments create inbox notifications, along with review and share submissions, subscriptions, support replies and admin messages. The notification observer sends each new notification after its database transaction commits. Failed and successful delivery attempts are recorded per device.
+Admin decisions for app reviews, ad shares, manual deposits, withdrawals, campaign orders and manually settled gateway payments create inbox notifications, along with review and share submissions, subscriptions, support replies and admin messages. Registration adds two more: the `welcome` message for the new member and a `referral_signup` notice for the member whose code was used (see [welcome-and-referral-emails.md](welcome-and-referral-emails.md)). The notification observer sends each new notification after its database transaction commits. Failed and successful delivery attempts are recorded per device.
+
+Push follows the member's per-category preference, with one exception: `welcome` is onboarding and ignores the preference rows, so a member who registered without consent still receives it. Its template's `firebase_status` switch (and the global push switch) remain the way to silence it.
 
 Every notification pushes even when its event has no template row yet: the inbox title and body are used as the push copy. A template adds per-event wording and a per-event switch.
 

@@ -15,7 +15,7 @@ All API routes use `/api/v1`. JSON validation errors use Laravel's standard `422
 | `GET` | `/payment-gateways` | Currently exposed active gateways |
 | `GET` | `/exchange-rates?base=&quote=` | Dated FX snapshots for display |
 | `GET` | `/currencies` | Currency codes and minor-unit precision |
-| `POST` | `/auth/register` | Create user, wallet records and referral code |
+| `POST` | `/auth/register` | Create user, wallet records and referral code; queues the welcome email and, when `referral_code` is sent, the referral notice to the referrer |
 | `POST` | `/auth/login` | Email/password login |
 | `POST` | `/auth/forgot-password`, `/auth/reset-password` | Request a reset token or set a new password |
 | `POST` | `/auth/social/{provider}` | Verify Google, Facebook, or Telegram credentials; create or sign in a linked user |

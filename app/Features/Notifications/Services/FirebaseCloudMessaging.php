@@ -28,10 +28,15 @@ final class FirebaseCloudMessaging
     {
         $result = ['sent' => 0, 'failed' => 0, 'devices' => 0, 'skipped' => null, 'reason' => null];
 
-        $preference = $notification->user?->notificationPreferences()
-            ->where('category', $notification->preferenceCategory())->first();
-        if ($preference && ! $preference->push_enabled) {
-            return [...$result, 'skipped' => 'preference'];
+        // Same rule as email: the welcome message is onboarding, not marketing,
+        // so it follows the template's firebase_status switch instead of the
+        // member's category preferences.
+        if (! $notification->bypassesPreferences()) {
+            $preference = $notification->user?->notificationPreferences()
+                ->where('category', $notification->preferenceCategory())->first();
+            if ($preference && ! $preference->push_enabled) {
+                return [...$result, 'skipped' => 'preference'];
+            }
         }
 
         $devices = UserDevice::query()

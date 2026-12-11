@@ -38,10 +38,15 @@ final class NotificationTemplateService
             return;
         }
 
-        $preference = $user->notificationPreferences()
-            ->where('category', $notification->preferenceCategory())->first();
-        if (! $preference?->email_enabled) {
-            return;
+        // A missing preference row means "no email" for event notifications, the
+        // way an account created without consent expects. Onboarding messages
+        // opt out of that check; the template switch above already decided.
+        if (! $notification->bypassesPreferences()) {
+            $preference = $user->notificationPreferences()
+                ->where('category', $notification->preferenceCategory())->first();
+            if (! $preference?->email_enabled) {
+                return;
+            }
         }
 
         $delivery = NotificationDelivery::query()->create([
@@ -148,8 +153,13 @@ final class NotificationTemplateService
                         $name = strtolower($attribute->name);
                         $value = trim($attribute->value);
                         $keep = in_array($name, ['alt','title','align','valign','width','height','colspan','rowspan','cellpadding','cellspacing','border','role'], true);
-                        if ($name === 'href' && $tag === 'a') $keep = (bool) preg_match('/^(https?:|mailto:|tel:)/i', $value);
-                        if ($name === 'src' && $tag === 'img') $keep = (bool) preg_match('/^https?:\/\//i', $value);
+                        // A link written as `href="{{site_url}}"` is a placeholder for a
+                        // real URL: keep it here so the body survives saving, then
+                        // validate the substituted value on the render pass. A literal
+                        // `javascript:` written into the template is still dropped.
+                        $token = (bool) preg_match('/^\{\{\s*[a-zA-Z0-9_.-]+\s*\}\}$/', $value);
+                        if ($name === 'href' && $tag === 'a') $keep = $token || (bool) preg_match('/^(https?:|mailto:|tel:)/i', $value);
+                        if ($name === 'src' && $tag === 'img') $keep = $token || (bool) preg_match('/^https?:\/\//i', $value);
                         if ($name === 'style') {
                             $declarations = [];
                             foreach (explode(';', $value) as $declaration) {
