@@ -8,6 +8,13 @@ marketplace has nothing to hand out — the app still has something to offer.
 The screens are `admin/console/sponsored-tasks` (create, edit, status) and, in the
 app, the dashboard strip plus `/sponsored-tasks/<id>`.
 
+The strip renders each task with its `share_image` — the poster the member is
+asked to post — as the card artwork: the photo fills the card, a dark scrim keeps
+the white title, platform pill and reward readable, and a card whose task has no
+poster (or whose poster fails to load) falls back to the light card or the brand
+tint. That makes the dashboard preview the campaign itself rather than another
+row of text.
+
 ## The one rule that shapes everything: today
 
 A task is offered on its `publish_date`, and the feed only answers with tasks

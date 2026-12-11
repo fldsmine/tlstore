@@ -25,6 +25,7 @@ import '../features/history/presentation/widgets/activity_transaction_tile.dart'
 import '../features/social_follow/presentation/social_handles_dialog.dart';
 import '../features/wallets/presentation/wallet_detail_screens.dart';
 import '../services/auth_api.dart';
+import '../services/media_url.dart';
 import '../services/push_notification_service.dart';
 import '../widgets/auth_components.dart';
 import '../widgets/advanced_app_drawer.dart';
@@ -2757,11 +2758,22 @@ class _HeaderCircleButton extends StatelessWidget {
 ///
 /// Compact on purpose: the platform, the reward and the title are what the
 /// member decides on; everything else lives on the task page.
+///
+/// A sponsored task ships a `share_image` — the poster the member is asked to
+/// post. When there is one, it becomes the card itself: the photo fills the
+/// card, a scrim darkens the lower half so the white title and chips stay
+/// readable, and the reward is lifted onto a white pill. The strip then
+/// previews the campaign artwork instead of repeating plain rows of text.
+/// Tasks without a poster keep the light card, and a poster that fails to load
+/// falls back to the brand tint rather than an empty frame.
 class _SponsoredTaskCard extends StatelessWidget {
   const _SponsoredTaskCard({required this.task, required this.onTap});
 
   final Map<String, dynamic> task;
   final VoidCallback onTap;
+
+  static const Color _cardBorder = Color(0xFFE6EAE5);
+  static const Color _rewardTint = Color(0xFFE4F6E9);
 
   static (IconData, Color) _platform(String type) =>
       switch (type.toLowerCase()) {
@@ -2773,6 +2785,16 @@ class _SponsoredTaskCard extends StatelessWidget {
         'youtube' => (Icons.play_circle_fill_rounded, const Color(0xFFFF0000)),
         _ => (Icons.facebook_rounded, const Color(0xFF1877F2)),
       };
+
+  String get _title => (task['title'] ?? 'Sponsored task').toString();
+
+  /// The poster the member has to share, resolved against the API origin.
+  /// Stored paths (`sponsored-tasks/…`) and absolute URLs both work.
+  String? get _posterUrl {
+    final raw = (task['share_image'] ?? '').toString().trim();
+    if (raw.isEmpty) return null;
+    return MediaUrl.resolve(raw);
+  }
 
   String get _reward {
     final currency = (task['currency'] ?? 'USD').toString().toUpperCase();
@@ -2795,103 +2817,258 @@ class _SponsoredTaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, colour) = _platform((task['task_type'] ?? '').toString());
     final platform = (task['task_type_label'] ?? '').toString();
+    final poster = _posterUrl;
 
     return SizedBox(
       width: 252,
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE6EAE5)),
+        clipBehavior: Clip.antiAlias,
+        child: poster == null
+            ? InkWell(
+                onTap: onTap,
+                child: _plainCard(icon, colour, platform),
+              )
+            : _posterCard(poster, icon, colour, platform),
+      ),
+    );
+  }
+
+  /// No poster on the task: the light card the strip has always used.
+  Widget _plainCard(IconData icon, Color colour, String platform) {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        border: Border.all(color: _cardBorder),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colour.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: colour, size: 20),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  platform.isEmpty ? 'Sponsored' : platform,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: mutedInk,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 12,
+                color: mutedInk,
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Expanded(
+            child: Text(
+              _title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.28,
+                fontWeight: FontWeight.w800,
+                color: ink,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: colour.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(icon, color: colour, size: 20),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        platform.isEmpty ? 'Sponsored' : platform,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: mutedInk,
-                        ),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 12,
-                      color: mutedInk,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 9),
-                Expanded(
-                  child: Text(
-                    (task['title'] ?? 'Sponsored task').toString(),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.28,
-                      fontWeight: FontWeight.w800,
-                      color: ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE4F6E9),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 13,
-                        color: brandGreen,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        _reward,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: brandGreen,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+          ),
+          const SizedBox(height: 8),
+          _rewardChip(onPoster: false),
+        ],
+      ),
+    );
+  }
+
+  /// The poster fills the card; the copy sits on a scrim over it.
+  Widget _posterCard(
+    String url,
+    IconData icon,
+    Color colour,
+    String platform,
+  ) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Brand tint underneath: visible while the poster loads and behind one
+        // that fails, so white copy is never sitting on white.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1B6B4A), Color(0xFF0B3D2C)],
+            ),
+          ),
+        ),
+        CachedNetworkImage(
+          imageUrl: url,
+          fit: BoxFit.cover,
+          fadeInDuration: const Duration(milliseconds: 200),
+          placeholder: (_, _) => const SizedBox.shrink(),
+          errorWidget: (_, _, _) => const SizedBox.shrink(),
+        ),
+        // Posters are whatever the advertiser uploaded — light or busy — so the
+        // bottom of the card is darkened enough for white text on any of them.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, .45, 1],
+              colors: [
+                Colors.black.withValues(alpha: .24),
+                Colors.black.withValues(alpha: .34),
+                Colors.black.withValues(alpha: .82),
               ],
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(child: _platformPill(icon, colour, platform)),
+                  const SizedBox(width: 8),
+                  // The same frosted treatment as the pill: a bare white arrow
+                  // disappears on a bright poster.
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .92),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 10,
+                      color: ink,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                _title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.28,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  shadows: [
+                    Shadow(color: Color(0x66000000), blurRadius: 8),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              _rewardChip(onPoster: true),
+            ],
+          ),
+        ),
+        // The ripple goes on top of the artwork: an InkWell below the photo
+        // would paint its splash where nobody can see it.
+        Positioned.fill(
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              splashColor: Colors.white.withValues(alpha: .14),
+              highlightColor: Colors.white.withValues(alpha: .06),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The platform, on a frosted pill so the brand mark stays recognisable over
+  /// any poster.
+  Widget _platformPill(IconData icon, Color colour, String platform) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 5, 10, 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .92),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: colour, size: 15),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              platform.isEmpty ? 'Sponsored' : platform,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rewardChip({required bool onPoster}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: onPoster ? Colors.white : _rewardTint,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: onPoster
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .18),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.account_balance_wallet_outlined,
+            size: 13,
+            color: brandGreen,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            _reward,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: brandGreen,
+            ),
+          ),
+        ],
       ),
     );
   }
