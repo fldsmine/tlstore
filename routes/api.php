@@ -161,6 +161,10 @@ Route::prefix('v1')->group(function (): void {
         // Platform-sponsored share tasks: open to every signed-in member, no
         // subscription needed. The feed's own `enabled` flag answers the switch.
         Route::get('/sponsored-tasks', [SponsoredTaskController::class, 'index'])->name('api.v1.sponsored-tasks.index');
+        // The member's own history: proofs still owed, verdicts owed, and the
+        // tasks that are already decided. Declared before the `{sponsoredTask}`
+        // routes so "me" is never read as a task id.
+        Route::get('/me/sponsored-task-submissions', [SponsoredTaskController::class, 'submissions'])->name('api.v1.sponsored-task-submissions.mine');
         Route::get('/sponsored-tasks/{sponsoredTask}', [SponsoredTaskController::class, 'show'])->name('api.v1.sponsored-tasks.show');
         Route::post('/sponsored-tasks/{sponsoredTask}/open', [SponsoredTaskController::class, 'open'])->name('api.v1.sponsored-tasks.open');
         Route::post('/sponsored-tasks/{sponsoredTask}/submit', [SponsoredTaskController::class, 'submit'])->name('api.v1.sponsored-tasks.submit');

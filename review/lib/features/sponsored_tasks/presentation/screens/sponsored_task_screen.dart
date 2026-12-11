@@ -50,6 +50,11 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
   Map<String, dynamic>? _submission;
   bool _enabled = true;
   bool _available = true;
+
+  /// The member opened this task before but never uploaded a proof, and the
+  /// task can still take one. The upload form is shown again instead of a
+  /// "proof received" notice for a proof that does not exist.
+  bool _canSubmitProof = false;
   bool _loading = true;
   bool _sending = false;
   bool _downloading = false;
@@ -112,10 +117,16 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
             )
           : null;
 
+      final canSubmitProof = task['can_submit_proof'] == true;
+
       setState(() {
         _task = task;
         _submission = submission;
-        _available = task['available'] != false && submission == null;
+        _canSubmitProof = canSubmitProof;
+        // A late proof reopens the form; anything else keeps the page closed
+        // once the member has a submission.
+        _available =
+            canSubmitProof || (task['available'] != false && submission == null);
         _loading = false;
       });
 
@@ -357,7 +368,7 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
       );
     }
 
-    if (_submission != null) return _buildSubmission(task);
+    if (_submission != null && !_canSubmitProof) return _buildSubmission(task);
     if (!_available) {
       return _notice(
         icon: Icons.schedule_rounded,
@@ -370,6 +381,10 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
       children: [
+        if (_canSubmitProof) ...[
+          const _ResumeNotice(),
+          const SizedBox(height: 12),
+        ],
         _buildHeader(task),
         if ((task['instruction'] ?? '').toString().trim().isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -625,6 +640,9 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
     final status = (submission['status'] ?? 'pending').toString();
     final approved = status == 'approved';
     final rejected = status == 'rejected';
+    // Opened but never finished, and the door has closed (yesterday's task, a
+    // paused one). Saying "proof received" here would be a lie.
+    final neverFinished = status == 'opened';
     final reason = (submission['reason'] ?? '').toString();
     final awarded = submission['awarded_minor'];
     final currency = (submission['awarded_currency'] ?? 'USD').toString();
@@ -633,6 +651,8 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
         ? 'Approved'
         : rejected
         ? 'Not approved'
+        : neverFinished
+        ? 'Proof not uploaded'
         : 'Proof received';
     final body = approved
         ? 'The reward was added to your sponsored wallet ${awarded is num ? ' (${_symbolFor(currency)}${(awarded / 100).toStringAsFixed(2)})' : ''}.'
@@ -640,6 +660,10 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
         ? (reason.isEmpty
               ? 'This proof was not accepted. Each sponsored task can only be done once.'
               : reason)
+        : neverFinished
+        ? 'You opened this task but no proof was uploaded. A proof is accepted '
+              'only while the task is live on the day it was published, so this '
+              'one can no longer be completed. Your history lists what is still open.'
         : 'Your proof is being checked. You will be notified once it is decided.';
 
     return _notice(
@@ -647,6 +671,8 @@ class _SponsoredTaskScreenState extends State<SponsoredTaskScreen> {
           ? Icons.verified_rounded
           : rejected
           ? Icons.report_gmailerrorred_rounded
+          : neverFinished
+          ? Icons.upload_file_rounded
           : Icons.hourglass_top_rounded,
       title: title,
       body: body,
@@ -790,4 +816,56 @@ class _SectionLabel extends StatelessWidget {
       color: mutedInk,
     ),
   );
+}
+
+/// Shown when the member already opened this task but never uploaded a proof.
+///
+/// Without it the page looks like a fresh task on a second visit, and the member
+/// would not know why the clock is running from the first time they looked.
+class _ResumeNotice extends StatelessWidget {
+  const _ResumeNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: brandGreen.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.history_rounded, size: 18, color: brandGreen),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Finish what you started',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: brandGreen,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'You opened this task before, so it left your dashboard. Post '
+                  'the message and upload the proof below to claim the reward.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.45,
+                    color: ink.withValues(alpha: .8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

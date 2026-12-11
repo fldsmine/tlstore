@@ -81,7 +81,8 @@ second one.
 | `GET` | `/me/ad-share-tasks`, `/me/ad-share-events` | View share claims and manual verification status |
 | `GET` | `/platform-holiday` | Whether app reviews and ad shares are closed today (a public holiday) and the composed message members see. `active: false` on a working day — see `docs/public-holidays.md` |
 | `GET` | `/sponsored-tasks` | Today's platform-sponsored share tasks this member has not done. Answers `enabled: false` with an empty list when the feature is switched off |
-| `GET` | `/sponsored-tasks/{task}` | One sponsored task plus whether it is still available and this member's submission |
+| `GET` | `/sponsored-tasks/{task}` | One sponsored task plus whether it is still available and this member's submission (`can_submit_proof` reopens the upload form for a task that was opened but never finished) |
+| `GET` | `/me/sponsored-task-submissions` | This member's sponsored task history, newest first: proofs still owed, proofs awaiting a verdict, and the decided ones with `decision_code`, `decision_reason`, the reward and what was paid. `meta.counts` totals them by state |
 | `POST` | `/sponsored-tasks/{task}/open` | Starts the server-side clock for the time-on-task rule |
 | `POST` | `/sponsored-tasks/{task}/submit` | Upload the proof image (`proof`, max 10 MB) and optional `spent_seconds`; the reward is decided automatically after the configured wait |
 | `GET` | `/package-addons` | The add-ons attached to the member's active marketplace packages, with the discounted `payable_price_minor` and the free-trial state (`trial`) |
