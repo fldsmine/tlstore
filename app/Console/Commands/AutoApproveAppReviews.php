@@ -428,7 +428,7 @@ class AutoApproveAppReviews extends Command
                     'fee' => 0,
                     'wallet' => $ledger->wallet->wallet_type->value,
                     'status' => $ledger->status->value === 'posted' ? 'completed' : $ledger->status->value,
-                    'description' => $ledger->description ?: 'Referral reward for approved app review',
+                    'description' => $ledger->description ?: 'Team Review Reward for approved app review',
                     'meta' => array_merge($ledger->metadata ?? [], [
                         'currency' => $currency,
                         'currency_minor_units' => CurrencyMinorUnits::precision($currency),

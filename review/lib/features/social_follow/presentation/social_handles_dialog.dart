@@ -276,13 +276,11 @@ class _SocialHandlesDialogState extends State<SocialHandlesDialog> {
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
         child: Column(
           children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: color,
-              // CircleAvatar paints its background as a circle but does not
-              // clip the child, so the square asset is clipped here to keep the
-              // corners of the artwork inside the avatar.
-              child: ClipOval(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 44,
+                height: 44,
                 child: Image.asset(
                   'assets/platform/$platform.png',
                   fit: BoxFit.cover,

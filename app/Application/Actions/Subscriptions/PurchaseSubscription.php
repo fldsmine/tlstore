@@ -101,7 +101,7 @@ final class PurchaseSubscription
                 'source_type' => 'payment_intent',
                 'source_id' => $paymentIntent->id,
                 'idempotency_key' => 'subscription-charge:'.$paymentIntent->id,
-                'description' => 'Subscription purchase: '.$plan->name.' ('.$plan->currency.' price, paid from '.$wallet->currency.' funds)',
+                'description' => 'Workpass purchase: '.$plan->name.' ('.$plan->currency.' price, paid from '.$wallet->currency.' funds)',
                 'metadata' => [
                     'package_price_minor' => $payable,
                     'package_currency' => strtoupper($plan->currency),
