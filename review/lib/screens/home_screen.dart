@@ -1083,6 +1083,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// left for this member today, so the dashboard never carries an empty
   /// heading. More than one task slides sideways.
   Widget _buildSponsoredTasks() {
+    if (!_sponsoredEnabled || _sponsoredTasks.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final scheme = Theme.of(context).colorScheme;
 
     return Padding(
@@ -1102,7 +1105,8 @@ class _HomeScreenState extends State<HomeScreen>
               const Spacer(),
               // The strip only holds today's untouched tasks. Everything the
               // member has already done — proofs still owed, verdicts pending
-              // and the decided ones — lives in the history page behind this.
+              // and the decided ones — lives in the history page behind this,
+              // which the profile screen links to as well.
               TextButton(
                 onPressed: () =>
                     unawaited(_open(AppRoutePaths.mySponsoredTasks)),
@@ -1117,7 +1121,7 @@ class _HomeScreenState extends State<HomeScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'My submissions',
+                      'My Task',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -1131,59 +1135,23 @@ class _HomeScreenState extends State<HomeScreen>
             ],
           ),
           const SizedBox(height: 10),
-          if (!_sponsoredEnabled || _sponsoredTasks.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: .45),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    _sponsoredEnabled
-                        ? Icons.campaign_outlined
-                        : Icons.pause_circle_outline_rounded,
-                    size: 17,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      _sponsoredEnabled
-                          ? 'No sponsored tasks today. Everything you have '
-                                'already done is in My submissions.'
-                          : 'Sponsored tasks are paused right now. Anything you '
-                                'already opened, and every decision, is still in '
-                                'My submissions.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            SizedBox(
-              height: 146,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.zero,
-                physics: const BouncingScrollPhysics(),
-                itemCount: _sponsoredTasks.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final task = _sponsoredTasks[index];
-                  return _SponsoredTaskCard(
-                    task: task,
-                    onTap: () => unawaited(_openSponsoredTask(task)),
-                  );
-                },
-              ),
+          SizedBox(
+            height: 146,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.zero,
+              physics: const BouncingScrollPhysics(),
+              itemCount: _sponsoredTasks.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final task = _sponsoredTasks[index];
+                return _SponsoredTaskCard(
+                  task: task,
+                  onTap: () => unawaited(_openSponsoredTask(task)),
+                );
+              },
             ),
+          ),
         ],
       ),
     );
