@@ -1105,7 +1105,8 @@ class _HomeScreenState extends State<HomeScreen>
               const Spacer(),
               // The strip only holds today's untouched tasks. Everything the
               // member has already done — proofs still owed, verdicts pending
-              // and the decided ones — lives in the history page behind this.
+              // and the decided ones — lives in the history page behind this,
+              // which the profile screen links to as well.
               TextButton(
                 onPressed: () =>
                     unawaited(_open(AppRoutePaths.mySponsoredTasks)),
@@ -2265,9 +2266,26 @@ class _HomeScreenState extends State<HomeScreen>
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                 ),
-                Text(
-                  '',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                // Funding lives with the balances it changes: TopUpScreen takes
+                // the money that every wallet here is spent from, and the
+                // dashboard reloads when it is popped (see [_open]), so the
+                // cards show the new balance straight away.
+                TextButton(
+                  onPressed: () => unawaited(_open(AppRoutePaths.topUp)),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                  ),
+                  child: const Text(
+                    'Top-up wallet',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
