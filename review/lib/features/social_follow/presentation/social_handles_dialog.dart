@@ -267,6 +267,7 @@ class _SocialHandlesDialogState extends State<SocialHandlesDialog> {
     final opened = _opened.contains(id);
     final claiming = _claiming.contains(id);
     final color = _socialColor(handle['key']?.toString() ?? '');
+    final platform = _platformAsset(handle['key']?.toString());
 
     return Card(
       margin: EdgeInsets.zero,
@@ -278,9 +279,19 @@ class _SocialHandlesDialogState extends State<SocialHandlesDialog> {
             CircleAvatar(
               radius: 22,
               backgroundColor: color,
-              child: Icon(
-                _socialIcon(handle['key']?.toString() ?? ''),
-                color: Colors.white,
+              // CircleAvatar paints its background as a circle but does not
+              // clip the child, so the square asset is clipped here to keep the
+              // corners of the artwork inside the avatar.
+              child: ClipOval(
+                child: Image.asset(
+                  'assets/platform/$platform.png',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Icon(
+                    _socialIcon(handle['key']?.toString() ?? ''),
+                    color: Colors.white,
+                    size: 27,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 5),
@@ -340,6 +351,25 @@ class _SocialHandlesDialogState extends State<SocialHandlesDialog> {
     'tiktok' => const Color(0xFF111111),
     _ => Theme.of(context).colorScheme.primary,
   };
+
+  /// Asset name for a channel key: `assets/platform/<name>.png` holds one
+  /// artwork per network and `others` is the brand-neutral fallback.
+  String _platformAsset(String? raw) {
+    final value = (raw ?? '').trim().toLowerCase();
+    if (value == 'x' || value.contains('twitter')) return 'x';
+    for (final known in const [
+      'telegram',
+      'facebook',
+      'youtube',
+      'instagram',
+      'tiktok',
+      'whatsapp',
+    ]) {
+      if (value.contains(known)) return known;
+    }
+
+    return 'others';
+  }
 
   IconData _socialIcon(String key) => switch (key.toLowerCase()) {
     'facebook' => Icons.facebook_rounded,
