@@ -39,7 +39,6 @@ final class TelegramNotifier
             $withdrawal->requested_at?->format('d M Y, g:i A') ?? now()->format('d M Y, g:i A'),
         );
         $lines[] = '';
-        $lines[] = '<i>Receipt attached. Review the request in the admin console before paying out.</i>';
 
         return implode("\n", $lines);
     }
