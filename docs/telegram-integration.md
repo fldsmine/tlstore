@@ -199,6 +199,7 @@ PDF is sent with `sendDocument` — same information, no extra dependency. Set
 ```bash
 php vendor/phpunit/phpunit/phpunit tests/Feature/TelegramAdminTest.php
 php vendor/phpunit/phpunit/phpunit tests/Feature/TelegramWithdrawalNotificationTest.php
+php vendor/phpunit/phpunit/phpunit tests/Feature/WithdrawalTelegramNotificationCommandTest.php
 php vendor/phpunit/phpunit/phpunit tests/Unit/TelegramClientTest.php
 php vendor/phpunit/phpunit/phpunit tests/Unit/TelegramHtmlTest.php
 ```
@@ -209,14 +210,66 @@ text announcement, image announcement (`sendPhoto` multipart), sanitisation,
 caption limit, failed message + re-send, disabled switches, queued dispatch on
 withdrawal, idempotent replay, receipt attachment, outages not breaking the
 withdrawal, status updates, retry/`failed()` handling, token redaction and
-HTML allowlisting.
+HTML allowlisting, and the `telegram:withdrawal` command (dry run, receipt
+attachment, paid update, Telegram's own rejection message, unconfigured refusal,
+already-sent skip).
 
 All Telegram HTTP is faked (`Http::preventStrayRequests()`), so the suite never
 talks to Telegram.
 
 ---
 
-## 8. Troubleshooting
+## 8. Proving it on a live server
+
+The suite never talks to Telegram, so a green run only proves the wiring. To see
+the two posts in the real chat, on a machine with PHP, outbound HTTPS and the
+queue running:
+
+```bash
+php artisan config:clear
+```
+
+**1. The bot may post here.** Load the env file, then ask Telegram directly:
+
+```bash
+set -a; . ./.env; set +a
+curl -s "https://api.telegram.org/bot$TELEGRAM_NOTIFY_BOT_TOKEN/getMe"
+curl -s "https://api.telegram.org/bot$TELEGRAM_NOTIFY_BOT_TOKEN/getChat?chat_id=$TELEGRAM_NOTIFY_CHAT_ID"
+curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_NOTIFY_BOT_TOKEN/sendMessage" \
+  -d "chat_id=$TELEGRAM_NOTIFY_CHAT_ID" -d "text=Telegram wiring check"
+```
+
+`getChat` returns the chat and the message shows up there. `403 … bot is not a
+member` means the bot must be added to the group (and promoted to administrator
+for a channel); `400 chat not found` means the username/id is wrong.
+
+**2. One command, no queue.** `php artisan telegram:withdrawal` sends the latest
+withdrawal's request post and its receipt right away:
+
+```bash
+php artisan telegram:withdrawal --dry-run          # print the chat, message, attachment
+php artisan telegram:withdrawal                   # send it now
+php artisan telegram:withdrawal 42 --event=paid    # prove the status post
+php artisan telegram:withdrawal 42 --event=paid --resend   # send even though it already went out
+```
+
+It writes the same `telegram_messages` row the job would, prints `getMe`'s bot
+username, and shows Telegram's own error (`bot is not a member`, `chat not
+found`, `401 Unauthorized`) when the post is rejected — the failure the console
+only records as "failed".
+
+**3. The real flow.** With `php artisan queue:work --queue=default --tries=3`
+running, place a withdrawal (app, or `POST /api/v1/wallets/withdrawals`): the
+request post arrives with its receipt, and the row is
+`kind=withdrawal_request status=sent attachment_type=photo|document`. Settle it
+(*Withdrawals → Settle*, bulk paid/reject, or
+`app(SettleWithdrawal::class)->handle($admin, $withdrawal, 'paid', 'BANK-REF-1', null)`)
+and the second post arrives. Dedupe keys keep it to one post per withdrawal per
+event.
+
+---
+
+## 9. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
