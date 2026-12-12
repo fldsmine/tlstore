@@ -171,9 +171,32 @@ Both are queued, de-duplicated per withdrawal (and per final status), retried
 Telegram shows photos inline. The receipt is a PDF, so the pipeline rasterises the
 first page with Imagick and sends it with `sendPhoto`. That needs Ghostscript on
 the server (`gs`), which is auto-detected (`/usr/bin/gs`, `/usr/local/bin/gs`,
-`/opt/homebrew/bin/gs`) or set with `TELEGRAM_GHOSTSCRIPT_BINARY`. Without it the
-PDF is sent with `sendDocument` — same information, no extra dependency. Set
-`TELEGRAM_RECEIPT_IMAGE=false` to always send the PDF.
+`/opt/homebrew/bin/gs`, or the executable found on `PATH`) or set explicitly with
+`TELEGRAM_GHOSTSCRIPT_BINARY`. Windows installations can use `gswin64c.exe` or
+`gswin32c.exe`. Without Ghostscript the PDF is sent with `sendDocument` — same
+information, no extra dependency. Set `TELEGRAM_RECEIPT_IMAGE=false` to always
+send the PDF.
+
+On the Ubuntu/Debian production server, install Ghostscript and configure the
+path as follows:
+
+```bash
+sudo apt update
+sudo apt install -y ghostscript
+command -v gs
+# Usually returns /usr/bin/gs
+cd /var/www/tlstore
+sudo -u deploy nano .env
+# Set TELEGRAM_GHOSTSCRIPT_BINARY=/usr/bin/gs (use the path returned above)
+php artisan config:clear
+php artisan config:cache
+sudo systemctl restart php8.3-fpm
+php artisan queue:restart
+```
+
+The PHP-FPM account must be able to execute the binary. If receipts still go as
+PDF after this, check that the PHP Imagick extension is enabled and that the
+ImageMagick security policy permits PDF reading.
 
 ---
 

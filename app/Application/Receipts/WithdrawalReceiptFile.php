@@ -6,6 +6,7 @@ use App\Models\WithdrawalRequest;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Renders the withdrawal receipt from `resources/views/pdf/withdrawal-receipt.blade.php`
@@ -67,11 +68,22 @@ final class WithdrawalReceiptFile
     private function ghostscriptBinary(): ?string
     {
         $configured = trim((string) config('telegram.ghostscript_binary', ''));
-        if ($configured !== '') {
-            return is_executable($configured) ? $configured : null;
+        if ($configured !== '' && @is_executable($configured)) {
+            return $configured;
         }
 
-        foreach (['/usr/bin/gs', '/usr/local/bin/gs', '/opt/homebrew/bin/gs'] as $candidate) {
+        foreach ([
+            '/usr/bin/gs',
+            '/usr/local/bin/gs',
+            '/opt/homebrew/bin/gs',
+            (new ExecutableFinder())->find('gs'),
+            (new ExecutableFinder())->find('gswin64c'),
+            (new ExecutableFinder())->find('gswin32c'),
+        ] as $candidate) {
+            if (! is_string($candidate) || $candidate === '') {
+                continue;
+            }
+
             if (@is_executable($candidate)) {
                 return $candidate;
             }
@@ -97,6 +109,11 @@ final class WithdrawalReceiptFile
         // without it on the document path instead of an error (some Imagick
         // builds abort the process rather than throwing).
         if ($this->ghostscriptBinary() === null) {
+            Log::debug('telegram.receipt_image_conversion_skipped', [
+                'reason' => 'Ghostscript was not found; attaching the PDF document instead.',
+                'configured_binary' => config('telegram.ghostscript_binary'),
+            ]);
+
             return null;
         }
 

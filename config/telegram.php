@@ -48,7 +48,7 @@ return [
     // Ghostscript is auto-detected, or point TELEGRAM_GHOSTSCRIPT_BINARY at it.
     'receipt_image' => env('TELEGRAM_RECEIPT_IMAGE', true),
 
-    'ghostscript_binary' => env('TELEGRAM_GHOSTSCRIPT_BINARY', ''),
+    'ghostscript_binary' => env('TELEGRAM_GHOSTSCRIPT_BINARY', '/usr/bin/gs'),
 
     // Local (private) disk paths for admin uploads and generated receipts.
     'announcement_directory' => 'telegram/announcements',
